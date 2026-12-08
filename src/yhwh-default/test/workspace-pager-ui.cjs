@@ -15,8 +15,9 @@ async function verify() {
     await fs.writeFile(path.join(home, '.bashrc'), "declare -A dirs=([example]='~/example-place')\n");
     await fs.writeFile(rootBashrc, '');
     const env = { ...process.env, HOME: home, HISTFILE: '/dev/null', XDG_RUNTIME_DIR: home,
-      YHWH_INTERFACE: 'el', YHWH_CONFIG_HOME: path.join(home, 'config'), YHWH_SYSTEM_CONFIG: path.join(home, 'system'),
-      YHWH_DATA_DIR: path.join(home, 'data'), YHWH_NODE: process.execPath, YHWH_SHELL: 'bash',
+      YHWH_INTERFACE: process.env.YHWH_TEST_INTERFACE || 'el', YHWH_CONFIG_HOME: path.join(home, 'config'),
+      YHWH_SYSTEM_CONFIG: path.join(home, 'system'), YHWH_DATA_DIR: path.join(home, 'data'),
+      YHWH_THREE_DATA_DIR: path.join(home, 'three'), YHWH_NODE: process.execPath, YHWH_SHELL: 'bash',
       YHWH_NO_SHELL_RC: '0', YHWH_ROOT_BASHRC: rootBashrc, YHWH_TAB_ANCHOR: '', yhwh_terminal: 'false' };
     for (const key of ['ELECTRON_RUN_AS_NODE', 'YHWH_BINNAMON_BRIDGE_DIR', 'YHWH_NATIVE_TERMINAL_DIR']) delete env[key];
     app = await electron.launch({ executablePath: require('../../lib/electron.cjs')(),
@@ -92,9 +93,33 @@ async function verify() {
 
     await command.press('Enter');
     await output.getByText('pager line 140', { exact: false }).waitFor();
+    const files = page.locator('#files');
+    const shown = await files.isVisible();
     await page.keyboard.press('Control+l');
     await output.waitFor({ state: 'hidden' });
     assert.equal(await command.inputValue(), '');
+    assert.equal(await files.isVisible(), shown);
+
+    const draft = 'echo still typing';
+    await command.fill(draft);
+    for (const open of [!shown, shown]) {
+      await page.keyboard.press('Control+l');
+      await files.waitFor({ state: open ? 'visible' : 'hidden' });
+      assert.equal(await commandFocused(), true);
+      assert.equal(await command.inputValue(), draft);
+    }
+
+    await page.evaluate(async () => {
+      await window.YHWH.run('focus-files');
+      document.querySelector('.workspace-command-input input').focus();
+      await window.YHWH.run('maximize');
+    });
+    await files.waitFor({ state: 'hidden' });
+    await command.focus();
+    await page.keyboard.press('Control+l');
+    await files.waitFor();
+    assert.equal(await commandFocused(), true);
+    assert.equal(await command.inputValue(), draft);
 
     const pending = "printf 'waiting for input\\n'; sleep 30";
     await command.fill(pending);

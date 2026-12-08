@@ -1150,12 +1150,21 @@ export default function installWorkspaceCommands(app) {
       if (mode === 'app') return;
       const clearView = mode === 'preview' || mode === 'confirm';
       const cleared = !clearView && !event.repeat && clearOutput(current, { shownOnly: true });
-      const canHide = files?.getClientRects().length > 0;
-      if (clearView || cleared || canHide) {
+      const filesShown = files?.getClientRects().length > 0;
+      const dockedShell = mode === 'shell' && current === tab && visible() && surface.hasAttribute('data-docked')
+        && surface.getClientRects().length > 0;
+      if (clearView || cleared || filesShown || dockedShell) {
         event.preventDefault();
         event.stopImmediatePropagation();
-        if (clearView && !event.repeat) clearWorkspaceView(current).catch(error => app.notice(error.message));
-        else if (!cleared && !event.repeat) void host().run('toggle-files');
+        if (event.repeat || cleared) return;
+        if (clearView) clearWorkspaceView(current).catch(error => app.notice(error.message));
+        else {
+          const refocus = dockedShell && event.target === input;
+          const toggle = host().run(filesShown ? 'toggle-files' : 'focus-files');
+          if (refocus) void toggle.then(() => {
+            if (current === tab && host()?.active() === current && visible()) input.focus({ preventScroll: true });
+          });
+        }
         return;
       }
     }
