@@ -84,10 +84,14 @@ exports.moves = async function ({ page, directory, artifacts, touch = false }) {
     if (!window.YHWH.active().showFiles) await window.YHWH.run('toggle-files');
   }, { root, source, destination });
   const row = filename => page.locator('#file-list [data-path]').filter({ has: page.locator('.file-name', { hasText: new RegExp('^' + filename.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$') }) });
+  async function expand(name) {
+    const button = row(name).locator('[data-expand-folder]');
+    if (await button.getAttribute('aria-expanded') === 'true') return;
+    if (touch) await button.tap();
+    else await button.click();
+  }
   // Expand the source to make nested rows available without entering it.
-  const expand = row('source').locator('[data-expand-folder]');
-  if (touch) await expand.tap();
-  else await expand.click();
+  await expand('source');
   await row('note.md').waitFor();
   let cdp;
   if (touch) cdp = await page.context().newCDPSession(page);
@@ -129,8 +133,7 @@ exports.moves = async function ({ page, directory, artifacts, touch = false }) {
     return tab.id;
   }, destination + '/source/child/nested.txt');
   await page.evaluate(id => document.querySelector(`#tabs [data-tab="${id}"]`).click(), originalId);
-  if (touch) await row('destination').locator('[data-expand-folder]').tap();
-  else await row('destination').click();
+  await expand('destination');
   await row('source').waitFor();
   await page.evaluate(source => { window.YHWH.active().selected = new Set([source, source + '/child']); }, destination + '/source');
   await drag(row('source'), page.locator('#file-list [data-parent="true"]'));
