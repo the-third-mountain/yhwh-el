@@ -182,6 +182,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       return previous.config;
     }
     const config = await resolveConfig(target, configOptions);
+    config.lsColors = config.environment.LS_COLORS ?? '';
     config.keys = await keys.load(config);
     const rules = await Promise.all(config.prefixes.map(async prefix => {
       const filename = path.join(prefix, ruleFile);

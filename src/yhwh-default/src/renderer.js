@@ -37,6 +37,7 @@ import { registerWheelZoom } from './wheel-zoom.js';
 import { installFileDrag } from './file-drag.js';
 import { installTabDrag, tabDestination } from './tab-drag.js';
 import { fileIcons } from './file-icons.js';
+import { lsColors } from '../../lib/ls-colors.mjs';
 import { createInterfaceHistory } from './interface-history.js';
 import { installFileRail } from './file-rail.js';
 import { namesUI } from './names.js';
@@ -718,9 +719,10 @@ function tabTitles() {
     else element.removeAttribute('aria-keyshortcuts');
   }
 }
-let renderedFileRows;
+let renderedFileRows, fileRename;
 function renderFiles() {
   const tab = active(); if (!tab) return;
+  if (fileRename && fileRename.tab !== tab) finishFileRename(fileRename);
   const filter = $('#file-filter').value.toLocaleLowerCase();
   const root = tab.worldRoot || tab.systemRoot;
   const rows = [{ name: '..', path: tab.cwd === root ? tab.cwd : parent(tab.cwd), directory: true, parent: true }, ...tab.entries.filter(entry => entry.name.toLocaleLowerCase().includes(filter))];
@@ -732,9 +734,21 @@ function renderFiles() {
   if (renderedFileRows !== html) {
     const path = oldControl?.closest('[data-path]')?.dataset.path;
     const attribute = oldControl?.hasAttribute('data-row-menu') ? 'data-row-menu' : 'data-expand-folder';
+    const edit = fileRename;
+    const editing = edit && oldControl === edit.input;
+    const selection = editing ? [edit.input.selectionStart, edit.input.selectionEnd, edit.input.selectionDirection] : null;
+    if (edit) edit.reattaching = true;
     list.innerHTML = html;
     renderedFileRows = html;
-    if (path) (list.querySelector(`[data-path="${CSS.escape(path)}"] [${attribute}]`) || list).focus({ preventScroll: true });
+    if (edit) {
+      if (!mountFileRename(edit)) finishFileRename(edit, editing);
+      else if (editing) {
+        edit.input.focus({ preventScroll: true });
+        edit.input.setSelectionRange(...selection);
+      }
+      edit.reattaching = false;
+    }
+    if (path && !editing) (list.querySelector(`[data-path="${CSS.escape(path)}"] [${attribute}]`) || list).focus({ preventScroll: true });
   }
   renderFileSelection(tab);
   const hiddenFiles = tab.config.values.show_hidden === 'true';
@@ -1064,9 +1078,9 @@ function update() {
   for (const item of tabs) {
     if (item !== tab || externalTab !== null || view !== 'document' || ['files', 'terminal'].includes(layout.expanded)) item.viewer?.hide();
   }
-  const video = tab.file?.viewer === 'video';
-  $('#title-row').hidden = !tab.file || video;
-  $('#document > .document-toolbar').hidden = video;
+  const media = ['image', 'video'].includes(tab.file?.viewer);
+  $('#title-row').hidden = !tab.file || media;
+  $('#document > .document-toolbar').hidden = media;
   if (document.activeElement !== $('#file-title')) $('#file-title').value = tab.file?.name || '';
   $('#dirty-indicator').textContent = tab.autosaveError ? 'Autosave paused · unsaved' : tab.dirty ? ui("unsaved") : '';
   renderDocumentPath(tab);
@@ -1308,6 +1322,7 @@ async function navigate(directory, tab = active(), record = true, focusFiles = f
   if (!state || !tabs.includes(tab)) return false;
   const { cwd, worldRoot } = tab;
   Object.assign(tab, state); tab.selected.clear(); tab.filesFilter = ''; tab.filesScroll = 0;
+  if (tab.cwd !== cwd && tab.filePresentation === 'preview') resetWorkspaceDocument(tab);
   const session = tab.terminals.find(item => item.id === tab.terminalId); if (session) session.cwd = tab.cwd;
   tab.fileCursor = focusFiles ? tab.entries[0]?.path : undefined;
   tab.fileSelectionAnchor = undefined;
@@ -1383,7 +1398,38 @@ async function mayReplace(tab) {
   if (choice === 0) { await save(tab); return true; }
   return choice === 1;
 }
-function clearDocument(tab) { tab.initialView = null; tab.customTitle = null; tab.welcomeLevel = undefined; clearTimeout(tab.autosaveTimer); tab.viewer?.dispose(); tab.viewer = null; tab.editor?.destroy(); tab.editor = null; tab.document.innerHTML = ''; }
+function clearDocument(tab) { tab.initialView = null; tab.filePresentation = undefined; tab.customTitle = null; tab.welcomeLevel = undefined; clearTimeout(tab.autosaveTimer); tab.viewer?.dispose(); tab.viewer = null; tab.editor?.destroy(); tab.editor = null; tab.document.innerHTML = ''; }
+function resetWorkspaceDocument(tab) {
+  clearDocument(tab);
+  tab.file = null;
+  tab.dirty = false;
+  tab.autosaveError = null;
+  for (const key of ['filename', 'language', 'mode']) delete tab.document.dataset[key];
+  welcome(tab);
+}
+function returnToWorkspaceShell(tab) {
+  beginFileOpen(tab);
+  resetWorkspaceDocument(tab);
+  tab.expanded = '';
+  if (tab === active()) { update(); focusCurrent(tab); }
+}
+function workspaceClearMode(tab = active()) {
+  if (!tab || externalTab !== null || tab.focusView !== 'document' || tab.initialView) return 'app';
+  if (!tab.file) return 'shell';
+  return tab.filePresentation === 'preview' ? 'preview' : 'confirm';
+}
+async function clearWorkspaceView(tab) {
+  if (tab !== active()) return false;
+  const mode = workspaceClearMode(tab), file = tab.file;
+  if (mode === 'shell' || mode === 'app') return false;
+  if (mode === 'confirm') {
+    const confirmed = tab.dirty ? await mayReplace(tab)
+      : await choose(`Clear ${file.name}?`, 'Return this tab to the workspace shell.', ['Cancel', 'Clear']) === 1;
+    if (!confirmed || tab !== active() || tab.file !== file) return false;
+  }
+  returnToWorkspaceShell(tab);
+  return true;
+}
 async function pdfAction(file) {
   const preference = file.config.values.pdf_open;
   if (['preview', 'external'].includes(preference)) return preference;
@@ -1406,7 +1452,11 @@ async function openFile(filename, tab = active(), options = {}) {
   let revision = tab.focusRevision;
   const file = await call('file:read', filename);
   if (!current()) return false;
-  if (tab.file?.path === file.path && !options.reload && !options.newTab) {
+  if (options.preview && (tab !== active() || tab.fileCursor !== filename ||
+      !['preview', 'shell'].includes(workspaceClearMode(tab)) || !['text', 'image'].includes(file.kind))) return false;
+  const promoting = !options.preview && tab.filePresentation === 'preview' && file.kind === 'text';
+  if (tab.file?.path === file.path && !options.reload && !options.newTab && !promoting) {
+    if (options.preview) return true;
     if (tab === active()) desktopAction('home');
     tab.focusView = 'document'; tab.expanded = '';
     if (tab.file.viewer === 'video') tab.showTerminal = false;
@@ -1430,6 +1480,7 @@ async function openFile(filename, tab = active(), options = {}) {
   if (!current()) return false;
   const previous = options.reload && tab.file?.path === file.path ? tab.file : null;
   clearDocument(tab); tab.focusView = 'document';
+  tab.filePresentation = options.preview || file.kind === 'image' ? 'preview' : 'app';
   file.detectedLanguage = file.language;
   file.languageSelection = previous?.languageSelection || 'auto';
   file.languageReasons = previous?.languageReasons || new Map();
@@ -1443,7 +1494,14 @@ async function openFile(filename, tab = active(), options = {}) {
   tab.document.dataset.language = file.language;
   tab.document.dataset.mode = file.mode;
   tab.document.innerHTML = ui("template-3");
-  if (file.kind === 'text') {
+  if (options.preview && file.kind === 'text') {
+    file.mode = 'reading';
+    const preview = document.createElement('pre');
+    preview.className = 'reading-view workspace-file-preview';
+    preview.tabIndex = -1;
+    preview.textContent = file.content.slice(0, 128 * 1024);
+    tab.document.replaceChildren(preview);
+  } else if (file.kind === 'text') {
     applyDocumentStyle(tab.document, file.language === 'markdown' ? file.content : '');
     const editor = await createEditor(tab.document.querySelector('.editor-host'), file, content => {
       if (file.language === 'markdown') applyDocumentStyle(tab.document, content);
@@ -1462,11 +1520,7 @@ async function openFile(filename, tab = active(), options = {}) {
       external: () => call('file:external', file.path).catch(error => notice(error.message)),
       close: () => {
         if (tab.file !== file) return false;
-        beginFileOpen(tab);
-        clearDocument(tab); tab.file = null;
-        for (const key of ['filename', 'language', 'mode']) delete tab.document.dataset[key];
-        welcome(tab);
-        if (tab === active()) { update(); restoreFocus(tab); }
+        returnToWorkspaceShell(tab);
       },
       adjacent: {
         async list() {
@@ -1483,11 +1537,11 @@ async function openFile(filename, tab = active(), options = {}) {
   }
   tab.expanded = '';
   tab.document.dataset.language = file.language; tab.document.dataset.mode = file.mode;
-  if (readDictionary) changeMarkdownMode(tab, 'reading');
+  if (readDictionary && !options.preview) changeMarkdownMode(tab, 'reading');
   if (tab.id === activeId) {
     desktopAction('home');
     update();
-    if (revision === tab.focusRevision || tab.document.contains(document.activeElement) || document.activeElement === document.body) {
+    if (!options.preview && (revision === tab.focusRevision || tab.document.contains(document.activeElement) || document.activeElement === document.body)) {
       if (options.edit && tab.editor) tab.editor.focus();
       else focusCurrent(tab);
     }
@@ -1693,9 +1747,83 @@ async function renameFile(filename = active()?.file?.path) {
   if (!name || name === basename(filename)) return;
   await renameTo(filename, name);
 }
-async function renameTo(filename, name) {
+async function renameTo(filename, name, tab = active()) {
   if (!name.trim() || /[/\\]/.test(name) || ['.', '..'].includes(name)) throw new Error(ui("use-a-filename-without-slashes-"));
-  await moveItems([{ source: filename, destination: join(parent(filename), name) }]);
+  await moveItems([{ source: filename, destination: join(parent(filename), name) }], { tab });
+}
+function renameRow(path) {
+  return $('#file-list').querySelector(`[data-path="${CSS.escape(path)}"]:not([data-parent="true"])`);
+}
+function mountFileRename(edit) {
+  const row = renameRow(edit.path), label = row?.querySelector('.file-name');
+  if (!label) return false;
+  edit.label = label;
+  row.draggable = false;
+  label.hidden = true;
+  label.before(edit.input);
+  return true;
+}
+function finishFileRename(edit, focus = false) {
+  if (fileRename !== edit) return;
+  fileRename = undefined;
+  edit.input.remove();
+  edit.label.hidden = false;
+  edit.label.closest('[data-path]').draggable = true;
+  if (focus && active() === edit.tab && visible($('#file-list'))) focusFileManager();
+}
+async function commitFileRename(edit) {
+  if (fileRename !== edit || edit.pending) return;
+  const name = edit.input.value;
+  if (name === edit.original) { finishFileRename(edit, true); return; }
+  edit.pending = edit.input.readOnly = true;
+  try {
+    await renameTo(edit.path, name, edit.tab);
+    finishFileRename(edit, document.activeElement === edit.input);
+  } catch (error) {
+    notice(error.message);
+    if (document.activeElement === edit.input) edit.input.setAttribute('aria-invalid', 'true');
+    else finishFileRename(edit);
+  } finally { edit.pending = edit.input.readOnly = false; }
+}
+async function renameSelectedFiles() {
+  const tab = active(), paths = selectedPaths(tab);
+  if (paths.length > 1) return openFileTool('sed');
+  if (boot.interface === 'mobile') return paths.length ? renameFile(paths[0]) : undefined;
+  if (fileRename?.tab === tab) { fileRename.input.focus(); return; }
+  const path = paths[0] || tab.fileCursor;
+  if (!path) return;
+  if (!visible($('#file-list'))) await focusWorkspacePane('files');
+  if (active() !== tab) return;
+  const row = renameRow(path);
+  if (!row) return;
+
+  const input = document.createElement('input'), original = basename(path);
+  const directory = row.dataset.directory === 'true';
+  const edit = { tab, path, original, input, pending: false, reattaching: false };
+  input.type = 'text';
+  input.className = 'file-rename-input';
+  input.value = original;
+  input.autocomplete = 'off';
+  input.spellcheck = false;
+  input.setAttribute('aria-label', directory ? 'Rename folder' : 'Rename file');
+  for (const type of ['click', 'dblclick', 'auxclick', 'contextmenu']) input.addEventListener(type, event => event.stopPropagation());
+  input.oninput = () => input.removeAttribute('aria-invalid');
+  input.onblur = () => { if (!edit.pending && !edit.reattaching) finishFileRename(edit); };
+  input.onkeydown = event => {
+    if (event.isComposing || !['Enter', 'Escape'].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (edit.pending) return;
+    if (event.key === 'Escape') finishFileRename(edit, true);
+    else void commitFileRename(edit);
+  };
+  selectFileRow(tab, row);
+  if (!mountFileRename(edit)) return;
+  fileRename = edit;
+  row.scrollIntoView({ block: 'nearest' });
+  input.focus({ preventScroll: true });
+  const dot = original.lastIndexOf('.');
+  input.setSelectionRange(0, !directory && dot > 0 ? dot : original.length);
 }
 const withinPath = (value, root) => value === root || value?.startsWith(boot.platform === 'win32'
   ? root.replace(/[/\\]$/, '') + (root.includes('\\') ? '\\' : '/')
@@ -1863,8 +1991,8 @@ function settings(category = 'appearance', recent) {
   const eternalSettings = mobile
     ? '<p>Use Eternal for local workspace help. Live agent sessions run on a Unix host.</p><div class="shell-settings-actions"><button type="button" data-command="eternal">Open Eternal</button><button type="button" data-command="mobile-connect">Desktop Eternal guide</button></div>'
     : `${fields('eternal')}<p class="muted">Changes apply to new Eternal sessions. Samuel uses Codex.${boot.samuel ? ' This host enforces read-only tools.' : ''}</p>`;
-  const directory = Object.entries({ appearance: 'appearance/', profiles: 'profiles/', files: 'files/', hotkeys: 'alias/',
-    keys: 'panes/', presence: 'presence/', terminal: 'tty/', initial: 'ted/', eternal: 'llm/', advanced: 'rc' });
+  const directory = Object.entries({ appearance: 'appearance', profiles: 'profiles', files: 'files', hotkeys: 'alias',
+    keys: 'panes', presence: 'presence', terminal: 'tty', initial: 'ted', eternal: 'llm', advanced: 'rc' });
   const dialog = modal('/etc', `<form id="settings-form" class="settings-layout"><nav class="settings-directory" aria-label="Settings categories">${directory.map(([name, path]) =>
     `<button type="button" data-category="${name}" aria-controls="settings-section-${name}" aria-pressed="false">${path}</button>`).join('')}</nav><div class="settings-content">
     <section data-section="appearance"><h3>Appearance</h3>${row('Interface size', 'Text throughout the app, in pixels.', number('ui_font_size',14,24))}${row('Editor size', 'Give your words some room.', number('font_size',12,36))}${boot.nativeTerminal ? '' : row('Terminal size', 'Shell text, in pixels.', number('terminal_font_size',12,28))}${boot.capabilities?.terminal === false ? '' : fields('terminal')}${window.YHWH?.three ? row('Impossible surfaces', 'Brief melting type and elastic windows. Paused while typing; respects reduced motion.', `<input type="checkbox" role="switch" name="spatial_effects" ${values.spatial_effects !== 'false' && !['0','false'].includes(values.motion) ? 'checked' : ''}>`) : ''}</section>
@@ -1924,6 +2052,12 @@ function settings(category = 'appearance', recent) {
   const unixHost = !mobile && boot.platform !== 'win32';
   const navigation = dialog.querySelector('.settings-directory');
   const categories = [...navigation.querySelectorAll('[data-category]')];
+  const terminalAppearance = boot.terminalAppearance;
+  const colors = lsColors(tab.config.lsColors, terminalAppearance?.theme, terminalAppearance?.options?.drawBoldTextInBrightColors);
+  for (const item of categories) {
+    const color = item.dataset.category === 'advanced' ? colors.file : colors.directory;
+    if (color) item.style.color = color;
+  }
   const sections = [...dialog.querySelectorAll('[data-section]')];
   for (const section of sections) section.id = `settings-section-${section.dataset.section}`;
   function selectSection(name) {
@@ -2701,6 +2835,7 @@ addFocusView({ id: 'yhwh-song-video', title: 'YHWH song video', mount(host, { tr
 function pluginAPI() {
   return { words, notice, editWords, addCommand, addPanel, movePanel, addFocusView, showFocusView, openFile, navigate, showFilesAt, showEternal, addName: options => names.add(options), address, currentLevel, getFocus: () => ({ id: active().id, cwd: active().cwd, file: active().file?.path }), getEditor: () => active()?.editor,
     interface: boot.interface, workspaceCommandStreams: boot.workspaceCommandStreams, workspaceCommandDirectory: boot.workspaceCommandDirectory, pageItem,
+    workspaceClearMode, clearWorkspaceView,
     createCitation: verseUI.createCitation, showVerse: verseUI.browse,
     on(name, callback) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(callback); return () => listeners.get(name).delete(callback); },
     injectCSS(css) { const style = document.createElement('style'); style.textContent = css; document.head.append(style); return () => style.remove(); },
@@ -2795,11 +2930,7 @@ const definitions = [
   ['files-copy', 'Copy files', '', () => { clipboardFiles = { paths: selectedPaths(), cut: false }; }],
   ['files-cut', 'Cut files', '', () => { clipboardFiles = { paths: selectedPaths(), cut: true }; }],
   ['files-paste', 'Paste files', '', pasteFiles],
-  ['files-rename', 'Rename selected files', '', () => {
-    const paths = selectedPaths();
-    if (paths.length > 1) return openFileTool('sed');
-    if (paths.length === 1) return renameFile(paths[0]);
-  }],
+  ['files-rename', 'Rename selected files', '', renameSelectedFiles],
   ['files-trash', 'Trash selected files', '', () => trashFiles()],
   ['new-tab', ui("new-tab"), ui("ctrl-t"), () => newTab()],
   ['close-tab', ui("close-tab"), ui("ctrl-w"), () => closeStripTab(nativeTabs.has(externalTab) ? externalTab : activeId)],
@@ -3327,6 +3458,7 @@ bridge.on('navigation', state => {
   const changedDirectory = cwd !== state.cwd;
   Object.assign(tab, state);
   if (changedDirectory) {
+    if (tab.filePresentation === 'preview') resetWorkspaceDocument(tab);
     tab.clickedDirectory = null;
     tab.fileCursor = tab.fileSelectionAnchor = undefined;
     tab.selected.clear(); tab.filesFilter = ''; tab.filesScroll = 0;
@@ -3615,6 +3747,11 @@ function openFileRow(row, tab = active()) {
   return row.dataset.directory === 'true' ? navigateFiles(row.dataset.path, tab)
     : openFile(row.dataset.path, tab, { keepDirectory: true });
 }
+function previewFileRow(row, tab) {
+  if (boot.interface === 'mobile' || row.dataset.directory === 'true' ||
+      !['preview', 'shell'].includes(workspaceClearMode(tab))) return;
+  openFile(row.dataset.path, tab, { keepDirectory: true, preview: true }).catch(() => {});
+}
 async function openFileSelection(rows, tab) {
   if (tab.openingSelection || !rows.length) return;
   if (rows.length === 1) return openFileRow(rows[0], tab);
@@ -3648,6 +3785,7 @@ $('#file-list').onclick = event => {
   const toggle = event.ctrlKey || event.metaKey || tab.fileSelectionMode;
   selectFileRow(tab, row, { toggle, range: event.shiftKey });
   $('#file-list').focus({ preventScroll: true });
+  if (!toggle && !event.shiftKey && !event.altKey && event.pointerType !== 'touch') previewFileRow(row, tab);
   if (toggle || event.shiftKey || event.altKey || boot.interface !== 'mobile' && event.pointerType !== 'touch') return;
   if (directory === 'true' && previous !== path) {
     tab.clickedDirectory = path;
@@ -3754,6 +3892,7 @@ function handleFilesKey(event, target) {
   if (selection) {
     selectFileRow(tab, selection, { range: event.shiftKey });
     selection.scrollIntoView({ block: 'nearest' });
+    if (!event.shiftKey) previewFileRow(selection, tab);
   }
   if (action) Promise.resolve().then(action).catch(error => notice(error.message));
   return true;
@@ -3866,6 +4005,7 @@ document.addEventListener('keydown', event => {
   const initialSheet = overlay?.matches('.initial-shell-dialog');
   if (keysBlocked(event, initialSheet ? null : overlay)) return;
   const tab = active(), combo = fromEvent(event);
+  if (combo === 'ctrl/l' && externalTab !== null) return;
   const pane = focusedPane(tab, event.target), embedded = inlineVideo(event.target);
   const context = embedded ? 'video' : pane?.context || '';
   const binding = bindingFor(tab.config, combo, context);

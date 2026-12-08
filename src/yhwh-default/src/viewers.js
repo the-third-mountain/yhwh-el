@@ -133,7 +133,7 @@ function mountImage(root, tools, url, file, heading, error, adjacent, signal) {
   const sideways = () => angle % 180 !== 0;
   const width = () => sideways() ? image.naturalHeight : image.naturalWidth;
   const height = () => sideways() ? image.naturalWidth : image.naturalHeight;
-  const fitScale = () => Math.min(1, stage.clientWidth / width(), stage.clientHeight / height());
+  const fitScale = () => Math.min(stage.clientWidth / width(), stage.clientHeight / height());
   function layout(value = manualScale, pointer) {
     if (!image.naturalWidth || !stage.clientWidth || !stage.clientHeight) return;
     const before = frame.getBoundingClientRect();
@@ -157,8 +157,9 @@ function mountImage(root, tools, url, file, heading, error, adjacent, signal) {
     }
   }
   function changeZoom(direction, pointer) {
-    const floor = Math.min(.05, fitScale());
-    layout(Math.max(floor, Math.min(16, scale * 1.25 ** direction)), pointer);
+    const fit = fitScale();
+    const floor = Math.min(.05, fit), ceiling = Math.max(16, fit * 2);
+    layout(Math.max(floor, Math.min(ceiling, scale * 1.25 ** direction)), pointer);
   }
   function rotate(delta) {
     angle = (angle + delta + 360) % 360;

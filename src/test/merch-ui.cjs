@@ -108,7 +108,7 @@ module.exports = async function checkMerch(page, { opened, screenshot, provider 
   await close();
 
   await run('settings');
-  await button('presence/').click();
+  await button('presence').click();
   await button('Merch store setup').click();
   await guide('fourthwall');
   await dialog.getByRole('heading', { name: 'Design your first shirt' }).waitFor();

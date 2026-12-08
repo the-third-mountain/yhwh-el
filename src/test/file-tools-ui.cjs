@@ -27,6 +27,32 @@ module.exports = async function fileTools(page, { mobile = false, screenshot } =
   await row('draft-a.md').waitFor();
   assert.equal(await page.locator('#location').isVisible(), false);
 
+  if (!mobile) {
+    await row('draft-b.md').click();
+    await page.keyboard.press('F2');
+    const inline = files.getByRole('textbox', { name: 'Rename file', exact: true });
+    assert.equal(await inline.evaluate(input => input.value.slice(input.selectionStart, input.selectionEnd)), 'draft-b');
+    await inline.fill('discard.md');
+    await inline.press('Escape');
+    assert.equal(await inline.count(), 0);
+    assert.equal(await row('draft-b.md').getAttribute('aria-selected'), 'true');
+
+    await page.keyboard.press('F2');
+    await inline.fill('draft-a.md');
+    await inline.press('Enter');
+    await files.locator('input[aria-invalid="true"]').waitFor();
+    assert.equal(await inline.inputValue(), 'draft-a.md');
+    await inline.fill('renamed-b.md');
+    await inline.press('Enter');
+    await row('renamed-b.md').waitFor();
+    assert.equal(await row('renamed-b.md').getAttribute('aria-selected'), 'true');
+    assert.ok(await files.evaluate(list => list === document.activeElement));
+    await page.keyboard.press('F2');
+    await inline.fill('draft-b.md');
+    await inline.press('Enter');
+    await row('draft-b.md').waitFor();
+  }
+
   if (mobile) {
     await tap(page.getByRole('button', { name: 'Open menu' }));
     await tap(page.getByRole('button', { name: 'grep · Search files' }));

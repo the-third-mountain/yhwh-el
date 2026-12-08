@@ -176,8 +176,17 @@ module.exports = async function ({ app, page, run, open, directory, artifacts })
   await open(path.join(directory, 'preview.svg'));
   const image = page.locator('.viewer-image img');
   await page.waitForFunction(() => document.querySelector('.viewer-image:focus img')?.naturalWidth === 20);
+  assert.equal(await page.locator('#title-row').isVisible(), false);
+  assert.equal(await page.locator('#document > .document-toolbar').isVisible(), false);
+  await page.waitForFunction(() => {
+    const stage = document.querySelector('.viewer-image .image-stage');
+    const frame = stage.querySelector('.image-frame');
+    return Math.abs(frame.getBoundingClientRect().width - Math.min(stage.clientWidth, stage.clientHeight)) < 1;
+  });
+  assert.equal(await page.locator('.viewer-image .image-stage').evaluate(stage => stage.clientHeight === stage.parentElement.clientHeight), true);
   await page.getByRole('button', { name: 'Next image' }).waitFor();
   await page.waitForFunction(() => !document.querySelector('[aria-label="Next image"]').disabled);
+  await page.keyboard.press('1');
   await page.keyboard.press('+');
   assert.equal(await image.evaluate(img => img.style.width), '25px');
   await page.keyboard.press('r');

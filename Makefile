@@ -23,6 +23,7 @@ test: build
 
 test-ui: build
 	$(NODE) src/tools/default/headless.cjs src/yhwh-default/test/ui.cjs src/yhwh-default/test/window-close-ui.cjs src/yhwh-default/test/keys-ui.cjs src/yhwh-default/test/desktop-tabs-ui.cjs src/yhwh-default/test/initial-ui.cjs src/yhwh-default/test/workspace-command-ui.cjs
+	$(NODE) src/tools/default/headless.cjs src/yhwh-default/test/interface-history-ui.cjs src/yhwh-default/test/workspace-preview-ui.cjs
 
 check: test test-ui
 

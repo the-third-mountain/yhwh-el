@@ -16,6 +16,7 @@ async function verify(interfaceName) {
   let app;
   try {
     await Promise.all([fs.mkdir(working), fs.mkdir(place), fs.mkdir(life), fs.mkdir(spaced)]);
+    await fs.mkdir(path.join(working, 'plain-project'));
     await Promise.all(['bin', 'lib', 'etc'].map(name => fs.mkdir(path.join(place, name))));
     await Promise.all(['diary', 'photos'].map(name => fs.mkdir(path.join(life, name))));
     await fs.mkdir(reached, { recursive: true });
@@ -150,6 +151,12 @@ async function verify(interfaceName) {
     await page.keyboard.type('ls');
     await command.press('Enter');
     await page.waitForFunction(() => document.activeElement.id === 'file-list');
+    await page.evaluate(() => window.YHWH.run('focus-document'));
+    assert.equal(await page.locator('#files').isVisible(), true);
+    await page.keyboard.type('ls');
+    await command.press('Enter');
+    await page.waitForFunction(() => document.activeElement.id === 'file-list');
+    assert.equal(await page.locator('#files').isVisible(), true);
     const parent = page.locator('#files').getByRole('button', { name: 'Parent directory', exact: true });
     const hidden = page.locator('#files').getByRole('button', { name: 'Show hidden files', exact: true });
     const centerY = target => target.evaluate(button => {
@@ -177,6 +184,23 @@ async function verify(interfaceName) {
     await page.waitForFunction(async value => (await window.yhwh.call('shell:prefix', window.YHWH.active().id, 'cdpath')).includes(value), cdpath);
     await command.fill('c from-cd');
     await dock.getByRole('option', { name: /^from-cdpath / }).waitFor();
+    await command.press('Enter');
+    await page.waitForFunction(directory => window.YHWH.active().cwd === directory, reached);
+    await page.evaluate(dir => window.YHWH.navigate(dir), working);
+    await command.press('Escape');
+    await page.keyboard.type('cd ');
+    await command.press('Tab');
+    await dock.getByRole('option', { name: /^plain-project / }).waitFor();
+    await dock.getByRole('option', { name: /^from-cdpath / }).waitFor();
+    assert.equal(await command.inputValue(), 'cd ');
+    assert.equal(await command.evaluate(input => input === document.activeElement), true);
+    await command.fill('cd life');
+    await command.press('Tab');
+    await dock.getByRole('status').filter({ hasText: 'No matching directories' }).waitFor();
+    assert.equal(await command.evaluate(input => input === document.activeElement), true);
+    await command.fill('cd from-cd');
+    await command.press('Tab');
+    await page.waitForFunction(() => document.querySelector('.workspace-command-input input')?.value === 'cd from-cdpath/');
     await command.press('Enter');
     await page.waitForFunction(directory => window.YHWH.active().cwd === directory, reached);
     await page.evaluate(dir => window.YHWH.navigate(dir), working);
@@ -215,6 +239,9 @@ async function verify(interfaceName) {
       const buffer = window.YHWH.active().terminal.buffer.active;
       return Array.from({ length: buffer.length }, (_, index) => buffer.getLine(index)?.translateToString(true)).includes('HOME_CWD:' + home);
     }, home);
+    await command.fill('cd -- "folder with ');
+    await command.press('Tab');
+    await page.waitForFunction(() => document.querySelector('.workspace-command-input input')?.value === 'cd -- folder\\ with\\ spaces/');
     await command.fill('cd -- "folder with spaces" && printf "%s" "$PWD"');
     await command.press('Enter');
     await output.getByText(spaced, { exact: true }).waitFor();

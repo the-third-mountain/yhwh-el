@@ -18,3 +18,26 @@ Keep an easy way to switch focus when the default guess is wrong. Reuse
 contextual completion for other kinds of targets. Show the most recognizable
 name first and the path or other distinguishing context underneath. Explore
 more ways for a selected pane to reappear after being hidden.
+
+Abe's follow-up on Files previews and hosted apps
+
+(1) We should be able to rename *in* the fm like obsidian. (2) Look at 1.png and 2.png in ~. That's nemo's icon view, and the icon to text size proportions in 1.png. Steal it. (3) That's how much space is wasted in the interface when we open a picture. Why? Always use ALL available visual space for the thing we're looking at. We don't need a giant ugly title there for an image. Same goes for video playback. (4) We need a distinction between the focus area being used for an APP and the focus area being used for preview. Normally, if there's something in the editor window that we got to by single clicking a file in the file manager or hitting left and right or up or down to navigate and the focus area shows the images or files over there like ranger does, then in that case, ctrl+l should clear the focus area and give us the new tab area (i.e., the *shell*) again. However, if we're running an actual APP over there, then it should take priority. Think the difference between vlc and eog. With eog you're usually just browsing. With vlc you're intentionally watching something. Anyways, mentioning this b/c of a rule I want you to implement: whenever there's stdout text or an image being displayed in the focus area, then ctrl+l should always clear that area and show the new tab (shell) area. However, some 'apps' or types of content in there shouldn't just automatically close in response to ctrl+l. They should say something like "Are you sure you want to clear x?" or maybe they're entire apps, cuz we also have to make this work when OUR app is a WINDOW MANAGER, and in those cases the APP INSIDE THE FOCUS AREA gets the keypress and gets to decide what it means. So, policy, ctrl+l clears that area if WE control the app. But if we're a window manager and it's an external tab, then it's like pressing ctrl+l in vim or codex: THEY get to decide what happens. That means we probably need a concept very much like 'cooked' vs 'raw' terminal input, and we need to act in whatever way would be 'the normal thing to do' for 'an app like that', in each case, to make stuff feel natural. Make sense? Great! Write it down so I don't have to type all this again.
+
+Screenshot references
+
+- ~/1.png (1075 × 359) shows Nemo's icon view. Its folder artwork spans about
+  60 pixels in width, with filename text about 13 pixels tall below it. Use
+  the relative scale as the reference for Files icons and labels.
+- ~/2.png (1920 × 1080) shows YHWH displaying that 1075 × 359 image at its
+  original size in a much larger pane. The large filename heading and the
+  empty margins make this the reference for reclaiming preview space.
+
+New-tab shell and etc follow-ups
+
+- Bare `cd <Tab>` completes directories in the shell. It keeps shell focus
+  even when no directory matches. Bare `ls` shows Files and focuses its list
+  when Files is already visible.
+- The new-tab shell is transparent over the Wadi el-Hol artwork. The welcome
+  copy and buttons fade out during shell use and return on Escape.
+- Use the user's actual `LS_COLORS` for directory and file entries in etc.
+  Directory labels have no trailing slash.
