@@ -1,5 +1,5 @@
 const panes = '#files, #document, #terminal-panel, #inbox-view, #margin-box, .workspace-focus-view, .plugin-panel';
-const sections = 'header, footer, nav, section, form, [aria-label], #documents, #terminals, #terminal-initial, #terminal-eternal, #eternal-sessions, .file-filter, .chat-layout, .chat-thread';
+const sections = 'header, footer, nav, section, form, button, input, select, textarea, a[href], [aria-label], #documents, #terminals, #terminal-initial, #terminal-eternal, #eternal-sessions, .file-filter, .chat-layout, .chat-thread';
 const names = {
   header: 'Toolbar', footer: 'Footer', documents: 'Document content', terminals: 'Shell',
   'terminal-initial': 'Initial', 'terminal-eternal': 'Eternal', 'eternal-sessions': 'Conversation',
@@ -88,6 +88,7 @@ export default function installHighlightMode(app) {
   `);
   let selection, previousFocus;
   const scope = [];
+  const pendingReveals = new Set();
   let saving = false;
 
   function candidates() {
@@ -127,12 +128,31 @@ export default function installHighlightMode(app) {
     if (selection) status.focus({ preventScroll: true });
   }
 
+  function focusPart(pane) {
+    if (pane.id === 'terminal-panel') return host().run('focus-terminal');
+    const targets = ['#file-list', '.xterm-helper-textarea', '.cm-content', '.reading-view', 'textarea', 'input', '[tabindex]', 'button'];
+    const focus = targets.map(selector => [...pane.querySelectorAll(selector)].find(visible)).find(Boolean) || pane;
+    if (focus.tabIndex < 0 && !focus.hasAttribute('tabindex')) focus.tabIndex = -1;
+    focus.focus({ preventScroll: true });
+  }
+
   function focusSelection() {
     if (selection.contains(previousFocus)) return stop(previousFocus);
-    const targets = ['#file-list', '.xterm-helper-textarea', '.cm-content', '.reading-view', 'textarea', 'input', '[tabindex]', 'button'];
-    const focus = targets.map(selector => [...selection.querySelectorAll(selector)].find(visible)).find(Boolean) || selection;
-    if (focus.tabIndex < 0 && !focus.hasAttribute('tabindex')) focus.tabIndex = -1;
-    stop(focus);
+    const pane = selection;
+    stop();
+    focusPart(pane);
+  }
+
+  function tabBetweenPanes(event) {
+    if (!host()?.active() || event.target.closest?.('input, select, textarea, [contenteditable]')) return;
+    const choices = candidates();
+    if (choices.length < 2) return;
+    const from = choices.findIndex(pane => pane.contains(event.target));
+    const next = from < 0 ? (event.shiftKey ? choices.at(-1) : choices[0])
+      : choices[(from + (event.shiftKey ? -1 : 1) + choices.length) % choices.length];
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    focusPart(next);
   }
 
   function resize(direction) {
@@ -165,7 +185,8 @@ export default function installHighlightMode(app) {
 
   function contextualCommands(target) {
     const pane = scope[0] || target;
-    const controls = [...target.querySelectorAll('[data-command]')].filter(visible).map(node => node.dataset.command);
+    const descendants = [...target.querySelectorAll('[data-command]')].filter(visible);
+    const controls = [target, ...descendants].map(node => node.dataset.command).filter(Boolean);
     const ids = new Set([...(pane === target ? paneCommands[pane.id] || [] : []), ...controls]);
     return [...ids].map(id => host().commands.get(id)).filter(Boolean);
   }
@@ -197,6 +218,36 @@ export default function installHighlightMode(app) {
       return host().run(command.id);
     }));
     if (!commands.length) content.textContent = 'No commands for this section yet.';
+    const pane = optionalPanes.find(item => item.id === selection.id);
+    if (pane) {
+      content.append(button('Hide ' + pane.label, () => {
+        dialog.close();
+        return setShown(pane, false);
+      }), button('Hide until hovered', async () => {
+        dialog.close();
+        stop();
+        await hideUntilHovered(pane);
+      }));
+    }
+  }
+
+  async function hideUntilHovered(pane) {
+    const tab = host().active();
+    const trigger = workspace.querySelector('.ribbon [data-command="' + pane.toggle + '"]');
+    if (!trigger) return app.notice('This pane has no ribbon button.');
+    await host().run(pane.toggle);
+    const reveal = () => {
+      if (host().active() !== tab) return;
+      stopWaiting();
+      if (!visible(document.getElementById(pane.id))) host().run(pane.toggle);
+    };
+    const stopWaiting = () => {
+      trigger.removeEventListener('pointerenter', reveal);
+      pendingReveals.delete(stopWaiting);
+    };
+    pendingReveals.add(stopWaiting);
+    trigger.addEventListener('pointerenter', reveal);
+    app.notice('Hover over the ' + pane.label + ' ribbon button to bring it back.');
   }
 
   function ask() {
@@ -271,10 +322,14 @@ export default function installHighlightMode(app) {
   }
 
   function keydown(event) {
-    if (event.isComposing || document.querySelector('dialog[open]')) return;
+    if (event.isComposing || document.querySelector('dialog[open], :popover-open')) return;
     const { key, ctrlKey: ctrl, altKey: alt, shiftKey: shift, metaKey: meta } = event;
     const chord = !meta && ctrl && alt && shift && event.code === 'KeyF';
-    if (meta || (!selection && !chord)) return;
+    if (meta) return;
+    if (!selection && !chord) {
+      if (key === 'Tab' && !ctrl && !alt) tabBetweenPanes(event);
+      return;
+    }
     const plain = !ctrl && !alt;
     const choices = candidates();
     if (selection && !choices.includes(selection)) {
@@ -283,6 +338,7 @@ export default function installHighlightMode(app) {
     }
     let action;
     if (chord) action = toggle;
+    else if (ctrl && !alt && (key === '/' || key === '?')) action = () => contextPanel(key === '?');
     else if (key in directions && !shift) action = plain
       ? () => highlight(neighbor(selection, choices, key)) : () => resize(key);
     else if (plain && key === 'Tab') action = () => {
@@ -318,6 +374,7 @@ export default function installHighlightMode(app) {
   return () => {
     stop(previousFocus);
     leaveOnTab();
+    for (const stopWaiting of pendingReveals) stopWaiting();
     remove();
     removeCSS();
     status.remove();

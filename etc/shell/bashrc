@@ -27,9 +27,16 @@ fi
 if [[ ${YHWH_INTERFACE:-} == tty ]]; then export EDITOR="${EDITOR:-vim}"; fi
 
 __yhwh_command_names() {
-    local kind name
+    local kind name table
     for kind in alias function builtin; do
         while IFS= read -r name; do printf '%s=%s\0' "$kind" "$name"; done < <(compgen -A "$kind")
+    done
+    for table in dirs dir; do
+        [[ $(declare -p "$table" 2>/dev/null) =~ ^declare\ -[^[:space:]]*A[[:space:]] ]] || continue
+        local -n __yhwh_directory_map=$table
+        for name in "${!__yhwh_directory_map[@]}"; do
+            printf 'directory-name=%s\0directory-path=%s\0' "$name" "${__yhwh_directory_map[$name]}"
+        done
     done
 }
 . "$YHWH_SHELL_LIB"

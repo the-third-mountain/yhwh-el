@@ -11,3 +11,10 @@ Ctrl+Shift+E is ok, nothing against it, but remember we're trying to BE the new 
 Abe's follow-up on Shaddai
 
 For example, in shaddai, I love that it's a tty version of the app, but NONE of the usual key combos work, so I always feel kinda stuck. Make sense? I'd like some way for all the interfaces to be able to KNOW what behavior they should have, and it should literally just be a sourceable shell file. Also, if I open baal and hit 'down', it knows to move down the file manager. If I open shaddai and do the same thing, it doesn't. Shaddai's key combos should be updated to be a lot closer to the ones in el and baal. Eventually I want all interfaces to have exactly the same behavior w.r.t. keypresses, but for now just update shaddai in that general direction and stay focused on the main task
+
+Route unambiguous workspace shortcuts to the area they act on. Give idle
+workspace keys a useful destination, such as Down selecting a row in Files.
+Keep an easy way to switch focus when the default guess is wrong. Reuse
+contextual completion for other kinds of targets. Show the most recognizable
+name first and the path or other distinguishing context underneath. Explore
+more ways for a selected pane to reappear after being hidden.

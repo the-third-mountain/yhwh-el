@@ -1006,7 +1006,7 @@ process.stdin.on('data', chunk => {
     await shellDialog.getByRole('button', { name: 'Close dialog' }).click();
     await eternalInput.focus();
     await page.keyboard.press('/');
-    const filter = shellDialog.getByRole('searchbox', { name: 'Filter slash commands' });
+    const filter = page.getByRole('combobox', { name: 'Workspace command' });
     await filter.pressSequentially('name');
     await filter.press('Enter');
     await shellDialog.getByLabel('Name', { exact: true }).fill('review-changes');
@@ -1016,7 +1016,7 @@ process.stdin.on('data', chunk => {
     assert.match(await fs.readFile(path.join(beforeEternal.cwd, '.agents/skills/review-changes/SKILL.md'), 'utf8'), /description: "Review patches\."/);
     await eternalInput.focus();
     await page.keyboard.press('/');
-    await shellDialog.getByRole('button', { name: /\/place/ }).click();
+    await page.getByRole('option').filter({ hasText: '/place' }).click();
     await shellDialog.getByRole('heading', { name: 'Add place' }).waitFor();
     await shellDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
     await eternalInput.focus();

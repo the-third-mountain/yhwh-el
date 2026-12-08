@@ -186,9 +186,22 @@ panes, arrow keys move to a neighbor, and Ctrl or Alt with arrows moves the
 Files or bottom Terminal divider. Ctrl+Enter enters a pane, Backspace goes up,
 and Enter or Space gives the highlighted part keyboard focus. Esc returns to
 the previous focus. Use **?** for keys, **/** for commands, and **@** to ask
-about the highlighted part. Delete hides Files or Terminal and **+** shows
-them again. Each visibility setting uses one line in the app's root-scope
+about the highlighted part. The **/** menu also offers **Hide until hovered**
+for Files and Terminal. Hover over the corresponding ribbon button to reveal
+the pane. Delete hides Files or Terminal and **+** shows them again. Each
+persistent visibility setting uses one line in the app's root-scope
 `etc/settings.d/rc`.
+
+Open workspace commands with **Ctrl+/** or type **/** on the welcome page.
+Use **/find** for file names and **/grep** for content. **/cd** suggests child
+directories, the working bookmark, enabled places, and named directories
+from the shell's Bash `dir` and `dirs` arrays. Tab completes a directory path.
+Enter opens the selected result. **/rc** opens the app rc, **/settings** opens
+Settings, and **/ps** lists open tabs. In Markdown Live Preview, typing
+**[[** suggests files by basename and shows their parent paths. Enter or Tab
+inserts a relative link to the selected file. Tab and Shift+Tab move between
+visible working panes. In an editor or shell, use F6 or Shift+F6 to move
+between panes. Down on the welcome page selects a row in Files.
 
 ## Personality, help, and Offerings
 

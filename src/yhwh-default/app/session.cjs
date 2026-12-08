@@ -369,6 +369,16 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     const runtime = await shellState(focus);
     const live = runtime.length >= 6;
     const records = runtime.slice(6);
+    if (action === 'locations') {
+      const locations = [];
+      for (let i = 0; i + 1 < records.length; i++) {
+        const name = records[i], location = records[i + 1];
+        if (!name.startsWith('directory-name=') || !location.startsWith('directory-path=')) continue;
+        const target = location.slice('directory-path='.length);
+        if (target) locations.push([name.slice('directory-name='.length), path.resolve(runtime[0], target)]);
+      }
+      return Object.fromEntries(locations);
+    }
     const livePrefix = records.find(record => record.startsWith('__yhwh_prefix='))?.slice('__yhwh_prefix='.length);
     const installation = await installPaths(livePrefix
       ? { ...process.env, PREFIX: /^~(?:\/|$)/.test(livePrefix) ? livePrefix : path.resolve(runtime[0], livePrefix) } : process.env);
@@ -705,7 +715,9 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     });
     handle('plugins', async (configuration, origins = {}) => {
       const directories = [path.join(root, 'plugins', 'hello-world')];
-      if (interfaceName === 'default') directories.push(path.join(root, 'plugins', 'highlight-mode'));
+      if (interfaceName === 'default') {
+        for (const name of ['highlight-mode', 'workspace-commands']) directories.push(path.join(root, 'plugins', name));
+      }
       let extra = [];
       try { extra = JSON.parse(configuration || '[]'); } catch { throw new Error(ui("plugins-must-be-a-json-array-of-plugin-directori")); }
       for (const value of extra) directories.push(path.resolve(origins.plugins || userDirectory(), value));
