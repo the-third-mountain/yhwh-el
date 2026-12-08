@@ -192,7 +192,7 @@ export default function installWorkspaceCommands(app) {
   output.className = 'workspace-command-output';
   output.setAttribute('role', 'region');
   output.setAttribute('aria-label', 'Standard output');
-  output.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown PageUp PageDown Home End');
+  output.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown PageUp PageDown Home End Control+D Control+U J K G Shift+G Q');
   output.tabIndex = 0;
   output.hidden = true;
   const hint = element('p');
@@ -530,15 +530,15 @@ export default function installWorkspaceCommands(app) {
   }
 
   function setOutput(job) {
-    output.hidden = !job;
-    if (job && job.transcript.parentNode !== output) {
+    output.hidden = !job || Boolean(job.dismissed);
+    if (!output.hidden && job.transcript.parentNode !== output) {
       output.replaceChildren(job.transcript);
       output.scrollTop = job.follow ? output.scrollHeight : 0;
     }
   }
 
   function appendOutput(job, stream, data) {
-    if (!data) return;
+    if (!data || job.dismissed) return;
     if (job.screen) {
       const codes = (job.screenTail || '') + data;
       job.alternateScreen ||= codes.includes('\x1b[?1049h');
@@ -563,6 +563,7 @@ export default function installWorkspaceCommands(app) {
     if (!source || !current) return;
     const running = transcripts.get(current.id);
     if (running?.running) { hint.textContent = `A command is running.${running.shell && streaming ? ' Use /stop to stop it.' : ''}`; return; }
+    const docked = surface.hasAttribute('data-docked');
     cancel(palette);
     populate(palette, []);
     const transcript = element(screen ? 'div' : 'pre');
@@ -585,7 +586,7 @@ export default function installWorkspaceCommands(app) {
       // Some sl builds return 1 after drawing and restoring the terminal normally.
       const code = screen && job.screenRestored && result?.code === 1 ? 0 : result?.code;
       job.status = result?.cancelled ? 'Stopped' : screen && code === 127 ? 'sl is unavailable on PATH.' : code ? `Exited with status ${code}` : '';
-      if (!screen && !job.status && !transcript.firstChild) job.status = changedDirectory ? displayPath(current.cwd) : 'Completed with no output';
+      if (!screen && !docked && !job.dismissed && !job.status && !transcript.firstChild) job.status = changedDirectory ? displayPath(current.cwd) : 'Completed with no output';
     } catch (error) { job.status = error.message.replace(/^Error invoking remote method '[^']+': Error: /, ''); }
     finally {
       job.running = false;
@@ -601,12 +602,26 @@ export default function installWorkspaceCommands(app) {
             if (!input.value) hint.textContent = job.status;
           }
         }
+      } else if (job.dismissed) {
+        if (transcripts.get(current.id) === job) transcripts.delete(current.id);
+        if (tab === current && visible() && input.value.trim() === source) hint.textContent = job.status;
+      } else if (docked && !job.status && !transcript.firstChild) {
+        transcripts.delete(current.id);
+        if (tab === current && visible()) {
+          const refocus = output.contains(document.activeElement);
+          setOutput(null);
+          if (input.value.trim() === source) {
+            input.value = '';
+            hint.textContent = '';
+          }
+          if (refocus) input.focus({ preventScroll: true });
+        }
       } else if (tab === current && visible()) {
         if (changedDirectory && !transcript.firstChild && input.value.trim() === source) {
           transcripts.delete(current.id);
           setInput('');
           hint.textContent = job.status;
-        } else if (input.value.trim() === source || input.value === '/stop') hint.textContent = job.status || 'PgUp/PgDn page · Esc returns to prompt';
+        } else if (input.value.trim() === source || input.value === '/stop') hint.textContent = job.status || 'Ctrl+D / Ctrl+U scroll · q quits';
       }
       if (host()?.tabs.includes(current)) host().refresh(current).catch(error => app.notice(error.message));
     }
@@ -941,10 +956,7 @@ export default function installWorkspaceCommands(app) {
       if (!docked) closeSurface();
       await app.navigate(item.path, current);
       if (item.bookmark && item.label !== '@') await host().setAnchor(current, current.cwd);
-      if (docked && current === tab && visible()) {
-        setInput('');
-        hint.textContent = item.bookmark ? `@ ${displayPath(current.anchor)}` : displayPath(current.cwd);
-      }
+      if (docked && current === tab && visible()) setInput('');
       return;
     }
     closeSurface();
@@ -1047,19 +1059,35 @@ export default function installWorkspaceCommands(app) {
   }
 
   function pageOutput(event) {
-    if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return false;
-    const { key } = event;
+    if (event.altKey || event.metaKey || event.isComposing || event.ctrlKey && event.shiftKey) return false;
     const job = transcripts.get(tab?.id);
-    if (!job || output.hidden) return false;
-    if (key === 'Home' || key === 'End') {
-      job.follow = key === 'End';
+    if (!job || job.screen || output.hidden) return false;
+    const key = event.ctrlKey ? `Control+${event.key.toLowerCase()}` : event.key;
+    if (key === 'q') {
+      job.dismissed = true;
+      if (!job.running) transcripts.delete(tab.id);
+      setOutput(null);
+      job.transcript.replaceChildren();
+      job.transcript.remove();
+      hint.textContent = job.running ? job.shell && streaming ? 'Running · /stop' : 'Running…' : job.status;
+      input.focus({ preventScroll: true });
+    } else if (['Home', 'End', 'g', 'G'].includes(key)) {
+      job.follow = key === 'End' || key === 'G' || key === 'g' && event.shiftKey;
       output.scrollTop = job.follow ? output.scrollHeight : 0;
-    } else if (isPage(key) || key === ' ' || key === 'ArrowDown' || key === 'ArrowUp') {
-      const up = key === 'PageUp' || key === 'ArrowUp' || key === ' ' && event.shiftKey;
-      const distance = isPage(key) || key === ' ' ? output.clientHeight * .9 : 32;
+    } else {
+      const page = output.clientHeight;
+      const line = Number.parseFloat(getComputedStyle(job.transcript).lineHeight) || 16;
+      let distance;
+      if (['PageDown', 'f', 'Control+f', ' '].includes(key)) distance = key === ' ' && event.shiftKey ? -.9 * page : .9 * page;
+      else if (['PageUp', 'b', 'Control+b'].includes(key)) distance = -.9 * page;
+      else if (['d', 'Control+d'].includes(key)) distance = .5 * page;
+      else if (['u', 'Control+u'].includes(key)) distance = -.5 * page;
+      else if (['ArrowDown', 'j', 'Control+e', 'Control+n'].includes(key)) distance = line;
+      else if (['ArrowUp', 'k', 'Control+y', 'Control+p'].includes(key)) distance = -line;
+      else return false;
       job.follow = false;
-      output.scrollTop += up ? -distance : distance;
-    } else return false;
+      output.scrollTop += distance;
+    }
     event.preventDefault();
     event.stopImmediatePropagation();
     return true;
