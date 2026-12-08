@@ -220,7 +220,7 @@ export default function installDefinitions(app) {
   const removers = [app.addCommand({ id: 'define-prefix', name: settings.title, implementation: 'definitionFiles.openPrefix()', run: openPrefix })];
   for (const [type, { title, call: implementation }] of Object.entries(types)) {
     const id = `browse-prefix-${type}`, name = `Open $PREFIX/${type} in Files`;
-    const button = makeButton(id, type, `${name} · Ctrl+click opens a new tab`);
+    const button = makeButton(id, type === 'etc' ? '/etc' : type, `${name} · Ctrl+click opens a new tab`);
     button.onclick = event => {
       if (!event.ctrlKey && !event.metaKey) return;
       event.preventDefault();

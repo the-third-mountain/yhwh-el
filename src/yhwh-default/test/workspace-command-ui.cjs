@@ -38,20 +38,24 @@ async function verify(interfaceName) {
     const page = await app.firstWindow();
     page.setDefaultTimeout(10000);
     await page.waitForFunction(() => window.YHWH?.nameWorkspaceAction && window.YHWH.definitionFiles);
+    await page.getByRole('button', { name: '/dev/lord', exact: true }).waitFor();
     await page.evaluate(place => window.yhwh.call('prefix:set', window.YHWH.active().id, place, true), place);
     await page.evaluate(() => window.YHWH.run('focus-document'));
     const command = page.getByRole('combobox', { name: 'Workspace command' });
     const output = page.getByRole('region', { name: 'Standard output' });
     const dock = page.locator('#documents .workspace-command-surface[data-docked]');
 
-    const topLibrary = page.locator('.tab-strip').getByRole('button', { name: 'lib', exact: true });
+    const topLibrary = page.locator('.tab-strip').getByRole('button', { name: '/lib', exact: true });
     assert.equal(await page.locator('.ribbon [data-command="palette"]').count(), 0);
     assert.equal(await topLibrary.evaluate(button => button === button.parentElement.lastElementChild
       && Math.abs(button.parentElement.getBoundingClientRect().right - button.getBoundingClientRect().right - 8) < 1), true);
+    assert.equal(await topLibrary.evaluate(button => getComputedStyle(button).fontFamily
+      === getComputedStyle(button.parentElement.querySelector('.tab-namespace')).fontFamily), true);
+    await page.getByRole('navigation', { name: 'Prefix directories' }).getByRole('button', { name: '/etc', exact: true }).waitFor();
     const etc = page.locator('.ribbon').getByRole('button', { name: 'etc · Settings', exact: true });
     assert.equal(await etc.textContent(), 'etc');
     await etc.click();
-    await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
+    await page.getByRole('heading', { name: '/etc', exact: true }).waitFor();
     await page.keyboard.press('Escape');
     await page.locator('.statusbar').getByRole('button', { name: '/home', exact: true }).click();
     await page.getByRole('heading', { name: 'YHWH needs a house', exact: true }).waitFor();

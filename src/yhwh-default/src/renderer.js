@@ -571,7 +571,7 @@ function welcome(tab, level = currentLevel(tab)) {
   tab.welcomeGenesisBackground = tab.config.values.genesis_background;
   tab.document.innerHTML = ui('welcome-screen', escape(welcomeHeading), intro,
     `<div class="level-copy">${copy}${levelPoem(level.welcomePoem)}${greeting}${aside}${levelPoem(level.poem)}${welcomeLink}${closingQuote}</div>`);
-  tab.document.querySelector('.welcome-actions').insertAdjacentHTML('afterbegin', '<button type="button" class="primary" data-command="eternal">Talk to YHWH</button>');
+  tab.document.querySelector('.welcome-actions').insertAdjacentHTML('afterbegin', '<button type="button" class="primary" data-command="eternal">/dev/lord</button>');
   addWelcomeBackground(tab.document, level.id, tab.welcomeGenesisBackground);
 }
 function activate(id) {
@@ -1114,6 +1114,7 @@ async function checkExodus() {
 function terminalFontSize(config) {
   return Math.max(12, Math.min(28, Number(config.values.terminal_font_size) || 15));
 }
+const backgroundColorPattern = /^#(?:[a-f\d]{3}|[a-f\d]{6})$/i;
 function applyPanelSizes(tab) {
   const { values } = tab.config, { panelSizes: sizes } = paneLayout(tab);
   const style = document.documentElement.style;
@@ -1125,6 +1126,9 @@ function applyPanelSizes(tab) {
 function applyConfig(config) {
   const values = config.values, style = document.documentElement.style;
   applyPanelSizes(active());
+  const color = values.background_color?.trim();
+  if (backgroundColorPattern.test(color)) document.body.style.setProperty('--background-primary', color);
+  else document.body.style.removeProperty('--background-primary');
   for (const [property, value] of Object.entries({ '--editor-size': `${Number(values.font_size) || 18}px`, '--ui-size': `${Math.max(14, Math.min(24, Number(values.ui_font_size) || 16))}px`, '--line-width': values.line_width || '820px' })) style.setProperty(property, value);
   if (values.editor_font) style.setProperty('--editor-font', values.editor_font);
   else style.removeProperty('--editor-font');
@@ -1837,7 +1841,8 @@ function settings(category = 'appearance', recent) {
   const backgrounds = Object.entries(genesisBackgrounds).map(([value, label]) =>
     `<option value="${value}" ${values.genesis_background === value ? 'selected' : ''}>${label}</option>`).join('');
   dialog.querySelector('[data-section="appearance"] h3').insertAdjacentHTML('afterend',
-    row('Genesis background', 'Choose the artwork on the Genesis welcome screen.', `<select name="genesis_background">${backgrounds}</select>`));
+    row('/sys/class/backlight', 'Background color in hex. Leave blank to use the theme color.', `<input name="background_color" value="${escape(values.background_color || '')}" placeholder="#1b1b20" autocomplete="off" spellcheck="false">`)
+    + row('Genesis background', 'Choose the artwork on the Genesis welcome screen.', `<select name="genesis_background">${backgrounds}</select>`));
   const defaultDirectoryHelp = mobile && boot.platform === 'android'
     ? 'Leave blank to start in shared storage when access is granted.'
     : 'Leave blank to open your home directory.';
@@ -1916,6 +1921,12 @@ function settings(category = 'appearance', recent) {
     if (dialog.querySelector('.settings-content > footer').hidden) return;
     try {
       const data = Object.fromEntries(new FormData(event.target)), scope = data._scope; delete data._scope;
+      if ('background_color' in data) {
+        const color = data.background_color.trim();
+        if (color === (values.background_color || '').trim()) delete data.background_color;
+        else if (color && !backgroundColorPattern.test(color)) throw new Error('Enter a hex background color such as #1b1b20 or leave it blank.');
+        else data.background_color = color;
+      }
       if (data.stripe_payment_link && !stripePaymentLinkPattern.test(data.stripe_payment_link)) throw new Error('Enter a Stripe Payment Link beginning with https://buy.stripe.com/.');
       let startDirectory = data.default_directory.trim();
       delete data.default_directory;
