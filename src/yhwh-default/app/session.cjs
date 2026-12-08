@@ -104,11 +104,14 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
   const terminals = new Map();
   const externalTerminals = new Set();
   const exodusAvailable = () => !samuel && !nativeDirectory && host?.connected === true && Boolean(trustedSudo());
-  function exodusAction(id, action) {
-    if (!['status', 'authenticate', 'revoke'].includes(action)) throw new Error('Unknown Exodus operation.');
-    if (!exodusAvailable()) return sudoUnavailable('Exodus needs a normal app terminal and the system sudo.');
+  function exodusAction(id, action, password) {
+    if (!['status', 'authenticate', 'revoke', 'password'].includes(action)) throw new Error('Unknown Exodus operation.');
+    if (action === 'password' && (typeof password !== 'string' || Buffer.byteLength(password) > 4096 || /[\0\r\n]/.test(password))) {
+      throw new Error('Enter a single line password.');
+    }
+    if (!exodusAvailable()) return sudoUnavailable('Exodus requires a local Unix shell and the system sudo.');
     const terminalId = focuses.get(id)?.terminalId;
-    if (!terminalId || terminals.get(terminalId) !== id) return sudoUnavailable('Open this tab’s normal terminal first.');
+    if (!terminalId || terminals.get(terminalId) !== id) return sudoUnavailable('This tab’s shell is unavailable.');
     const requestId = randomUUID();
     return new Promise(resolve => {
       const timeout = setTimeout(() => finish(sudoUnavailable('The terminal did not finish checking sudo.')), 4000);
@@ -124,7 +127,9 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       }
       host.on('message', receive);
       host.once('disconnect', disconnected);
-      host.send({ type: 'exodus', id: terminalId, requestId, action }, error => { if (error) disconnected(); });
+      const request = { type: 'exodus', id: terminalId, requestId, action };
+      if (action === 'password') request.password = password;
+      host.send(request, error => { if (error) disconnected(); });
     });
   }
   function sendTerminal(message) {

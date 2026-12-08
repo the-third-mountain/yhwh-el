@@ -93,7 +93,7 @@ function start({ id, cwd, env = {}, program, terminal: native, allowExodus }) {
   }
   sessions.set(id, session);
   terminal.onData(data => {
-    programEvent(program, { type: 'data', id, data });
+    if (!session.exodus?.hidesOutput()) programEvent(program, { type: 'data', id, data });
     if (program) return;
     session.tail = (session.tail + data).slice(-32768);
     // OSC can end with BEL or ST. Never consume a second OSC as part of cwd
@@ -208,11 +208,14 @@ process.on('message', async message => {
     }
     const session = sessions.get(message.id);
     if (message.type === 'exodus') {
-      const value = session?.exodus && !session.closing ? await session.exodus.request(message.action) : unavailable('Open a normal app terminal using Bash, Zsh, Fish or sh.');
+      const value = session?.exodus && !session.closing ? await session.exodus.request(message.action, message.password) : unavailable('Exodus requires Bash, Zsh, Fish or sh.');
       return send({ type: 'exodus:reply', id: message.id, requestId: message.requestId, value });
     }
     if (!session) return;
-    if (message.type === 'write') { if (/[\r\n]/.test(message.data)) session.ready = false; session.terminal.write(message.data); }
+    if (message.type === 'write' && !session.exodus?.ownsInput()) {
+      if (/[\r\n]/.test(message.data)) session.ready = false;
+      session.terminal.write(message.data);
+    }
     if (message.type === 'resize') session.terminal.resize(Math.max(2, Math.min(500, message.cols)), Math.max(2, Math.min(200, message.rows)));
     if (message.type === 'close') return closeTerminal(session);
     if (session.program) return;

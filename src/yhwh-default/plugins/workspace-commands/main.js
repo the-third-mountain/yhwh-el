@@ -260,6 +260,8 @@ export default function installWorkspaceCommands(app) {
     .workspace-command-input input { width: 0; flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); padding: .45em 0; font: inherit; }
     .workspace-command-input input:focus { outline: 0; }
     .workspace-command-surface[data-docked] .workspace-command-input { font-size: clamp(1.75rem, 4vw, 3.25rem); }
+    .workspace-command-surface[data-authenticating] > :not(.workspace-command-password) { display: none; }
+    .workspace-command-password label { flex: none; }
     .workspace-command-surface[data-docked] .workspace-command-prompt { display: none; }
     .workspace-command-surface[data-docked] input[data-cursor='block'] { caret-shape: block; }
     .workspace-command-surface[data-docked] input[role='combobox'] { padding-block: .22em; }
@@ -327,7 +329,7 @@ export default function installWorkspaceCommands(app) {
   directoryButton.setAttribute('aria-label', 'Change directory');
   directoryButton.onclick = () => open('c ');
   document.querySelector('.ribbon [data-command="toggle-files"]')?.after(directoryButton);
-  let original, originalWorkspaceShell, originalNameAction, command, workspaceShell, tab, promptAgent, locationPromise, linkContext, welcomeForeground;
+  let original, originalWorkspaceShell, originalNameAction, command, workspaceShell, tab, promptAgent, locationPromise, linkContext, welcomeForeground, passwordPrompt;
   const transcripts = new Map(), catalogs = new WeakMap();
   const visible = () => !!tab && (dialog.open || (!tab.file && !tab.initialView && tab.focusView === 'document'
     && surface.parentElement === tab.document));
@@ -362,6 +364,7 @@ export default function installWorkspaceCommands(app) {
     originalWorkspaceShell = host().commands.get('workspace-shell');
     originalNameAction = host().nameWorkspaceAction;
     host().nameWorkspaceAction = nameWorkspaceAction;
+    host().requestWorkspacePassword = requestWorkspacePassword;
     command = { id: 'slash-commands', name: 'Shell prompt', run: open };
     app.addCommand(command);
     workspaceShell = { id: 'workspace-shell', name: 'Open workspace shell', run: openWorkspaceShell };
@@ -874,6 +877,53 @@ export default function installWorkspaceCommands(app) {
     open('');
   }
 
+  async function requestWorkspacePassword({ submit, cancel }) {
+    await openWorkspaceShell();
+    if (!tab || !visible() || !surface.hasAttribute('data-docked')) throw new Error('Could not open the workspace shell.');
+    const form = element('form');
+    form.className = 'workspace-command-input workspace-command-password';
+    const label = element('label', 'Password:');
+    const field = element('input');
+    field.id = 'workspace-password';
+    field.type = 'password';
+    field.autocomplete = 'off';
+    label.htmlFor = field.id;
+    form.append(label, field);
+    const request = {
+      tab,
+      focus() { if (request === passwordPrompt) field.focus({ preventScroll: true }); },
+      enable(enabled) {
+        if (request !== passwordPrompt) return;
+        field.readOnly = !enabled;
+        if (enabled && field !== document.activeElement) request.focus();
+      },
+      close(restore = true) {
+        if (request !== passwordPrompt) return;
+        passwordPrompt = undefined;
+        field.value = '';
+        form.remove();
+        surface.removeAttribute('data-authenticating');
+        if (restore && tab === host()?.active() && visible()) input.focus({ preventScroll: true });
+      },
+      cancel() { cancel(); request.close(); },
+    };
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (field.readOnly) return;
+      const password = field.value;
+      field.value = '';
+      request.enable(false);
+      try { await submit(password); }
+      catch (error) { request.enable(true); app.notice(error.message); }
+    };
+    passwordPrompt = request;
+    surface.setAttribute('data-authenticating', '');
+    surface.prepend(form);
+    request.enable(false);
+    request.focus();
+    return request;
+  }
+
   async function showFilesFromShell() {
     const workspace = host(), current = tab;
     await workspace.run('focus-files');
@@ -924,6 +974,7 @@ export default function installWorkspaceCommands(app) {
     if (!tab) return;
     const current = tab;
     tab = undefined;
+    passwordPrompt?.cancel();
     promptAgent = undefined;
     if (welcomeForeground) {
       welcomeForeground.inert = false;
@@ -1131,6 +1182,14 @@ export default function installWorkspaceCommands(app) {
   }
 
   function keys(event) {
+    if (passwordPrompt) {
+      if (event.target.id === 'workspace-password' && event.key === 'Escape' && !event.isComposing) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        passwordPrompt.cancel();
+      }
+      return;
+    }
     const job = transcripts.get(tab?.id);
     const interrupt = event.ctrlKey && !event.shiftKey && event.key.toLowerCase() === 'c'
       && window.getSelection()?.isCollapsed && (event.target !== input || input.selectionStart === input.selectionEnd);
@@ -1343,6 +1402,7 @@ export default function installWorkspaceCommands(app) {
       if (originalNameAction) host().nameWorkspaceAction = originalNameAction;
       else delete host().nameWorkspaceAction;
     }
+    if (host()?.requestWorkspacePassword === requestWorkspacePassword) delete host().requestWorkspacePassword;
     window.removeEventListener('yhwh:ready', register);
     window.removeEventListener('keydown', keys, true);
     window.removeEventListener('scroll', outsideLinks, true);

@@ -2780,51 +2780,80 @@ function renderMountButton(level = currentLevel()) {
   $('#higher-help').textContent = ready ? '/mnt/sinai' : '/mnt';
 }
 function updateExodusAuthorization({ id, state, message }) {
-  if (exodusAuthorization?.id !== id) return;
-  if (state === 'pending' || state === 'ready') exodusAuthorization.state = state;
-  else if (state !== 'unavailable' || exodusAuthorization.state !== 'ready') exodusAuthorization = undefined;
+  const authorization = exodusAuthorization;
+  if (!authorization || authorization.id !== id) return;
+  if (state === 'pending' || state === 'password') {
+    authorization.state = state;
+    authorization.prompt?.enable(state === 'password');
+  } else if (state === 'ready' || state === 'unavailable' && authorization.state === 'ready') {
+    authorization.state = 'ready';
+    authorization.prompt?.close();
+    authorization.prompt = undefined;
+  } else {
+    exodusAuthorization = undefined;
+    authorization.prompt?.close();
+  }
   renderMountButton();
   if (message && (state === 'denied' || state === 'unavailable')) notice(message);
 }
 function revokeExodusAuthorization() {
-  const id = exodusAuthorization?.id;
+  const authorization = exodusAuthorization;
   exodusAuthorization = undefined;
-  if (id) void call('shell:exodus', id, 'revoke').catch(error => notice(error.message));
+  authorization?.prompt?.close();
+  renderMountButton();
+  if (authorization?.id) void call('shell:exodus', authorization.id, 'revoke').catch(error => notice(error.message));
 }
-async function openExodusTerminal(tab) {
+function closeExodusMeter() {
   const popover = $('#energy-popover');
   if (popover.hidePopover && popover.matches(':popover-open')) popover.hidePopover();
+}
+async function openExodusTerminal(tab) {
+  closeExodusMeter();
   if (tab !== active()) selectStripTab(tab.id);
   setTerminalMode('terminal', tab);
   await revealTerminal(tab);
 }
 async function authorizeExodus() {
   if (currentLevel().energy < exodusEnergy) return notice('Permission denied');
-  if (!boot.exodusSudo) return notice('Exodus authorization requires a supported Unix terminal.');
+  if (!boot.exodusSudo) return notice('Exodus authorization requires a local Unix shell and the system sudo.');
   if (exodusAuthorization) {
+    if (exodusAuthorization.state !== 'ready') return exodusAuthorization.prompt?.focus();
     const owner = tabs.find(tab => tab.id === exodusAuthorization.id);
     if (owner) return openExodusTerminal(owner);
   }
-  const tab = active(), request = { id: tab.id, state: 'pending' };
+  if (!window.YHWH?.requestWorkspacePassword) return notice('Exodus authorization requires the workspace shell.');
+  closeExodusMeter();
+  const request = { state: 'pending' };
   exodusAuthorization = request;
   try {
-    await openExodusTerminal(tab);
+    const prompt = await window.YHWH.requestWorkspacePassword({
+      cancel: () => { if (exodusAuthorization === request) revokeExodusAuthorization(); },
+      submit: async password => {
+        if (exodusAuthorization !== request || request.state !== 'password') return;
+        const result = await call('shell:exodus', request.id, 'password', password);
+        if (result.state !== 'pending') updateExodusAuthorization({ id: request.id, ...result });
+      },
+    });
+    if (exodusAuthorization !== request) { prompt.close(); return; }
+    request.id = prompt.tab.id;
+    request.prompt = prompt;
+    await newTerminal(prompt.tab);
     if (exodusAuthorization !== request) return;
-    notice('Authorize Exodus in /dev/tty.');
-    updateExodusAuthorization({ id: tab.id, ...await call('shell:exodus', tab.id, 'authenticate') });
+    const result = await call('shell:exodus', request.id, 'authenticate');
+    if (result.state !== 'pending') updateExodusAuthorization({ id: request.id, ...result });
   } catch (error) {
-    if (exodusAuthorization === request) updateExodusAuthorization({ id: tab.id, state: 'denied' });
+    if (exodusAuthorization === request) revokeExodusAuthorization();
     throw error;
   }
 }
 async function mountDirectory() {
   if (currentLevel().energy < exodusEnergy) return notice('Permission denied');
   if (!exodusAuthorization) return authorizeExodus();
+  if (exodusAuthorization.state !== 'ready') return authorizeExodus();
   const { id } = exodusAuthorization;
   const status = await call('shell:exodus', id, 'status');
   updateExodusAuthorization({ id, ...status });
   if (status.state === 'ready' && currentLevel().energy >= exodusEnergy && exodusAuthorization?.id === id) higherHelp();
-  else if (status.state === 'pending') await authorizeExodus();
   else if (status.state === 'idle' || !status.message) notice(status.message || 'Permission denied');
 }
 function higherHelp() {
@@ -4288,6 +4317,7 @@ function ownsNativeKey(event) {
 function keysBlocked(event, overlay = document.querySelector('dialog[open]')) {
   const tab = active();
   return !tab || event.defaultPrevented || event.isComposing || !!overlay
+    || event.target.id === 'workspace-password'
     || (event.key === 'Tab' && !(event.ctrlKey || event.metaKey))
     || (typeof $('#directory-menu').showPopover === 'function' && !!document.querySelector('.directory-menu:popover-open'));
 }

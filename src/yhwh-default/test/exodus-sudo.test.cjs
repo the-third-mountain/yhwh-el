@@ -8,7 +8,7 @@ const { spawn } = require('node-pty');
 const { createExodusTerminal, foregroundShell } = require('../app/exodus-sudo.cjs');
 const { quote } = require('../../lib/shell.cjs');
 
-test('an existing terminal authenticates, checks and revokes through sudo without credential data', {
+test('the existing tty validates and revokes a sudo ticket using a private password prompt', {
   skip: !['linux', 'darwin'].includes(process.platform),
   timeout: 12000,
 }, async t => {
@@ -20,9 +20,12 @@ test('an existing terminal authenticates, checks and revokes through sudo withou
     'test -t 0 || exit 3',
     'printf "%s:%s\n" "$(tty)" "$*" >> "$SUDO_FIXTURE/calls"',
     'case "$*" in',
-    '  "-v")',
+    '  "-A -v")',
     '    if test -e "$SUDO_FIXTURE/denied"; then exit 1; fi',
     '    if test -e "$SUDO_FIXTURE/wait"; then sleep 30; fi',
+    '    answer=$("$SUDO_ASKPASS") || exit 1',
+    '    if [ "$answer" != "fixture password" ]; then answer=$("$SUDO_ASKPASS") || exit 1; fi',
+    '    [ "$answer" = "fixture password" ] || exit 1',
     '    touch "$SUDO_FIXTURE/ticket" ;;',
     '  "-N -n -v") test -e "$SUDO_FIXTURE/ticket" ;;',
     '  "-k") rm -f "$SUDO_FIXTURE/ticket" ;;',
@@ -34,7 +37,7 @@ test('an existing terminal authenticates, checks and revokes through sudo withou
     cwd: directory, env: { ...process.env, SUDO_FIXTURE: directory, PS1: 'yhwh-test-prompt> ', PROMPT_COMMAND: '' },
     cols: 120, rows: 24,
   });
-  let ready = false, tail = '', terminated = false;
+  let ready = false, tail = '', display = '', terminated = false;
   const states = [], commands = [];
   const controller = createExodusTerminal({
     sudo: { filename, noUpdate: true },
@@ -49,6 +52,7 @@ test('an existing terminal authenticates, checks and revokes through sudo withou
     notify: value => states.push(value.state),
   });
   shell.onData(data => {
+    if (!controller.hidesOutput()) display += data;
     tail = (tail + data).slice(-4096);
     if (!tail.includes('yhwh-test-prompt> ')) return;
     tail = '';
@@ -83,12 +87,21 @@ test('an existing terminal authenticates, checks and revokes through sudo withou
   assert.equal(await active(), false);
   await fs.unlink(denied);
   controller.request('authenticate');
+  await until(() => states.at(-1) === 'password');
+  assert.equal(controller.ownsInput(), true);
+  assert.throws(() => controller.request('password', 'line one\nline two'), /single line/);
+  assert.deepEqual(controller.request('password', 'wrong password'), { state: 'pending' });
+  await until(() => states.at(-1) === 'password');
+  controller.request('password', 'fixture password');
   await until(() => ready && states.at(-1) === 'ready');
+  assert.equal(controller.ownsInput(), false);
   assert.equal(await active(), true);
   assert.deepEqual(await controller.request('status'), { state: 'ready' });
   await fs.unlink(ticket);
   assert.equal((await controller.request('status')).state, 'idle');
   controller.request('authenticate');
+  await until(() => states.at(-1) === 'password');
+  controller.request('password', 'fixture password');
   await until(() => ready && states.at(-1) === 'ready');
   assert.equal(controller.request('revoke').state, 'idle');
   await until(async () => ready && !await active());
@@ -103,13 +116,16 @@ test('an existing terminal authenticates, checks and revokes through sudo withou
   assert.equal(await active(), false);
   await fs.unlink(waiting);
   controller.request('authenticate');
+  await until(() => states.at(-1) === 'password');
+  controller.request('password', 'fixture password');
   await until(() => ready && states.at(-1) === 'ready');
   controller.close(() => { terminated = true; shell.kill(); });
   await finished;
   assert.equal(await active(), false);
-  for (const line of commands) assert.doesNotMatch(line, /-S\b|password/i);
+  for (const line of commands) assert.doesNotMatch(line, /-S\b|fixture password|wrong password/i);
+  assert.doesNotMatch(display, /SUDO_ASKPASS|yhwh-exodus-|fixture password|wrong password/i);
   const invocations = await calls();
   assert.ok(invocations[0].startsWith('/dev/'));
   assert.equal(new Set(invocations.map(call => call.split(':')[0])).size, 1);
-  assert.deepEqual(invocations.map(call => call.split(':')[1]), ['-v', '-v', '-N -n -v', '-N -n -v', '-v', '-k', '-v', '-k', '-v', '-k']);
+  assert.deepEqual(invocations.map(call => call.split(':')[1]), ['-A -v', '-A -v', '-N -n -v', '-N -n -v', '-A -v', '-k', '-A -v', '-k', '-A -v', '-k']);
 });
