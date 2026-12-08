@@ -85,8 +85,9 @@ exports.moves = async function ({ page, directory, artifacts, touch = false }) {
   }, { root, source, destination });
   const row = filename => page.locator('#file-list [data-path]').filter({ has: page.locator('.file-name', { hasText: new RegExp('^' + filename.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$') }) });
   // Expand the source to make nested rows available without entering it.
-  if (touch) await row('source').locator('[data-expand-folder]').tap();
-  else await row('source').click();
+  const expand = row('source').locator('[data-expand-folder]');
+  if (touch) await expand.tap();
+  else await expand.click();
   await row('note.md').waitFor();
   let cdp;
   if (touch) cdp = await page.context().newCDPSession(page);

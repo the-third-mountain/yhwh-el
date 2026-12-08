@@ -1,6 +1,7 @@
 """Launch the desktop from a source checkout or an isolated npm runtime."""
 
 import hashlib
+from importlib.metadata import PackageNotFoundError, version
 import os
 from pathlib import Path
 import shutil
@@ -46,7 +47,11 @@ def runtime_root(binary, node_version):
     cache_home = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
     cache = cache_home / "yhwh" / "el"
     lock = (ROOT / "src/package-lock.json").read_bytes()
-    digest = hashlib.sha256(lock + node_version.encode() + os.fsencode(binary)).hexdigest()[:16]
+    try:
+        release = version("yhwh-el")
+    except PackageNotFoundError:
+        release = "source"
+    digest = hashlib.sha256(lock + release.encode() + node_version.encode() + os.fsencode(binary)).hexdigest()[:16]
     runtime = cache / digest
     if runtime_ready(runtime):
         return runtime

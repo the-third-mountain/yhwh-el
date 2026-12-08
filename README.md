@@ -8,4 +8,4 @@ Run `yhwh el [path]` or `yhwh-el [path]`. The [desktop guide](src/yhwh-default/R
 
 From a source checkout, run `make build`, then `make run`. `make install` installs a built copy and `make develop` links the checkout. Both support `PREFIX` and `DESTDIR`. Run `make uninstall` with the same prefix to remove the command and runtime. El provides the source and runtime directories to other interfaces through `yhwh-el --source-root` and `yhwh-el --runtime-root`.
 
-The desktop and workspace code moved here from [YHWH](https://github.com/the-third-mountain/YHWH).
+The desktop and workspace code moved here from [the YHWH monolith](https://github.com/yhwhs-sacred-landfill/yhwh-monolith).
