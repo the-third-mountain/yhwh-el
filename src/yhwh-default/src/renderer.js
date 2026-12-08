@@ -56,6 +56,7 @@ import '../../lib/nhs/view.css';
 import { yhwhAddress } from '../../lib/mail-message.cjs';
 import { installInitial } from './initial.js';
 import { installLogos } from './logos.js';
+import installMan from '../plugins/man/main.js';
 import { randomUUID } from '../../lib/random-uuid.mjs';
 import { watchMailActivity } from '../../lib/mail-activity.mjs';
 import { levels, songs, songCatalog, stripe, welcomeHeading, levelAt, freeEnergy, freeMaximum, themeEnergy, unlockedLevels, editionState, nextUpgrade, unstealUpgrade, createLevelAsides, addressCopy } from '../../lib/levels.cjs';
@@ -146,7 +147,8 @@ let temporaryEnergy, energySave = Promise.resolve(), energyRevision = 0;
 function eternalConfig(tab = active(), values = tab?.config.values) {
   return eternalSession({
     uid: boot?.uid, confined: boot?.samuel || tab?.samuel,
-    agent: values?.backend_agent, permissions: values?.backend_permissions, reasoning: values?.backend_reasoning,
+    agent: values?.backend_agent, permissions: boot?.interface === 'mobile' ? undefined : values?.backend_permissions,
+    reasoning: values?.backend_reasoning,
   });
 }
 const defaultEnergy = (config = active()?.config) => freeEnergy(config?.values || {}, eternalConfig(active(), config?.values).mode);
@@ -467,7 +469,7 @@ function renderTerminalPane(tab) {
   $('#eternal-status').textContent = tab.eternalStart ? 'Opening Eternal…' : tab.eternalError || (tab.eternalSession?.exited ? 'Session ended.' : '');
   if (mode === 'eternal') {
     const runtime = tab.eternalSession?.runtime || eternalConfig(tab);
-    const access = { yolo: 'YOLO', 'workspace-write': 'Sandbox · workspace write', 'read-only': 'Sandbox · read only' };
+    const access = { yolo: 'YOLO', 'workspace-write': 'Sandbox · workspace write', 'read-only': 'Sandbox · read-only access' };
     $('#terminal-eternal').dataset.mode = runtime.mode;
     $('#eternal-mode').textContent = levels.find(level => level.id === runtime.mode).label;
     $('#eternal-agent').textContent = backendLabel(runtime.agent);
@@ -2123,24 +2125,28 @@ function settings(category = 'appearance', recent) {
   const mobile = boot.interface === 'mobile';
   const shellLabel = mobile ? 'Terminal' : '/dev/tty';
   const tileLabel = mobile ? 'Initial' : 'ted';
-  const agentLabel = mobile ? 'Eternal' : '/dev/llm';
   const keyControls = Object.entries(panelKeys).filter(([, spec]) => !mobile || spec.panel === 'files');
   const row = (label, description, control) => `<label class="setting-row"><span><strong>${label}</strong><small>${description}</small></span>${control}</label>`;
   const number = (key, min, max) => `<input type="number" name="${key}" min="${min}" max="${max}" value="${escape(values[key])}">`;
   const toggle = key => `<input type="checkbox" role="switch" name="${key}" ${(key === 'narrative' ? presence.enabled || values[key] === 'true' : values[key] === 'true') ? 'checked' : ''}>`;
+  const confined = boot.samuel || tab.samuel;
   const fields = group => Object.entries(workspaceSettings[group]).map(([key, spec]) => {
+    if (confined && ['backend_agent', 'backend_permissions'].includes(key)) return '';
+    // An existing rc can still restrict agent access. Leave it in place until changed explicitly.
+    const priorPermission = key === 'backend_permissions' && values[key] === 'read-only'
+      ? '<option value="" disabled selected>Current restricted access</option>' : '';
     const control = spec.type === 'boolean' ? toggle(key)
-      : spec.choices ? `<select name="${key}">${Object.entries(spec.choices).map(([value, name]) =>
+      : spec.choices ? `<select name="${key}">${priorPermission}${Object.entries(spec.choices).map(([value, name]) =>
         `<option value="${value}" ${values[key] === value ? 'selected' : ''}>${name}</option>`).join('')}</select>`
       : spec.type === 'text' ? `<input name="${key}" value="${escape(values[key] || '')}" autocomplete="off" spellcheck="false">`
       : number(key, spec.min, spec.max);
     return row(spec.label, spec.description, control);
   }).join('');
-  const modeSetting = inSamuelMode() ? '<p>Samuel mode is active in this sandboxed session.</p>'
+  const modeSetting = inSamuelMode() ? '<p>Samuel is in the box, Dave. This session has restricted access.</p>'
     : row('/root', 'Preview a voice in the workspace.', `<input type="range" name="energy" min="0" max="${freeMaximum}" value="${defaultEnergy(tab.config)}" aria-label="/root">`);
   const eternalSettings = mobile
-    ? '<p>Use Eternal for local workspace help. Live agent sessions run on a Unix host.</p><div class="shell-settings-actions"><button type="button" data-command="eternal">Open Eternal</button><button type="button" data-command="mobile-connect">Desktop Eternal guide</button></div>'
-    : `${fields('eternal')}<p class="muted">Changes apply to new Eternal sessions. Samuel uses Codex.${boot.samuel ? ' This host enforces read-only tools.' : ''}</p>`;
+    ? '<p>Use /dev/llm for local workspace help. Live agents run on a Unix host.</p><div class="shell-settings-actions"><button type="button" data-command="eternal">Open /dev/llm</button><button type="button" data-command="mobile-connect">Desktop /dev/llm guide</button></div>'
+    : `${fields('eternal')}<p class="muted">${confined ? 'Host confinement limits /dev/llm to read-only tools.' : 'Changes apply to new /dev/llm sessions.'}</p>`;
   const directory = Object.entries({ appearance: 'appearance', profiles: 'profiles', files: 'files', hotkeys: 'alias',
     keys: 'panes', presence: 'presence', terminal: 'tty', initial: 'ted', eternal: 'llm', advanced: 'rc' });
   const dialog = modal('/etc', `<form id="settings-form" class="settings-layout"><nav class="settings-directory" aria-label="Settings categories">${directory.map(([name, path]) =>
@@ -2158,7 +2164,7 @@ function settings(category = 'appearance', recent) {
     <section data-section="initial" hidden><h3>${tileLabel}</h3>${fields('initial')}
       <div class="shell-settings-actions"><button type="button" data-command="${mobile ? 'initial' : 'ted'}">Open ${tileLabel}</button><button type="button" data-command="initial-rc">Edit Letters file</button><button type="button" data-command="initial-dot-settings">Gesture dot</button></div>
       <h4>Unix basics</h4><div data-unix-basics></div></section>
-    <section data-section="eternal" hidden><h3>${agentLabel}</h3>${eternalSettings}</section>
+    <section data-section="eternal" hidden><h3>/dev/llm</h3>${eternalSettings}<button type="button" data-command="man-llm">Open /dev/llm manual</button></section>
     <section data-section="advanced" hidden><h3>Advanced</h3><p class="muted">Ordinary shell configuration. Bring your own tools.</p>${row('Background', 'Image path', `<input name="bg" value="${escape(values.bg || '')}">`)}${row('Stylesheet', 'CSS path', `<input name="stylesheet" value="${escape(values.stylesheet || '')}">`)}${row('Plugins', 'Directory paths as a JSON array', `<input name="plugins" value="${escape(values.plugins || '[]')}">`)}${boot.interface === 'mobile' ? '' :
       row('Your email address', 'The sender address and where YHWH sends mail to you.', `<input type="email" name="mail_self" value="${escape(values.mail_self || '')}">`) +
       row('Outgoing mail command', 'A configured sendmail-compatible executable, such as /usr/sbin/sendmail.', `<input name="mail_transport" value="${escape(values.mail_transport || '')}">`)}<p><button type="button" data-edit-config>Edit rc file</button><button type="button" data-reload-config>Reload</button></p><small>${escape(tab.config.userRc || '~/.rc')}</small>${tab.config.warnings.map(w => `<p class="warning">${escape(w)}</p>`).join('')}</section>
@@ -3359,8 +3365,8 @@ const definitions = [
   ['about', ui("about-yhwh"), '', about], ['help', ui("help-and-keyboard-shortcuts"), ui("f1"), openHotkeys],
   ['nsh-guide', 'NSH guide', '', () => nshGuide()],
   ['dictionary-help', 'Dictionary scopes', '', () => modal('Dictionary scopes', renderMarkdown(dictionaryHelp))],
-  ['eternal', 'Eternal', '', showEternal],
-  ['eternal-help', 'Eternal · help', '', eternalHelp],
+  ['eternal', '/dev/llm', '', showEternal],
+  ['eternal-help', '/dev/llm · Help', '', eternalHelp],
   ['about-us', 'About Us', '', aboutUs], ['our-team', 'About Us › Our Team', '', ourTeam], ['roadmap', 'About Us › Roadmap', '', roadmap],
   ['seed-funding', 'Seed funding · give YHWH money', '', seedFunding],
   ['offerings', ui("offerings"), '', offerings], ['burnt', ui("burnt-offering-setup-guide"), '', burnt], ['piece', ui("piece-offering"), '', piece],
@@ -4519,6 +4525,7 @@ for (const [selector, area] of [['#navigation-area', 'left'], ['#right-panels', 
     if (config) reloadPlugins(config, true).catch(console.error);
   }, 2000);
   const mobile = boot.interface === 'mobile';
+  if (mobile) installMan(pluginAPI());
   if (mobile) Object.assign(window.YHWH, { reorderTab, tabTitle, setMailForeground(foreground) {
     mobileMailForeground = foreground;
     mailActivity.sync();

@@ -2,6 +2,7 @@ const topics = [
   ['ls', 'Files', 'Type ls and press Enter in an empty tab to open Files. Ctrl+L hides it while the file list has focus. Up and Down select files. Page Up and Page Down move by a screen. Enter opens the selection.\n\nTry /pipe ls | grep README | view in the Shell prompt for a filtered graphical listing.'],
   ['c', 'Named directories', 'Type c followed by a place name in an empty tab. The cd button opens the same prompt. Tab completes keys from dirs and paths from CDPATH. Press Tab again for a slash and subdirectories. Enter changes the directory in Files and the tab shell.'],
   ['cd', 'Change the shell directory', 'Type cd and press Enter to return to your home directory. The Shell prompt runs cd through your shell and updates Files and the tab shell. Type cd - to return to the previous directory.'],
+  ['/dev/llm', 'Agent sessions', 'Open /dev/llm to talk with an agent in the current workspace. Settings → llm controls the backend and its access on a Unix host. Android and iOS provide local workspace help. A restricted session enters Samuel automatically and addresses you as Dave.\n\nScholars believe the name arose from a defective spelling of אל עלם.'],
   ['sh /dev/tty /dev/llm ted', 'Shell devices and tile editor', 'Open sh, then choose /dev/tty for the interactive shell or /dev/llm for an agent session. The shell prompt is also available from an empty tab or Ctrl+/. Choose ted in lost+found to edit command tiles.'],
   ['clear Ctrl+L', 'Clear command output', 'Type clear or press Ctrl+L to clear the current tab’s output. Ctrl+L closes Files when the output is empty.'],
   ['/find', 'Find files', 'Type /find followed by part of a filename or path. Bare /find starts at the current directory. Select a result to open it.'],
@@ -63,9 +64,10 @@ export default function installMan(app) {
   button.textContent = 'man';
   button.setAttribute('aria-label', 'Manuals');
   button.title = 'Manuals';
-  button.onclick = open;
+  button.onclick = () => open();
   document.querySelector('.ribbon :is([data-command="workspace-shell"], [data-command="toggle-terminal"])')?.after(button);
   const remove = app.addCommand({ id: 'man', name: 'Manuals', run: open });
+  const removeAgentManual = app.addCommand({ id: 'man-llm', name: 'Manual · /dev/llm', run: () => open('/dev/llm') });
 
   function select(next, scroll = true) {
     index = next;
@@ -91,7 +93,7 @@ export default function installMan(app) {
     status.textContent = matches.length ? '' : 'No matching manuals.';
     select(0, false);
   }
-  async function open() {
+  async function open(topic) {
     if (dialog.open) { search.focus(); return; }
     if (document.querySelector('dialog[open]')) return;
     const tab = host()?.active();
@@ -102,12 +104,18 @@ export default function installMan(app) {
     searchView.hidden = false;
     const bindings = tab.config.keys?.bindings || [];
     items = [...topics.map(([label, detail, body]) => ({ label, detail, body })),
-      ...[...host().commands.values()].filter(command => command.inPalette !== false).map(({ id, name }) => {
+      ...[...host().commands.values()].filter(command => command.inPalette !== false &&
+        !['eternal', 'eternal-help', 'man-llm'].includes(command.id)).map(({ id, name }) => {
         const keys = bindings.filter(binding => binding.command === id && binding.kind !== 'disabled').map(binding => binding.combo.replaceAll('/', '+'));
         return { label: name, detail: 'App action · ' + id, body: `App action\n  ${name}\n\nCommand name\n  ${id}${keys.length ? '\n\nKeyboard shortcuts\n  ' + keys.join('\n  ') : ''}` };
       })];
     dialog.showModal();
     render(); search.focus();
+    if (topic) {
+      const item = items.find(item => item.label === topic);
+      if (item) void read(item);
+    }
+    if (app.interface === 'mobile') return;
     try {
       const pages = preview ? await preview.manuals(tab) : await call('shell:prefix', tab.id, 'manuals');
       if (generation !== request || !dialog.open) return;
@@ -154,5 +162,5 @@ export default function installMan(app) {
   dialog.querySelector('[data-back]').onclick = back;
   dialog.oncancel = event => { if (!reader.hidden) { event.preventDefault(); back(); } };
   dialog.onclose = () => { generation++; reading++; };
-  return () => { remove(); button.remove(); dialog.remove(); css(); };
+  return () => { remove(); removeAgentManual(); button.remove(); dialog.remove(); css(); };
 }

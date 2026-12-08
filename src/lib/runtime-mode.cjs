@@ -17,7 +17,7 @@ async function isSamuelRuntime() {
     fs.readFile('/proc/1/cgroup', 'utf8').catch(() => ''),
     fs.readFile('/proc/self/uid_map', 'utf8').catch(() => ''),
   ]);
-  if (process.geteuid?.() === 0 && uidMap && uidMap.trim().replace(/\s+/g, ' ') !== '0 0 4294967295') return true;
+  if (uidMap && uidMap.trim().replace(/\s+/g, ' ') !== '0 0 4294967295') return true;
   if (root && initRoot && (root.dev !== initRoot.dev || root.ino !== initRoot.ino)) return true;
   if (/(?:^|[\/.:\-])(?:docker|libpod|kubepods|lxc|containerd)(?:[\/.:\-]|$)/m.test(groups)) return true;
 

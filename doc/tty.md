@@ -179,7 +179,7 @@ the chord, or use F1 for the key guide. Press `/` at an empty prompt or
 A place can be an ordinary directory or a Unix prefix.
 Choose **Terminal** to return to the shell while Eternal keeps running.
 Alt+Enter maximizes the pane and Alt+W closes the session.
-**Settings → Eternal** sets the backend agent, permissions, and reasoning.
+**Settings → /dev/llm** sets the backend agent, permissions, and reasoning.
 The defaults are Codex, YOLO mode, and Maximum. Genesis is regular-user
 YOLO and Exodus is root YOLO. Samuel runs Codex under the selected sandbox.
 OS confinement forces read-only Samuel.

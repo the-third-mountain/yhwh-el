@@ -160,9 +160,9 @@ out of this view. This is a navigation convention, not OS confinement or new
 permissions. Mobile Man/God choices create ordinary `Worlds/Man` and
 `Worlds/God` folders; desktop mount overlays are not copied to phones.
 
-On mobile, **Eternal** provides offline help about the current folder,
-notes, files and Logos. **Desktop Eternal guide** explains how to start Codex
-in a terminal on your computer. See [Eternal](presence.md#eternal).
+On mobile, **/dev/llm** provides offline help about the current folder,
+notes, files and Logos. **Desktop /dev/llm guide** explains how to start Codex
+in a terminal on your computer. See [/dev/llm](presence.md#eternal).
 
 ## Invariants
 

@@ -20,7 +20,7 @@ export function mountUnixBasics(parent, { practice, canPractice = () => true, ru
     add(lesson, 'summary', topic.title);
     add(lesson, 'p', topic.description);
     if (topic.example) add(add(lesson, 'pre'), 'code', topic.example);
-    add(lesson, 'p', 'Ask Eternal “' + topic.agent + '”');
+    add(lesson, 'p', 'Ask /dev/llm “' + topic.agent + '”');
     const actions = add(lesson, 'div');
     actions.className = 'shell-settings-actions';
     if (topic.initial && practice && canPractice(topic)) button(actions, 'Try in Initial', () => practice(topic.example));

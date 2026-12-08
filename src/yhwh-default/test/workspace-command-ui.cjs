@@ -238,6 +238,10 @@ sl() {
     await manualSearch.press('Enter');
     await manualDialog.getByText('Type c followed by a place name', { exact: false }).waitFor();
     await manualDialog.getByRole('button', { name: 'Results' }).click();
+    await manualSearch.fill('/dev/llm');
+    await manualSearch.press('Enter');
+    await manualDialog.getByText('Scholars believe the name arose from a defective spelling of אל עלם.', { exact: false }).waitFor();
+    await manualDialog.getByRole('button', { name: 'Results' }).click();
     await manualSearch.fill('manual-fixture');
     const localManual = manualDialog.getByRole('option', { name: /manual-fixture\(1\).*~\/\.global\/etc\/man/ });
     await localManual.waitFor();

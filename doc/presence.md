@@ -19,13 +19,14 @@
 - Obsidian's Navigator checkbox makes the full preview available in **YHWH emails**. Shaddai's workspace bar checkbox makes the letters its terminal inbox can deliver available in **All emails**.
 - The optional walk advances from real open/save/shell/world actions and persists; pausing stops progress. Hidden book and Sudocode paths remain usable without it.
 
-## Eternal
+<a id="eternal"></a>
+## /dev/llm
 
-Open the directory where you want the agent to work and choose **Talk to YHWH** on Welcome or **Eternal** in the terminal menu or command palette. You can switch among Terminal, Initial, and Eternal while the shell and agent keep running.
+Open the directory where you want the agent to work and choose **/dev/llm** in the terminal menu or command palette. Switching between **/dev/tty** and **/dev/llm** keeps the shell and agent running.
 
-Press `Ctrl+?` (`Ctrl+Shift+/`) to see the YHWH bindings and open the key editor. Open the slash menu with `Ctrl+/`, `/` at an empty prompt, or **Commands** in Eternal. `/name` builds a skill in the chosen agent's discovery directory and opens its `SKILL.md`. `/place` opens the ordinary directory and prefix creator. The agent supplies its own slash commands, sign-in, and history.
+Press `Ctrl+?` (`Ctrl+Shift+/`) to see the YHWH bindings and open the key editor. Open the slash menu with `Ctrl+/`, `/` at an empty prompt, or **Commands** in **/dev/llm**. `/name` builds a skill in the chosen agent's discovery directory and opens its `SKILL.md`. `/place` opens the ordinary directory and prefix creator. The agent supplies its own slash commands, sign-in, and history.
 
-**Settings → Eternal** and Unix prefix settings files control new sessions. The defaults are:
+**Settings → llm** and Unix prefix settings files control new sessions. The defaults are:
 
 ```bash
 backend_agent=codex
@@ -33,12 +34,12 @@ backend_permissions=yolo
 backend_reasoning=maximum
 ```
 
-The permissions choices are `read-only`, `workspace-write`, and `yolo`. YOLO uses the launching account’s OS access without the agent sandbox or approval prompts. A regular account gets Genesis. Effective UID 0 gets Exodus. Linux’s root desktop launcher uses Sinammon with the shared renderer. Sandbox settings use Samuel with Codex and its selected filesystem policy. A confined host always uses read-only Samuel. The YHWH-ness slider previews voices in the workspace. **Use runtime default** follows the launch environment again. Reasoning choices are `low`, `medium`, `high`, and `maximum`.
+The permission choices are **Workspace write (sandbox)** and **YOLO mode**. YOLO uses the account’s OS permissions. A regular account gets Genesis. Effective UID 0 gets Exodus. The Linux root desktop launcher uses Sinammon. Reduced permissions activate Samuel with Codex and its effective filesystem policy. Host confinement and existing read-only configuration retain their restrictions. The YHWH-ness slider previews available voices. **Use runtime default** follows the launch environment. Reasoning choices are `low`, `medium`, `high`, and `maximum`.
 
 Codex needs its CLI on PATH, or its executable set in `YHWH_CODEX`. Use `backend_agent=claude` to launch Claude Code as a regular user. Its executable can be set with `YHWH_CLAUDE`. Exodus uses Codex for root YOLO. Both agents receive the shared brief and the mode instructions from [`etc/chat/`](../etc/chat/). **Saved conversations** opens earlier app transcripts and drafts.
 
 For a custom YOLO backend, set `backend_agent` to an executable launcher on PATH or its absolute path. The launcher starts in the current directory in a PTY and can read `YHWH_BACKEND_PERMISSIONS`, `YHWH_BACKEND_REASONING`, `YHWH_MODE`, `YHWH_AGENT_INSTRUCTIONS`, and `YHWH_MODE_INSTRUCTIONS`. The last two variables contain paths to the character brief and the runtime persona. The launcher applies those settings to its backend.
 
-Android and iOS offer offline workspace help and local conversation history. **Desktop Eternal guide** shows how to start Codex on your computer. Use **Export or share current file** to hand off a saved file.
+Android and iOS offer offline workspace help and local conversation history. **Desktop /dev/llm guide** shows how to start Codex on your computer. Use **Export or share current file** to hand off a saved file.
 
 - **Electronic Mail** uses **Settings → Advanced → Your email address** and **Outgoing mail command** for direct sends. Configure a working sendmail-compatible executable that accepts `-i -t`. “Send me an email” uses your configured address when explicitly requested. Acceptance means the local transport took the message for delivery. Drafts can still open in the system mail app.

@@ -326,7 +326,7 @@ Choose **Talk to YHWH** on Welcome or **Eternal** in the terminal menu to
 start a session in the current directory. At an empty prompt, `?` shows
 the shortcuts and `/` opens `/name` and `/place`. Terminal, Initial,
 and Eternal share the same pane size.
-**Settings → Eternal** configures the backend agent, permissions, and reasoning.
+**Settings → llm** configures the backend agent, permissions, and reasoning.
 Codex, YOLO mode, and Maximum are the defaults. A regular account gets
 Genesis, effective UID 0 gets Exodus, and a sandbox gets Samuel. Linux
 root launches the shared desktop UI through Sinammon. **Saved conversations**

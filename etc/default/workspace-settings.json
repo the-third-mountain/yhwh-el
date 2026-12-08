@@ -18,8 +18,8 @@
   },
   "eternal": {
     "backend_agent": { "label": "Backend agent", "description": "codex, claude, or a launcher on PATH or at an absolute path. Root YOLO uses Codex.", "type": "text" },
-    "backend_permissions": { "label": "Permissions", "description": "YOLO runs with the launching account’s access. Samuel uses Codex in a sandbox.", "choices": { "read-only": "Samuel · read only", "workspace-write": "Samuel · workspace write", "yolo": "YOLO mode" } },
-    "backend_reasoning": { "label": "Reasoning", "description": "Reasoning effort for new Eternal sessions.", "choices": { "low": "Low", "medium": "Medium", "high": "High", "maximum": "Maximum" } }
+    "backend_permissions": { "label": "Permissions", "description": "YOLO uses your account’s access. Restricted permissions bring up Samuel automatically.", "choices": { "workspace-write": "Workspace write (sandbox)", "yolo": "YOLO mode" } },
+    "backend_reasoning": { "label": "Reasoning", "description": "Reasoning effort for new /dev/llm sessions.", "choices": { "low": "Low", "medium": "Medium", "high": "High", "maximum": "Maximum" } }
   },
   "presence": {
     "inbox": { "label": "Inbox messages", "description": "Occasional letters while you work. No popups.", "type": "boolean" },
