@@ -1,7 +1,7 @@
 {
   "name": "yhwh-el",
   "productName": "YHWH",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Toward a pro-human AI apocalypse. No vault required.",
   "main": "app/main.cjs",

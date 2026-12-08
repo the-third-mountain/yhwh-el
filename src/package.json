@@ -1,6 +1,6 @@
 {
   "name": "yhwh-el-workspace",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Shared Electron workspace and renderer for YHWH El",
   "engines": {
@@ -28,7 +28,7 @@
     "@xterm/addon-image": "0.10.0-beta.335",
     "@xterm/xterm": "6.1.0-beta.340",
     "codemirror": "^6.0.2",
-    "dompurify": "^3.3.0",
+    "dompurify": "3.5.0",
     "electron": "^45.2.3",
     "lucide": "^0.468.0",
     "marked": "^17.0.1",
