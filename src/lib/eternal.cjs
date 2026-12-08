@@ -13,9 +13,12 @@ const codexPermissions = {
 async function eternalCommand(cwd, env, options = {}) {
   const session = eternalSession({ uid: process.geteuid?.(), ...options });
   const { agent, permissions, reasoning, mode } = session;
+  const { prompt } = options;
   if (typeof agent !== 'string' || !agent.trim()) throw new Error('Enter a backend agent executable.');
   if (!Object.hasOwn(codexPermissions, permissions)) throw new Error('Invalid backend permissions.');
   if (!['low', 'medium', 'high', 'maximum'].includes(reasoning)) throw new Error('Invalid backend reasoning.');
+  if (prompt !== undefined && (typeof prompt !== 'string' || !prompt.trim() || prompt.includes('\0') || Buffer.byteLength(prompt) > 16000))
+    throw new Error('Enter a conversation prompt up to 16 KB.');
 
   const codex = agent === 'codex';
   const claude = agent === 'claude';
@@ -31,7 +34,7 @@ async function eternalCommand(cwd, env, options = {}) {
   });
   const instructionFile = paths.etc('chat', 'AGENTS.md');
   const modeFile = paths.etc('chat', `${mode}.md`);
-  if (!codex && !claude) return { file, args: [], session, env: {
+  if (!codex && !claude) return { file, args: prompt === undefined ? [] : [prompt], session, env: {
     YHWH_MODE: mode,
     YHWH_BACKEND_PERMISSIONS: permissions,
     YHWH_BACKEND_REASONING: reasoning,
@@ -46,6 +49,7 @@ async function eternalCommand(cwd, env, options = {}) {
     ? ['-c', 'developer_instructions=' + JSON.stringify(instructions), '-c', 'model_reasoning_effort=' + JSON.stringify(effort), ...codexPermissions[permissions]]
     : ['--append-system-prompt', instructions, '--effort', effort, '--permission-mode', 'bypassPermissions',
       '--settings', JSON.stringify({ sandbox: { enabled: false } })];
+  if (prompt !== undefined) args.push('--', prompt);
   return { file, args, session };
 }
 

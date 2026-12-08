@@ -297,7 +297,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     return path.join(await worlds.physical(focus, path.dirname(filename)), path.basename(filename));
   }
 
-  async function startTerminal(focus, id, { eternal = false, external = false } = {}) {
+  async function startTerminal(focus, id, { eternal = false, external = false, prompt } = {}) {
     if (typeof id !== 'string' || !id || terminals.has(id)) throw new Error('Invalid terminal.');
     const { cwd: directory, worldRoot, worldName } = focus;
     const config = await configFor(directory);
@@ -312,7 +312,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     };
     const { backend_agent: agent, backend_permissions: permissions, backend_reasoning: reasoning } = config.values;
     const program = eternal ? await eternalCommand(cwd, env, {
-      agent, permissions, reasoning, confined: samuel,
+      agent, permissions, reasoning, confined: samuel, prompt,
     }) : undefined;
     if (focuses.get(focus.id) !== focus) throw new Error('Closed tab.');
     if (terminals.has(id)) throw new Error('Invalid terminal.');
@@ -555,9 +555,9 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       const focus = focuses.get(id); if (!focus) throw new Error('Closed tab.');
       await startTerminal(focus, terminalId);
     });
-    handle('eternal:open', async (id, terminalId) => {
+    handle('eternal:open', async (id, terminalId, prompt) => {
       const focus = focuses.get(id); if (!focus) throw new Error('Closed tab.');
-      return startTerminal(focus, terminalId, { eternal: true });
+      return startTerminal(focus, terminalId, { eternal: true, prompt });
     });
     handle('terminal:external', async id => {
       if (!systemTerminals) throw new Error('Opening a tab shell in the system terminal requires Linux or macOS.');
@@ -711,6 +711,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     });
     handle('plugins', async (configuration, origins = {}) => {
       const directories = [path.join(root, 'plugins', 'hello-world')];
+      if (interfaceName === 'default') directories.push(path.join(root, 'plugins', 'highlight-mode'));
       let extra = [];
       try { extra = JSON.parse(configuration || '[]'); } catch { throw new Error(ui("plugins-must-be-a-json-array-of-plugin-directori")); }
       for (const value of extra) directories.push(path.resolve(origins.plugins || userDirectory(), value));

@@ -169,6 +169,22 @@ API: `addCommand`, `addPanel`, `movePanel`, `injectCSS`, `notice`, `editWords`, 
 
 Each module is loaded from a local source blob; bundle dependencies into that module (relative module imports are not resolved against its directory). Reload configuration to reload plugins. Plugins are trusted local code with access to this app's UI and explicit disk operations; install code you are willing to run. The renderer itself has no Node integration. Existing Obsidian JavaScript plugins are not binary/API compatible: port them to this small API. This intentionally avoids recreating vault machinery to fake compatibility.
 
+**ask** in the tools ribbon opens Eternal for a hands-on feedback session.
+YHWH gives you one task, asks what you would change, and asks you to retry
+after applying a change. The [practice list](../../etc/default/ask.json) covers
+editing, navigating and searching files, panes, tabs, shell commands, settings,
+and asking about a specific control. If Eternal is already open in the current
+tab, the feedback session starts in a new tab.
+
+**Ctrl+Alt+Shift+F** enters highlight mode in El. Tab cycles through visible
+panes, arrow keys move to a neighbor, and Ctrl or Alt with arrows moves the
+Files or bottom Terminal divider. Ctrl+Enter enters a pane, Backspace goes up,
+and Enter or Space gives the highlighted part keyboard focus. Esc returns to
+the previous focus. Use **?** for keys, **/** for commands, and **@** to ask
+about the highlighted part. Delete hides Files or Terminal and **+** shows
+them again. Each visibility setting uses one line in the app's root-scope
+`etc/settings.d/rc`.
+
 ## Personality, help, and Offerings
 
 The title bar's YHWH-ness slider gives each unlocked level its own stop. Switching levels keeps the interface theme, branding, and layout in place. The `mode` setting selects the level and `theme` selects the palette. Older level names in `theme` still select the level if `mode` is unset. Settings → Presence also accepts a free YHWH-ness value through Exodus. **In the margins** starts hidden in Genesis. Its left-ribbon widget opens a focused reading surface showing a random Genesis verse, Nietzsche Family Circus in Nietzsche mode, and is hidden in Dawkins mode. The **Circus** button in the document toolbar also opens the pairing over the workspace. Circus fetches the original site's current cartoon and quote and credits the pairing. Network failure leaves the editor working.

@@ -1,0 +1,14 @@
+{
+  "intro": "Start a hands-on feedback session for the running YHWH app. Ask me to try one concrete task now and describe the shortest way to do it. Ask what happened, how I expected it to work, and whether I want anything changed. Wait for my answer. When I request a change, apply and verify it in the running app where possible, then ask me to retry the same task. Use scratch files for exercises that change files. Keep going one task at a time until I ask to stop. Use these workflows to choose the next task.",
+  "workflows": [
+    "Edit a text or Markdown file, search within it, undo a change, save, and open it again.",
+    "Navigate folders in the file manager with the pointer and keyboard. Enter a folder, go back, and return to a bookmark.",
+    "Find a file by name or content, open the result, and return to the previous view.",
+    "Move focus among Files, the editor, Terminal, and Eternal. Resize a divider, hide a pane, and bring it back.",
+    "Open and switch tabs, keep different directories or documents in them, and close or reopen a tab.",
+    "Create a scratch file and folder, then rename, move, and copy them.",
+    "Run a command in the shell and verify that both the shell and Files follow directory changes.",
+    "Find a command or shortcut, change a setting or key binding, and reload configuration to try it.",
+    "Ask the agent about a specific pane or control, apply a change, and test it again."
+  ]
+}

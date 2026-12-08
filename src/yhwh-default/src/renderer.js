@@ -59,6 +59,7 @@ import { createProfiles } from './profiles.js';
 import { showGrep } from './grep-panel.js';
 import { showSed } from './sed-panel.js';
 import './file-tools.css';
+import ask from '../../../etc/default/ask.json';
 
 const bridge = window.yhwh;
 const interfaceZoomLevels = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
@@ -104,6 +105,7 @@ const songPlayer = createModeSongPlayer($('#mode-song-player'), {
 });
 bridge.on('song:state', songPlayer.update);
 let activeId, boot, words, toastTimer, clipboardFiles, pluginCleanup = [], pluginKey = '', pluginGeneration = 0;
+const askPrompt = [ask.intro, '', ...ask.workflows.map((workflow, index) => `${index + 1}. ${workflow}`)].join('\n');
 const active = () => tabs.find(tab => tab.id === activeId);
 const merch = createMerch({
   modal, escape, call, notice,
@@ -444,10 +446,10 @@ $('#terminal-interface').onchange = async event => {
     if (tab.terminalMode === mode && tab.focusRevision === revision) focusTerminal(tab);
   } catch (error) { notice(error.message); }
 };
-function openEternal(tab = active()) {
+function openEternal(tab = active(), prompt) {
   if (tab.eternalSession && !tab.eternalSession.exited) return;
   if (!tab.eternalStart) {
-    tab.eternalStart = startEternal(tab).finally(() => {
+    tab.eternalStart = startEternal(tab, prompt).finally(() => {
       tab.eternalStart = null;
       if (tab === active()) { renderTerminalPane(tab); fitTerminal(); }
     });
@@ -461,12 +463,12 @@ addCommand({ id: 'eternal-start', name: 'Start a new Eternal session', inPalette
   await openEternal(tab);
   if (tab.terminalMode === 'eternal') focusTerminal(tab);
 } });
-async function startEternal(tab) {
+async function startEternal(tab, prompt) {
   const id = randomUUID();
   startingTerminals.add(id);
   tab.eternalError = null;
   try {
-    const runtime = await call('eternal:open', tab.id, id);
+    const runtime = prompt ? await call('eternal:open', tab.id, id, prompt) : await call('eternal:open', tab.id, id);
     if (!tabs.includes(tab)) return;
     if (tab.eternalSession) {
       tab.eternalSession.terminal?.dispose();
@@ -484,6 +486,16 @@ async function startEternal(tab) {
     pendingTerminal.delete(id);
     startingTerminals.delete(id);
   }
+}
+async function showEternal(prompt) {
+  if (boot.capabilities?.terminal === false) return showChatPanel(prompt);
+  let tab = active();
+  if (prompt && (tab.eternalStart || tab.eternalSession && !tab.eternalSession.exited)) tab = await newTab(tab.cwd);
+  if (tab.expanded !== 'terminal') tab.expanded = '';
+  setTerminalMode('eternal', tab);
+  await revealTerminal(tab);
+  await openEternal(tab, prompt);
+  if (tab.terminalMode === 'eternal') focusTerminal(tab);
 }
 function focusTerminal(tab = active()) {
   const revision = tab.focusRevision;
@@ -2580,7 +2592,7 @@ addFocusView({ id: 'yhwh-song-video', title: 'YHWH song video', mount(host, { tr
   return () => { video.pause(); video.removeAttribute('src'); video.load(); };
 } });
 function pluginAPI() {
-  return { words, notice, editWords, addCommand, addPanel, movePanel, addFocusView, showFocusView, openFile, navigate, address, currentLevel, getFocus: () => ({ id: active().id, cwd: active().cwd, file: active().file?.path }), getEditor: () => active()?.editor,
+  return { words, notice, editWords, addCommand, addPanel, movePanel, addFocusView, showFocusView, openFile, navigate, showEternal, address, currentLevel, getFocus: () => ({ id: active().id, cwd: active().cwd, file: active().file?.path }), getEditor: () => active()?.editor,
     createCitation: verseUI.createCitation, showVerse: verseUI.browse,
     on(name, callback) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(callback); return () => listeners.get(name).delete(callback); },
     injectCSS(css) { const style = document.createElement('style'); style.textContent = css; document.head.append(style); return () => style.remove(); },
@@ -2788,15 +2800,7 @@ const definitions = [
   ['about', ui("about-yhwh"), '', about], ['help', ui("help-and-keyboard-shortcuts"), ui("f1"), help],
   ['nsh-guide', 'NSH guide', '', () => nshGuide()],
   ['dictionary-help', 'Dictionary scopes', '', () => modal('Dictionary scopes', renderMarkdown(dictionaryHelp))],
-  ['eternal', 'Eternal', '', async () => {
-    if (boot.capabilities?.terminal === false) return showChatPanel();
-    const tab = active();
-    if (tab.expanded !== 'terminal') tab.expanded = '';
-    setTerminalMode('eternal', tab);
-    await revealTerminal(tab);
-    await openEternal(tab);
-    if (tab.terminalMode === 'eternal') focusTerminal(tab);
-  }],
+  ['eternal', 'Eternal', '', showEternal],
   ['eternal-help', 'Eternal · help', '', eternalHelp],
   ['about-us', 'About Us', '', aboutUs], ['our-team', 'About Us › Our Team', '', ourTeam], ['roadmap', 'About Us › Roadmap', '', roadmap],
   ['seed-funding', 'Seed funding · give YHWH money', '', seedFunding],
@@ -3830,6 +3834,10 @@ for (const [selector, area] of [['#navigation-area', 'left'], ['#right-panels', 
 
 (async () => {
   boot = await call('bootstrap'); words = boot.words; $('#higher-help').textContent = words.helpButton;
+  if (boot.interface === 'default') {
+    addCommand({ id: 'ask', name: 'ask · Try the app with YHWH', run: () => showEternal(askPrompt) });
+    $('.ribbon [data-command="ask"]').hidden = false;
+  }
   if (boot.nativeTerminal) setInterval(syncNativeTerminal, 100);
   if (boot.externalTerminal) addCommand({ id: 'terminal-external', name: 'Open external terminal', run: () => call('terminal:external', active().id) });
   profiles.render();
