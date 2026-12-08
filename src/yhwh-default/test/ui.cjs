@@ -1031,7 +1031,8 @@ process.stdin.on('data', chunk => {
     await page.keyboard.press('Alt+Shift+k');
     const resizedHeight = await terminalHeight();
     assert.ok(resizedHeight > originalHeight);
-    await page.getByRole('button', { name: 'ted · Tile editor' }).click();
+    await page.getByRole('button', { name: 'lost+found', exact: true }).click();
+    await page.getByRole('menu', { name: 'lost+found', exact: true }).getByRole('menuitem', { name: 'ted', exact: true }).click();
     const tileEditor = page.getByRole('dialog', { name: 'ted · Tile editor' });
     await tileEditor.locator('.initial-workbench').waitFor();
     assert.equal(await terminalHeight(), resizedHeight);
@@ -1141,9 +1142,15 @@ process.stdin.on('data', chunk => {
     });
     console.log('✓ embedded merch guides, signup and address autofill, email verification, progress, storefront previews and local Inbox letter');
     const houseUI = require('../../test/house-ui.cjs');
-    await houseUI.prepareDesktop(app);
-    await houseUI(page, { verifyCredential: true, screenshot: path.join(artifacts, '19-house-setup.png') });
-    console.log('✓ house setup reminder, domain review and local hosting plan');
+    await app.evaluate(({ shell }) => {
+      globalThis.playConsoleLinks = [];
+      shell.openExternal = async url => { globalThis.playConsoleLinks.push(url); };
+    });
+    await houseUI(page, {
+      opened: () => app.evaluate(() => globalThis.playConsoleLinks),
+      screenshot: path.join(artifacts, '19-house-setup.png'),
+    });
+    console.log('✓ Google Play walkthrough, signup link, and local checklist progress');
     await require('../../test/file-tools-ui.cjs')(page, { screenshot: path.join(artifacts, '19-sed-preview.png') });
     console.log('✓ internal grep result navigation and F2 bulk rename');
     await quit();

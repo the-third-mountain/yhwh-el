@@ -92,7 +92,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     const rows = [...order].flatMap((id, index) => {
       const focus = focuses.get(id);
       return focus?.anchor ? [{
-        id, cwd: focus.cwd, anchor: focus.anchor.filename, position: index + 1,
+        id, cwd: focus.cwd, anchor: focus.anchor.filename, position: index + 1, navigation: true,
       }] : [];
     });
     try { windowSession.update(rows, activeTab); }
@@ -242,12 +242,12 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     } catch {}
   }
 
-  async function navigate(id, directory, fromShell = false) {
+  async function navigate(id, directory, fromShell = false, external = false) {
     const focus = focuses.get(id);
     if (!focus) throw new Error(ui("that-tab-has-closed-"));
     const view = { worldRoot: focus.worldRoot, worldName: focus.worldName, previousDirectory: focus.previousDirectory };
     const target = worlds.directory(focus, directory);
-    if (fromShell && target !== directory && view.worldName === 'folder') {
+    if (target !== directory && (external || (fromShell && view.worldName === 'folder'))) {
       view.worldRoot = view.worldName = view.previousDirectory = null;
     } else directory = target;
     if (fromShell && focus.anchor && focus.cwd === directory && !focus.navigation?.fromShell) return null;
@@ -562,6 +562,10 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
         focus.anchor = await tabAnchor.create(result.cwd, anchor => {
           if (focus.terminalId) sendTerminal({ type: 'anchor', id: focus.terminalId });
           send('anchor-changed', { id, anchor });
+        }, async directory => {
+          const state = await navigate(id, directory, false, true);
+          if (!state) throw new Error('That directory change was superseded.');
+          send('navigation', { id, ...state });
         });
         if (!nativeDirectory) await startTerminal(focus, id);
         publishTabs();

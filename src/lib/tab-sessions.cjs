@@ -30,7 +30,8 @@ function openWindow() {
   return {
     id,
     update(tabs, active) {
-      const data = JSON.stringify({ pid: process.pid, tabs, active });
+      const display = process.env.WAYLAND_DISPLAY || process.env.DISPLAY;
+      const data = JSON.stringify({ pid: process.pid, display, tabs, active });
       if (data === snapshot) return;
       try {
         fs.writeFileSync(staging, data, { mode: 0o600, flag: 'wx' });

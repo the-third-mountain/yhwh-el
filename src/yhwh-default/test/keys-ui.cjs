@@ -32,7 +32,11 @@ const path = require('node:path');
     page.on('pageerror', error => errors.push(error.message));
     await page.waitForFunction(() => window.YHWH?.active());
     const run = id => page.evaluate(id => window.YHWH.run(id), id);
-    const shortcutsButton = page.locator('.titlebar').getByRole('button', { name: 'Keyboard shortcuts' });
+    const rail = page.getByRole('navigation', { name: 'Tools', exact: true });
+    assert.equal(await rail.getByRole('button', { name: 'Toggle file manager' }).textContent(), 'ls');
+    assert.equal(await rail.locator('[data-command=margins], [data-command=inbox], [data-command=focus-document]').count(), 0);
+    const shortcutsButton = page.locator('.titlebar').getByRole('button', { name: 'alias · Keyboard shortcuts', exact: true });
+    assert.equal(await shortcutsButton.locator('kbd').textContent(), 'F1');
     await shortcutsButton.click();
     const hotkeysSearch = page.getByRole('searchbox', { name: 'Search commands or shortcuts' });
     const hotkeysRow = page.locator('[data-key-command=hotkeys]');
@@ -41,8 +45,18 @@ const path = require('node:path');
     await hotkeysSearch.fill('Ctrl + Shift + E');
     assert.match(await page.locator('.key-results').textContent(), /Toggle file manager/i);
     await page.keyboard.press('Escape');
-    await page.keyboard.press('Control+p');
+    const commandsButton = page.locator('.tab-strip').getByRole('button', { name: '/lib', exact: true });
+    assert.match(await commandsButton.locator('kbd').textContent(), /Ctrl\+(Shift\+)?P/);
+    await commandsButton.click();
     const search = page.locator('#palette-search'), results = page.locator('[data-palette-command]');
+    await search.fill('Ctrl+T');
+    assert.equal(await results.first().getAttribute('data-palette-command'), 'new-tab');
+    await search.fill('Ctrl+?');
+    assert.equal(await results.first().getAttribute('data-palette-command'), 'hotkeys');
+    await page.locator('#dialog').getByRole('button', { name: 'Keyboard shortcuts' }).click();
+    await hotkeysSearch.waitFor();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Control+p');
     await search.fill('focus');
     await page.keyboard.press('Control+j');
     assert.equal(await results.first().evaluate(button => document.activeElement === button), true);
@@ -114,6 +128,8 @@ const path = require('node:path');
     // Both terminal shortcuts and the size cycle reuse the running shell.
     await page.keyboard.press('Control+Shift+Backquote');
     await page.waitForFunction(() => document.activeElement === window.YHWH.active().terminal.textarea);
+    assert.equal(await page.evaluate(() => window.YHWH.active().expanded), 'terminal');
+    await run('expand-terminal');
     const initialHeight = (await terminal.boundingBox()).height;
     await page.evaluate(() => {
       window.testTerminalKeys = [];
@@ -327,5 +343,11 @@ const path = require('node:path');
     assert.equal(await page.locator(`#tabs [data-tab="${reopened}"]`).count(), 0);
     assert.deepEqual(errors, []);
     console.log('✓ terminal Ctrl+E and vertical expansion; tab shortcuts and last-tab welcome screen; capture, filters, pipelines, namespaces, executable/module reloads');
-  } finally { if (app) await app.close(); await fs.rm(temp, { recursive: true, force: true }); }
+  } finally {
+    if (app) {
+      await app.evaluate(({ app }) => app.exit()).catch(() => {});
+      await app.close().catch(() => {});
+    }
+    await fs.rm(temp, { recursive: true, force: true });
+  }
 })().catch(error => { console.error(error); process.exitCode = 1; });

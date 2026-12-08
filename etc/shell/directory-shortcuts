@@ -1,0 +1,61 @@
+if ! declare -p dirs >/dev/null 2>&1; then
+    declare -A dirs=([home]="$HOME" [global]="${PREFIX:-$HOME/.global}")
+fi
+
+if ! type p >/dev/null 2>&1; then
+    p() {
+        local key=${1:-.} suffix='' target=''
+        if [[ $(declare -p dirs 2>/dev/null) == 'declare -A '* ]]; then
+            while [[ -n $key ]]; do
+                target=${dirs[$key]-}
+                [[ -z $target && $key == */* ]] || break
+                suffix="/${key##*/}$suffix"
+                key=${key%/*}
+            done
+        fi
+        target=${target:+${target%/}$suffix}
+        target=${target:-${1:-.}}
+        if [[ ! -d $target ]]; then
+            printf 'No such directory: %s\n' "$target" >&2
+            return 1
+        fi
+        (CDPATH= builtin cd -- "$target" && builtin pwd)
+    }
+fi
+
+if ! type c >/dev/null 2>&1; then
+    c() {
+        case ${1-} in
+            '') cd ;;
+            -|..) cd "$1" ;;
+            *)
+                local target
+                target=$(p "$1") && builtin pushd -- "$target" >/dev/null && __yhwh_cd_hook
+                ;;
+        esac
+    }
+fi
+
+if ! type o >/dev/null 2>&1; then
+    o() {
+        local target=${1:-.}
+        if [[ ! -f $target ]]; then target=$(p "$target") || return; fi
+        yhwh open -- "$target"
+    }
+fi
+
+if ! complete -p c >/dev/null 2>&1; then
+    __yhwh_complete_shortcuts() {
+        local key word=${2-}
+        COMPREPLY=()
+        if [[ $(declare -p dirs 2>/dev/null) == 'declare -A '* ]]; then
+            for key in "${!dirs[@]}"; do
+                [[ $key == "$word"* ]] && COMPREPLY+=("$key")
+            done
+        fi
+    }
+    for __yhwh_shortcut in c o p; do
+        complete -p "$__yhwh_shortcut" >/dev/null 2>&1 || complete -o dirnames -F __yhwh_complete_shortcuts "$__yhwh_shortcut"
+    done
+    unset __yhwh_shortcut
+fi

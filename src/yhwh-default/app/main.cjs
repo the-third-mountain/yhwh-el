@@ -154,9 +154,11 @@ async function launch() {
   window.webContents.on('render-process-gone', () => session.resetBinnamon());
   window.on('close', event => {
     if (shuttingDown) return;
-    event.preventDefault();
-    if (binnamon && !session.quit(true)) return;
-    window.minimize();
+    if (qde) {
+      // Closing the desktop shell ends the QDE login session.
+      event.preventDefault();
+      window.minimize();
+    } else if (!session.quit(binnamon)) event.preventDefault();
   });
   window.on('closed', () => { merch.close(); window = null; });
   await window.loadURL(entry);

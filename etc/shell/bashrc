@@ -41,6 +41,11 @@ __yhwh_command_names() {
     done
 }
 . "$YHWH_SHELL_LIB"
+. "${BASH_SOURCE[0]%/*}/directory-shortcuts"
+if __yhwh_completion=$(command yhwh completion --print bash 2>/dev/null) && [[ -n $__yhwh_completion ]]; then
+    . /dev/stdin --with-dirs <<< "$__yhwh_completion"
+fi
+unset __yhwh_completion
 
 if [[ ${YHWH_INTERFACE:-} != tty ]] || ! declare -F cd >/dev/null; then
     function cd { __yhwh_cd "$@" && __yhwh_cd_hook; }

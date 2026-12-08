@@ -1,6 +1,6 @@
 # YHWH El
 
-Toward a pro-human AI apocalypse. El is the Electron workspace with a file browser, editor, and terminal. It is the default desktop launched by `yhwh`.
+Toward a pro-human AI apocalypse. El is the Electron workspace with a file browser, editor, and terminal. It is the default interface for `yhwh open`.
 
 Install the default interfaces with `pip install yhwh`, or install this interface with `pip install yhwh-el`. The first graphical launch prepares the locked npm runtime under `$XDG_CACHE_HOME/yhwh/el` (default `~/.cache/yhwh/el`). Install Node.js 22.12 or newer and npm first. Native Node modules may also need Python 3, a C/C++ compiler, and make. On NixOS use the supplied Nix shell or set `YHWH_ELECTRON` to a native Electron executable.
 

@@ -32,22 +32,22 @@
     </div>
     <button id="upgrade-button" class="edition-glyph" data-command="upgrade" title="Upgrade to YHWH Pro!" aria-label="Upgrade to YHWH Pro!">曰</button>
     <button data-command="inbox" title="/var/mail" aria-label="/var/mail">/var/mail<span id="inbox-count"></span></button>
-    <button type="button" data-command="help" title="alias (F1)" aria-label="alias · Keyboard shortcuts">alias</button>
+    <button type="button" class="shortcut-trigger" data-command="help" data-shortcut-label="alias" aria-label="alias · Keyboard shortcuts">alias <kbd aria-hidden="true" hidden></kbd></button>
     <button id="profile-avatar" type="button" data-command="profiles" aria-label="Profiles"><img class="profile-picture" alt=""></button>
     <label class="developer-mode" title="χρ user mode / ιχ developer mode">
       <input id="developer-mode" type="checkbox" aria-label="Developer mode" autocomplete="off">
       <span class="developer-mode-glyphs" aria-hidden="true"><span class="xp">χρ</span><span class="ix">ιχ</span></span>
     </label>
   </header>
-  <div class="tab-strip"><span class="tab-namespace">/bin</span><nav id="tabs" role="tablist" aria-label="Workspace tabs"></nav><nav id="binnamon-tabs" role="tablist" aria-label="Native applications" hidden></nav><button data-command="new-tab" title="New tab (Ctrl+T)" aria-label="New tab">＋</button>
+  <div class="tab-strip"><span class="tab-namespace">/bin</span><nav id="tabs" role="tablist" aria-label="Workspace tabs"></nav><nav id="binnamon-tabs" role="tablist" aria-label="Native applications" hidden></nav><button data-command="new-tab" data-shortcut-label="New tab" aria-label="New tab">＋</button>
     <div id="interface-history" role="group" aria-label="Workspace history"><button type="button" data-command="undo-interface" title="Undo workspace change (Ctrl+Z)" aria-label="Undo workspace change" aria-keyshortcuts="Control+Z" disabled>↶</button><button type="button" data-command="redo-interface" title="Redo workspace change (Ctrl+Y)" aria-label="Redo workspace change" aria-keyshortcuts="Control+Y" disabled>↷</button></div>
-    <button class="quiet tab-library" data-command="palette" title="/lib (Ctrl+P)">/lib</button></div>
+    <button type="button" class="quiet shortcut-trigger tab-library" data-command="palette" data-shortcut-label="/lib">/lib <kbd aria-hidden="true" hidden></kbd></button></div>
   <div class="workspace workspace-split mod-root" id="workspace">
     <nav class="ribbon side-dock-ribbon" aria-label="Tools">
-      <button type="button" class="ribbon-file-tool" data-command="toggle-files" title="File manager (Ctrl+Shift+E)" aria-label="Toggle file manager" aria-controls="navigation-area" aria-expanded="false">ls</button>
-      <button type="button" class="ribbon-file-tool" data-command="toggle-terminal" title="Toggle terminal (Ctrl+`)" aria-label="Toggle terminal">sh</button>
+      <button type="button" class="ribbon-file-tool" data-command="toggle-files" data-shortcut-label="File manager" aria-label="Toggle file manager" aria-controls="navigation-area" aria-expanded="false">ls</button>
+      <button class="ribbon-file-tool" data-command="toggle-terminal" data-shortcut-label="Toggle terminal" aria-label="Toggle terminal">sh</button>
       <div class="ribbon-spacer"></div>
-      <button type="button" class="ribbon-file-tool" data-command="settings" title="etc (Ctrl+,)" aria-label="etc · Settings">etc</button>
+      <button type="button" class="ribbon-file-tool" data-command="settings" data-shortcut-label="etc" aria-label="etc · Settings">etc</button>
     </nav>
     <div id="navigation-area" class="navigation-area">
       <section id="files" class="file-manager workspace-leaf" aria-label="File manager">
@@ -109,7 +109,7 @@
           <div id="eternal-sessions"></div>
           <div class="eternal-bar" aria-label="Eternal controls">
             <div id="eternal-context"><strong id="eternal-mode"></strong><span id="eternal-agent"></span><span class="muted" id="eternal-access"></span></div>
-            <div class="eternal-actions"><button type="button" data-command="slash-commands"><kbd>Ctrl+/</kbd> Shell</button><button type="button" data-command="shortcut-guide" aria-label="alias · Keyboard shortcuts"><kbd>Ctrl+?</kbd> alias</button></div>
+            <div class="eternal-actions"><button type="button" class="shortcut-trigger" data-command="slash-commands" data-shortcut-label="Shell prompt">Shell <kbd aria-hidden="true" hidden></kbd></button><button type="button" class="shortcut-trigger" data-command="shortcut-guide" data-shortcut-label="alias" aria-label="alias · Keyboard shortcuts">alias <kbd aria-hidden="true" hidden></kbd></button></div>
           </div>
         </div>
       </section>

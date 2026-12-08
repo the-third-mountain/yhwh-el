@@ -92,7 +92,7 @@ languagePicker.onchange = async () => {
   try { await changeDocumentLanguage(tab, selection); }
   catch (error) { notice(error.message); if (tab === active()) updateEditorStatus(tab); }
 };
-for (const button of document.querySelectorAll('#files [data-file-icon]')) button.innerHTML = fileIcons[button.dataset.fileIcon];
+for (const button of document.querySelectorAll('button[data-file-icon]')) button.innerHTML = fileIcons[button.dataset.fileIcon];
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const call = (channel, ...args) => bridge.call(channel, ...args);
 const profiles = createProfiles({ button: $('#profile-avatar'), call, currentRole: () => boot.profileRole || 'user', notice });
@@ -113,6 +113,7 @@ const songPlayer = createModeSongPlayer($('#mode-song-player'), {
 bridge.on('song:state', songPlayer.update);
 let activeId, boot, words, toastTimer, clipboardFiles, fileRail, pluginCleanup = [], pluginKey = '', pluginGeneration = 0;
 let reloadingApp = false;
+let pluginSource, pluginLoading;
 const askPrompt = [ask.intro, '', ...ask.workflows.map((workflow, index) => `${index + 1}. ${workflow}`)].join('\n');
 const active = () => tabs.find(tab => tab.id === activeId);
 const merch = createMerch({
@@ -148,7 +149,7 @@ const currentLevel = (tab = active()) => levelAt(currentEnergy(tab?.config), inS
 const backendLabel = agent => agent === 'codex' ? 'Codex' : agent === 'claude' ? 'Claude Code' : basename(agent);
 const nextLevelAside = createLevelAsides();
 const address = (value, nameIndex = 0) => addressCopy(value, currentLevel(), nameIndex);
-const houseSetup = createHouseSetup({ modal, escape, call, address });
+const houseSetup = createHouseSetup({ modal, escape });
 const closedTabs = [], shortcutHistory = [];
 const interfaceHistory = createInterfaceHistory();
 const historyShortcuts = { 'ctrl/z': 'undo-interface', 'ctrl/y': 'redo-interface' };
@@ -183,6 +184,13 @@ function paneLayout(tab) {
     externalLayouts.set(externalTab, paneLayoutState(tab.showFiles, false, { ...tab.panelSizes }));
   }
   return externalLayouts.get(externalTab);
+}
+
+function defaultTerminalHeight(tab, layout = paneLayout(tab)) {
+  if (layout === tab && !tab.file && !tab.initialView && tab.focusView === 'document'
+      && !layout.documentExpanded && !layout.filesExpanded && ($('#terminal-panel').dataset.area || 'bottom') === 'bottom') {
+    layout.terminalExpanded = true;
+  }
 }
 
 function desktopAction(action) {
@@ -357,6 +365,7 @@ async function newTab(directory = active()?.cwd || boot.home) {
   tab.terminals = [];
   if (tab.worldName === 'folder') tab.showFiles = true;
   tab.terminalMode = 'terminal';
+  if (tab.showTerminal) defaultTerminalHeight(tab);
   if (boot.capabilities?.terminal !== false && !boot.nativeTerminal) createTerminal(tab, id);
   tabs.push(tab); welcome(tab); activate(id);
   if (tab.showTerminal && state.config.values.shell_first === 'true') focusTerminal(tab);
@@ -508,6 +517,7 @@ async function showEternal(prompt) {
   if (prompt && (tab.eternalStart || tab.eternalSession && !tab.eternalSession.exited)) tab = await newTab(tab.cwd);
   if (tab.expanded !== 'terminal') tab.expanded = '';
   setTerminalMode('eternal', tab);
+  defaultTerminalHeight(tab);
   await revealTerminal(tab);
   await openEternal(tab, prompt);
   if (tab.terminalMode === 'eternal') focusTerminal(tab);
@@ -708,6 +718,7 @@ function tabTitles() {
   }
   const current = active();
   const shortcuts = current ? workspaceShortcuts(current.config) : new Map();
+  updateShortcutHints(shortcuts);
   for (const [index, element] of [...list.children, ...applications.children].entries()) {
     const keys = shortcuts.get(`tab-${index + 1}`);
     const title = element.querySelector('span').title;
@@ -854,27 +865,50 @@ function focusView(view, restore = false) {
   }
 }
 
-function workspaceShortcuts(config) {
-  const keys = new Map();
-  for (const context of ['document', 'files', 'editor', 'terminal']) {
-    for (const { action, combo } of effectiveKeys(config, context, {
-      markdown: true, terminal: boot.capabilities?.terminal !== false, commandsOnly: boot.interface === 'mobile',
+function workspaceShortcutBindings(config) {
+  const bindings = [];
+  const mobile = boot.interface === 'mobile';
+  for (const context of ['document', 'files', 'editor', 'terminal', 'video']) {
+    for (const binding of effectiveKeys(config, context, {
+      markdown: true, terminal: boot.capabilities?.terminal !== false, commandsOnly: mobile,
     })) {
-      if (!action) continue;
-      const id = hotkeyAction(action);
-      if (!keys.has(id)) keys.set(id, []);
-      if (!keys.get(id).includes(combo)) keys.get(id).push(combo);
+      if (context === 'video' && binding.when !== 'video') continue;
+      if (binding.kind !== 'disabled' && (binding.action || !mobile)) bindings.push({ ...binding, context });
     }
   }
   for (const [combo, action] of Object.entries(filesNavigationKeys)) {
-    if (bindingFor(config, combo, 'files')) continue;
-    keys.set(action, [...(keys.get(action) || []), combo]);
+    if (!bindingFor(config, combo, 'files')) bindings.push({ action, combo, context: 'files' });
+  }
+  return bindings;
+}
+function workspaceShortcuts(config) {
+  const keys = new Map();
+  for (const { action, combo } of workspaceShortcutBindings(config)) {
+    if (!action) continue;
+    for (const id of new Set([action, hotkeyAction(action)])) {
+      if (!keys.has(id)) keys.set(id, []);
+      if (!keys.get(id).includes(combo)) keys.get(id).push(combo);
+    }
   }
   for (const [combo, action] of Object.entries(historyShortcuts)) {
     if (['document', 'files'].some(context => !bindingFor(config, combo, context)))
       keys.set(action, [...new Set([...(keys.get(action) || []), combo])]);
   }
   return keys;
+}
+function updateShortcutHints(shortcuts) {
+  for (const button of document.querySelectorAll('[data-shortcut-label]')) {
+    const keys = (shortcuts.get(button.dataset.command) || []).map(keyLabel);
+    const label = button.dataset.shortcutLabel;
+    button.title = keys.length ? `${label} (${keys.join(' / ')})` : label;
+    if (keys.length) button.setAttribute('aria-keyshortcuts', keys.map(key => key.replace(/^Ctrl\+/, 'Control+')).join(' '));
+    else button.removeAttribute('aria-keyshortcuts');
+    const hint = button.querySelector('kbd');
+    if (hint) {
+      hint.textContent = keys[0] || '';
+      hint.hidden = !keys.length;
+    }
+  }
 }
 function customBinding(binding, config) {
   if (!binding) return false;
@@ -2842,26 +2876,35 @@ function pluginAPI() {
     files: { list: (tab, directory) => call('directory:list', tab, directory), read: filename => call('file:read', filename), save: (filename, content, modified) => call('file:save', filename, content, modified) },
   };
 }
-async function reloadPlugins(config) {
+async function reloadPlugins(config, checkSource = false) {
   const key = `${config.values.plugins || ''}|${config.origins.plugins || ''}|${config.values.layout || ''}`;
-  if (key === pluginKey) return;
+  if (checkSource ? pluginLoading || key !== pluginKey : key === pluginKey) return;
   pluginKey = key;
   const generation = ++pluginGeneration;
-  for (const cleanup of pluginCleanup.splice(0)) { try { cleanup(); } catch (error) { console.error(error); } }
-  const modules = await call('plugins', config.values.plugins, config.origins);
-  if (generation !== pluginGeneration) return;
-  for (const module of modules) {
-    if (module.error) { notice(module.error); continue; }
-    const url = URL.createObjectURL(new Blob([module.source], { type: 'text/javascript' }));
-    try {
-      const plugin = await import(url);
-      const cleanup = await plugin.default(pluginAPI());
-      if (generation !== pluginGeneration) { cleanup?.(); return; }
-      if (typeof cleanup === 'function') pluginCleanup.push(cleanup);
-    } catch (error) { notice(ui("plugin-", basename(module.directory), error.message)); }
-    finally { URL.revokeObjectURL(url); }
+  pluginLoading = generation;
+  try {
+    const modules = await call('plugins', config.values.plugins, config.origins);
+    if (generation !== pluginGeneration) return;
+    const source = JSON.stringify(modules);
+    if (checkSource && source === pluginSource) return;
+    pluginSource = source;
+    for (const cleanup of pluginCleanup.splice(0)) { try { cleanup(); } catch (error) { console.error(error); } }
+    for (const module of modules) {
+      if (module.error) { notice(module.error); continue; }
+      const url = URL.createObjectURL(new Blob([module.source], { type: 'text/javascript' }));
+      try {
+        const plugin = await import(url);
+        if (generation !== pluginGeneration) return;
+        const cleanup = await plugin.default(pluginAPI());
+        if (generation !== pluginGeneration) { cleanup?.(); return; }
+        if (typeof cleanup === 'function') pluginCleanup.push(cleanup);
+      } catch (error) { notice(ui("plugin-", basename(module.directory), error.message)); }
+      finally { URL.revokeObjectURL(url); }
+    }
+    try { for (const [id, area] of Object.entries(JSON.parse(config.values.layout || '{}'))) movePanel(id, area); } catch (error) { notice(ui("layout-", error.message)); }
+  } finally {
+    if (pluginLoading === generation) pluginLoading = undefined;
   }
-  try { for (const [id, area] of Object.entries(JSON.parse(config.values.layout || '{}'))) movePanel(id, area); } catch (error) { notice(ui("layout-", error.message)); }
 }
 
 let quitPending = false;
@@ -2978,7 +3021,10 @@ const definitions = [
   ['toggle-terminal', ui("toggle-terminal"), 'Ctrl+` / Ctrl+Shift+`', async () => {
     const tab = active(), layout = paneLayout(tab), restore = panePath(tab, document.activeElement)[0]?.name === 'terminal';
     layout.terminalExpanded = layout.documentExpanded = false;
-    if (!layout.showTerminal) await revealTerminal(tab, layout);
+    if (!layout.showTerminal) {
+      defaultTerminalHeight(tab, layout);
+      await revealTerminal(tab, layout);
+    }
     else { layout.showTerminal = false; update(); if (restore) restoreFocus(tab); }
   }],
   ['close-terminal', 'Close terminal', '', () => closePaneSession()],
@@ -3390,8 +3436,8 @@ let chatPanel, chatView;
 function eternalHelp() {
   nshGuide('Talk with an agent');
 }
-async function showChatPanel() {
-  if (active().focusView === 'chat') { focusView('document', true); return; }
+async function showChatPanel(prompt) {
+  if (!prompt && active().focusView === 'chat') { focusView('document', true); return; }
   if (!chatPanel) {
     chatPanel = addPanel({ id: 'yhwh-chat', title: 'Conversation', area: 'center', render(element) {
       chatView = mountChat(element, { active, address, level: currentLevel, energy: currentEnergy, call, notice,
@@ -3404,7 +3450,9 @@ async function showChatPanel() {
   }
   const tab = active();
   await chatView.ready();
-  if (active() === tab) { focusView('chat'); renderChat(); focusCurrent(); }
+  if (active() !== tab) return;
+  focusView('chat'); renderChat(); focusCurrent();
+  if (prompt) await chatView.send(prompt);
 }
 function renderChat() { chatView?.render(); }
 addCommand({ id: 'chat-close', name: 'Close conversation', inPalette: false, run: () => focusView('document', true) });
@@ -4174,6 +4222,10 @@ for (const [selector, area] of [['#navigation-area', 'left'], ['#right-panels', 
   // A small public surface for plugins and interactive inspection. No Node in
   // the renderer; disk operations still cross the explicit preload boundary.
   window.YHWH = { ...pluginAPI(), commands, tabs, active, run, refresh, newTab, openFile, setAnchor, createName: names.create, focusTerminal: revealTerminal };
+  if (boot.interface !== 'mobile') setInterval(() => {
+    const config = active()?.config;
+    if (config) reloadPlugins(config, true).catch(console.error);
+  }, 2000);
   const mobile = boot.interface === 'mobile';
   if (mobile) Object.assign(window.YHWH, { reorderTab, tabTitle, setMailForeground(foreground) {
     mobileMailForeground = foreground;

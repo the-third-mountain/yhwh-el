@@ -2,6 +2,7 @@ const { _electron: electron } = require('playwright');
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 const { once } = require('node:events');
+const { watch } = require('node:fs');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
@@ -35,6 +36,8 @@ async function main() {
 
   let app, page;
   const run = command => page.evaluate(command => window.YHWH.run(command), command);
+  // Trigger the native close event even when Xvfb has no window manager.
+  const closeWindow = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
   const terminal = command => page.evaluate(command => {
     window.YHWH.active().terminal.input(command, true);
   }, command);
@@ -73,17 +76,8 @@ async function main() {
     });
     page = await app.firstWindow();
     await page.waitForFunction(() => window.YHWH?.active());
-    await app.evaluate(({ BrowserWindow, dialog }, { prompts, response }) => {
+    await app.evaluate(({ dialog }, { prompts, response }) => {
       const fs = process.getBuiltinModule('node:fs');
-      const window = BrowserWindow.getAllWindows()[0];
-      globalThis.windowCalls = [];
-      for (const method of ['minimize', 'show', 'focus']) {
-        const original = window[method].bind(window);
-        window[method] = () => {
-          globalThis.windowCalls.push(method);
-          return original();
-        };
-      }
       dialog.showMessageBox = async (...args) => {
         const { buttons, defaultId, cancelId } = args.at(-1);
         fs.appendFileSync(prompts, JSON.stringify({ buttons, defaultId, cancelId }) + '\n');
@@ -115,27 +109,20 @@ async function main() {
 
     await run('new-tab');
     await page.waitForFunction(() => window.YHWH.tabs.length === 2);
-    const currentTab = await page.evaluate(() => window.YHWH.active().id);
-    // This goes through the Electron close event even when Xvfb has no window manager.
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
-    assert.equal(await app.evaluate(() => globalThis.windowCalls.filter(method => method === 'minimize').length), 1);
-    assert.deepEqual(await quitPrompts(), []);
-    await app.evaluate(({ app }, cwd) => {
-      globalThis.windowCalls.length = 0;
-      app.emit('second-instance', {}, ['yhwh', '--cwd', cwd], cwd);
-    }, temp);
-    await page.waitForFunction(() => window.YHWH.tabs.length === 3);
-    const restoredWindowCalls = await app.evaluate(() => globalThis.windowCalls);
-    assert.ok(restoredWindowCalls.includes('show') && restoredWindowCalls.includes('focus'));
-    assert.equal(await page.evaluate(() => window.YHWH.tabs[1].id), currentTab);
-
-    // The busy terminal lives in an inactive workspace tab.
-    await run('quit');
+    assert.notEqual(await page.evaluate(() => window.YHWH.active().terminalId), terminalId);
+    const watcher = watch(prompts);
+    try {
+      const prompted = once(watcher, 'change', { signal: AbortSignal.timeout(10000) });
+      await Promise.all([prompted, closeWindow()]);
+    } finally {
+      watcher.close();
+    }
     assert.deepEqual(await quitPrompts(), [{ buttons: ['Cancel', 'Quit YHWH'], defaultId: 0, cancelId: 0 }]);
+    assert.equal(await page.evaluate(() => window.YHWH.tabs.length), 2);
     await run('tab-1');
     assert.equal(await page.evaluate(() => window.YHWH.active().terminalId), terminalId);
-    await terminalPrompt("kill \"$job\"; wait \"$job\"; printf 'SAME_%s\\n' \"$marker\"\r", 'SAME_preserved');
-    await expectExit(() => run('quit'), 'idle palette quit');
+    await terminalPrompt("if kill \"$job\"; then wait \"$job\"; printf 'SAME_%s\\n' \"$marker\"; fi\r", 'SAME_preserved');
+    await expectExit(closeWindow, 'idle window close');
     assert.equal((await quitPrompts()).length, 1, 'idle shells should exit without a prompt');
 
     await launch(1);

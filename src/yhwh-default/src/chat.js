@@ -301,8 +301,7 @@ export function mountChat(element, { active, address, level, energy, mobile, arc
       }
     };
   }
-  form.onsubmit = async event => {
-    event.preventDefault();
+  async function sendCurrentDraft() {
     if (archive()) return;
     const tab = active(), thread = current(), content = thread.draft.trim();
     if ((!content && !thread.files.length) || pending.has(thread.id) || attaching.has(thread.id)) return;
@@ -333,9 +332,16 @@ export function mountChat(element, { active, address, level, energy, mobile, arc
       render();
       if (active()?.chatThread === thread && !element.closest('[hidden]') && document.activeElement === document.body) focusComposer();
     }
-  };
+  }
+  form.onsubmit = event => { event.preventDefault(); return sendCurrentDraft(); };
   return {
     async ready() { await (initialized ||= load().catch(error => { initialized = null; throw error; })); render(); },
+    async send(prompt) {
+      const thread = makeThread(active());
+      thread.draft = prompt;
+      select(thread);
+      await sendCurrentDraft();
+    },
     render,
   };
 }

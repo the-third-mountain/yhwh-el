@@ -44,7 +44,7 @@ The reload returns to the active file on disk or its directory.
 
 Ctrl+Shift+T reopens a closed app tab. Ctrl+Shift+PageUp/PageDown move it. Drag a tab over either half of a neighbor to insert it before or after that neighbor. The highlight marks the exact gap, and holding the pointer near an edge scrolls a crowded strip. Press Escape or release outside the strip to cancel. Middle-click closes a tab. Closing the final tab returns to the welcome screen after checking unsaved edits. Escape restores an expanded pane when no drag is active. A focused shell or Eternal session receives modified arrows and Ctrl+H/J/K/L as terminal input.
 
-Open **etc → alias** or press **F12** to search commands and add, disable, or restore shortcuts. Advanced includes wildcard and regex search and a shell view. Edits use `# yhwh-key` directives in `~/.rc`, which links to `~/.global/etc/rc`. Unix tools can also manage bindings through prefix files and `yhwh keys list`. [Keyboard system and prefix configuration](../../doc/keys.md)
+Open **alias** in the title bar to search bindings by command, key combination, or pane. **/lib** next to the tabs also searches by key combination. Open **etc → alias** or press **F12** to add, disable, or restore shortcuts. Edits use `# yhwh-key` directives in `~/.rc`, which links to `~/.global/etc/rc`. Unix tools can also manage bindings through prefix files and `yhwh keys list`. [Keyboard system and prefix configuration](../../doc/keys.md)
 
 Open **lost+found → logos** to list shell aliases, functions, and executables in `$PREFIX/bin` (default `~/.global/bin`). Choose a command to fill the prompt, then press **Run**. The footer’s **~/.global** shortcut opens the shared directory in Files.
 
@@ -57,6 +57,8 @@ The terminal is an xterm.js terminal connected to a real node-pty shell. It star
 **Open external terminal** in Commands opens the tab's shell in the system terminal on Linux and macOS. Use `yhwh open el --external-terminal` from a desktop shortcut. Both shells update Files in the tab they belong to.
 
 Terminal and Eternal render images sent through Kitty’s direct graphics protocol, including the Codex image sidebar. The PTY uses `TERM=xterm-256color` and `TERM_PROGRAM=yhwh-kitty-graphics`.
+
+Opening Terminal or Eternal in an empty tab gives the bottom terminal the full workspace height. Opening a document restores the split, and the terminal header can resize or collapse the pane.
 
 `yhwh open file` from an app shell targets that same tab through `YHWH_TAB`. In an unrelated shell it opens an app tab. Hiding the terminal keeps its process running; closing it through the command palette or closing its app tab terminates it. `exit` (including an alias such as `x`) disposes the shell and hides the panel immediately. Opening the terminal again starts a fresh usable shell. There are no terminal tabs; Ctrl+Tab and Ctrl+PageUp/Down switch app tabs even when the terminal has focus.
 
@@ -175,7 +177,7 @@ export default function (app) {
 
 API: `addCommand`, `addPanel`, `movePanel`, `injectCSS`, `notice`, `editWords`, `getFocus`, `getEditor` (CodeMirror), `openFile`, `navigate`, `on`, and `files.read/save`. Events: `tab`, `focus`, `navigate`, `open`, `change`, `save`. Panels use `left`, `right`, `center`, or `bottom`. Core panel IDs are `files`, `document`, and `terminal`. Drag a panel's header onto another area, or use `movePanel`/the `layout` config. Dragging is for the current session; put a layout in rc to keep it. Plugins can use ordinary DOM/CSS/HTML and the same editor API as the app.
 
-Each module is loaded from a local source blob; bundle dependencies into that module (relative module imports are not resolved against its directory). Use **etc → rc → Reload** after editing the plugin list in `~/.rc`. Plugins are trusted local code with access to this app's UI and explicit disk operations; install code you are willing to run. The renderer itself has no Node integration. Existing Obsidian JavaScript plugins are not binary/API compatible: port them to this small API. This intentionally avoids recreating vault machinery to fake compatibility.
+Each module is loaded from a local source blob; bundle dependencies into that module (relative module imports are not resolved against its directory). On desktop, saving an edit to a loaded plugin's `main.js` reloads the plugins in the running window and keeps tabs and terminal sessions open. Use **Settings → Advanced → Reload** after editing the plugin list in `~/.rc`. Plugins are trusted local code with access to this app's UI and explicit disk operations; install code you are willing to run. The renderer itself has no Node integration. Existing Obsidian JavaScript plugins are not binary/API compatible: port them to this small API. This intentionally avoids recreating vault machinery to fake compatibility.
 
 **ask** in the tools ribbon opens Eternal for a hands-on feedback session.
 YHWH gives you one task, asks what you would change, and asks you to retry
@@ -210,7 +212,7 @@ The tab strip’s undo and redo arrows replay directory changes across open tabs
 
 ## Personality, help, and Offerings
 
-The bottom-right **𐤉** button opens a YHWH-ness slider that gives each unlocked level its own stop. Switching levels keeps the interface theme, branding, and layout in place. The `mode` setting selects the level and `theme` selects the palette. Older level names in `theme` still select the level if `mode` is unset. Settings → Presence also accepts a free YHWH-ness value through Exodus. **In the margins** starts hidden in Genesis. Its left-ribbon widget opens a focused reading surface showing a random Genesis verse, Nietzsche Family Circus in Nietzsche mode, and is hidden in Dawkins mode. The **Circus** button in the document toolbar also opens the pairing over the workspace. Circus fetches the original site's current cartoon and quote and credits the pairing. Network failure leaves the editor working.
+The bottom-right **𐤉** button opens a YHWH-ness slider that gives each unlocked level its own stop. Switching levels keeps the interface theme, branding, and layout in place. The `mode` setting selects the level and `theme` selects the palette. Older level names in `theme` still select the level if `mode` is unset. Settings → Presence also accepts a free YHWH-ness value through Exodus. **In the margins** opens a focused reading surface from Commands and shows a random verse in Genesis or Nietzsche Family Circus in Nietzsche mode. The **Circus** button in the document toolbar also opens the pairing over the workspace. Circus fetches the original site's current cartoon and quote and credits the pairing. Network failure leaves the editor working.
 
 Click **曰** beside the slider, then **Steal Upgrade** to preview YHWH Pro in 曰 (Yue) mode. Click the current level beside the slider and choose **Unsteal Upgrade** to relock it. The app remembers the preview state in this profile. **Set up Stripe** covers sandbox Payment Links and verifying payments before granting an upgrade. The preview collects no payment.
 
@@ -222,7 +224,7 @@ Edited character text preserves line breaks and blank lines, including on the we
 
 ## Book verses and citations
 
-Use **In the margins** in the tool ribbon, then **Browse** in the verse box, or **Browse We The Nameless · chapter and verse** in Commands. Choose a book, chapter and verse, type a reference such as `Genesis 18:1`, or use Previous/Next across chapter boundaries. All 50 Genesis chapters are available. Other imported books remain locked for future progression. Combined and split labels retain their manuscript form: `Genesis 2:7` displays the 6–7 block; `Genesis 49:24` displays 24a and 24b. Numbering follows the source book.
+Open **Browse We The Nameless · chapter and verse** in Commands, or open **In the margins** in Commands and select **Browse** in the verse box. Choose a book, chapter and verse, type a reference such as `Genesis 18:1`, or use Previous/Next across chapter boundaries. All 50 Genesis chapters are available. Other imported books remain locked for future progression. Combined and split labels retain their manuscript form: `Genesis 2:7` displays the 6–7 block; `Genesis 49:24` displays 24a and 24b. Numbering follows the source book.
 
 Bundled display markup and fonts come from the book’s ebook renderer (`bin/import-verse-style.py`), preserving source colors and historical scripts, including green Paleo-Hebrew J. Cards follow `master.tex`'s horizontal `\Verse` layout: reference between rules, English left, original text right, commentary below. Each card has its own Commentary disclosure and an inline editor. Edits save in the app profile's `verse-commentary.json` and survive relaunch and import refreshes. Empty commentary can be added, edited commentary can be cleared, and **Restore book commentary** removes the local edit. Inbox letters and the optional walk use these same cards beneath their literary adaptations.
 
@@ -300,11 +302,10 @@ Merch store setup** reopens either guide where you left off. After you save a
 public URL, its word in **YHWH merch!** opens the shop. A shop can turn up once
 in the local Inbox during work.
 
-The status bar’s **YHWH needs a house** button opens a checklist for GoDaddy and
-Cloudflare authorization and a hosting plan for `thedynamiclinker.com` and
-`wethenameless.com` after Obsidian Publish. Electron verifies read-only access
-to both domains before saving a token with the OS keyring. If the keyring is
-unavailable, use the provider dashboard and mark your progress in the guide.
+The status bar’s **YHWH needs a house** button opens a Google Play walkthrough.
+It covers Play Console registration, the fee, identity and device verification,
+app-bundle upload, closed testing, and the public release. Your checklist stays
+on this installation. Google’s pages handle the account and release.
 
 From the repo root, `make world-develop` registers a desktop launcher for the
 live checkout. `make world-install` registers one for the dedicated package.

@@ -6,6 +6,7 @@ const { randomUUID } = require('node:crypto');
 
 const { parseArgs } = require('node:util');
 const sessions = require('./tab-sessions.cjs');
+const { tabNavigation } = require('./tab-navigation.cjs');
 const internals = new Map([['getat', 'get'], ['setat', 'set'], ['@-get', 'get'], ['@-set', 'set']]);
 const read = filename => fs.readFile(filename, 'utf8');
 
@@ -25,13 +26,14 @@ async function write(filename, anchor) {
   }
 }
 
-async function create(anchor, changed) {
+async function create(anchor, changed, navigate) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'yhwh-tab-'));
   const filename = path.join(directory, '@');
+  const receive = navigate && tabNavigation(directory, navigate);
   try {
     await write(filename, anchor);
     const watcher = watch(directory, (_event, name) => {
-      if (name && name !== '@') return;
+      if (name && name !== '@') { receive?.(name); return; }
       let current;
       try { current = readFileSync(filename, 'utf8'); } catch { return; }
       if (current === anchor) return;

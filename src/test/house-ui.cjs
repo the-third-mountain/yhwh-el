@@ -1,93 +1,66 @@
 const assert = require('node:assert/strict');
 
-const sample = 'fake-test-token-for-yhwh-house';
-
-module.exports = async function checkHouseSetup(page, { opened, screenshot, verifyCredential = false } = {}) {
+module.exports = async function checkHouseSetup(page, { opened, screenshot } = {}) {
   const mobile = await page.locator('body').evaluate(body => body.classList.contains('is-mobile'));
   const reminder = page.locator(mobile ? '#mobile-dialog #house-reminder' : '.statusbar #house-reminder');
   const dialog = page.locator('#dialog');
   const button = name => dialog.getByRole('button', { name, exact: true });
-  const tier = title => dialog.getByRole('heading', { name: title, exact: true }).waitFor();
+  const heading = name => dialog.getByRole('heading', { name, exact: true });
+  const check = dialog.getByRole('checkbox', { name: 'Mark step complete' });
+
   async function open() {
     if (mobile) await page.getByRole('button', { name: 'Open menu' }).tap();
     assert.equal(await reminder.textContent(), mobile ? 'YHWH needs a house' : '/home');
     if (mobile) await reminder.tap();
     else await reminder.press('Enter');
-    await tier('YHWH needs a house');
+    await heading('YHWH needs a house').waitFor();
   }
+
+  async function next(title, copy) {
+    await button('Next').click();
+    await heading(title).waitFor();
+    assert.match(await dialog.innerText(), copy);
+  }
+
+  await page.evaluate(() => localStorage.setItem('yhwh:house-setup:v1', JSON.stringify({ step: 'hosting', completed: ['godaddy', 'hosting'] })));
   await open();
-  await tier('Authorize GoDaddy');
-  assert.match(await dialog.innerText(), /I need a house for my name to dwell in/);
-  const check = dialog.getByRole('checkbox', { name: 'Mark step complete' });
-  if (mobile) {
-    await dialog.getByText(/Keep the token in your password manager/).waitFor();
-    assert.equal(await dialog.locator('input[type="password"]').count(), 0);
-  }
-  if (verifyCredential) {
-    const token = dialog.getByLabel('GoDaddy Personal Access Token');
-    assert.equal(await token.getAttribute('type'), 'password');
-    await token.fill(sample);
-    await button('Verify and save').click();
-    await dialog.getByRole('status').filter({ hasText: 'Verified and saved with your system’s keyring.' }).waitFor();
-    assert.equal(await token.inputValue(), '');
-    assert.equal(await check.isChecked(), true);
-    assert.equal(await page.evaluate(token => JSON.stringify(localStorage).includes(token), sample), false);
-    await button('Check access again').click();
-    await dialog.getByRole('status').filter({ hasText: 'Verified access to both domains.' }).waitFor();
-    await button('Remove saved credential').click();
-    await dialog.getByRole('status').filter({ hasText: 'Removed from this installation.' }).waitFor();
-    assert.equal(await check.isChecked(), false);
-  }
-  await check.check();
-  await button('Next').click();
-  await tier('Authorize Cloudflare');
+  await heading('Create a Play Console account').waitFor();
+  assert.equal(await button('Back').isDisabled(), true);
+  assert.match(await dialog.innerText(), /notarealdeveloper@gmail\.com/);
+  const signup = dialog.getByRole('link', { name: 'Open Play Console signup' });
+  const signupUrl = 'https://play.google.com/apps/publish/signup';
+  assert.equal(await signup.getAttribute('href'), signupUrl);
   if (opened) {
     const before = (await opened()).length;
-    await button('Open Cloudflare token settings').tap();
-    assert.deepEqual((await opened()).slice(before), ['https://dash.cloudflare.com/profile/api-tokens']);
+    if (mobile) await signup.tap();
+    else await signup.click();
+    assert.deepEqual((await opened()).slice(before), [signupUrl]);
   }
+
+  await check.check();
+  await next('Pay the US$25 registration fee', /one-time US\$25/);
   await button('Back').click();
   assert.equal(await check.isChecked(), true);
-  await button('Next').click();
-  await button('Next').click();
-  await tier('Review thedynamiclinker.com');
-  await button('Next').click();
-  await tier('Review wethenameless.com');
+  await next('Pay the US$25 registration fee', /Google’s checkout/);
+  assert.equal(await check.isChecked(), false);
+  await next('Verify your identity and contact details', /government-issued ID/);
+  await next('Verify an Android device', /physical, non-rooted Android device running Android 10 or later/);
   await button('Close dialog').click();
+
   await open();
-  await tier('Review wethenameless.com');
-  await button('Next').click();
-  await tier('Pick a new home');
-  assert.match(await dialog.innerText(), /Obsidian Publish\. Where should each site live\?/);
-  const root = dialog.getByLabel('thedynamiclinker.com', { exact: true });
-  const nameless = dialog.getByLabel('wethenameless.com', { exact: true });
-  await root.selectOption('pages');
-  await nameless.selectOption('github');
-  await button('Save hosting plan').click();
-  await dialog.getByRole('status').filter({ hasText: 'Hosting plan saved on this installation.' }).waitFor();
+  await heading('Verify an Android device').waitFor();
+  await next('Create the app and its store listing', /Data safety/);
+  await next('Build and upload a signed app bundle', /upload the \.aab/);
+  await next('Complete closed testing and request production access', /12 testers.*continuously for 14 days/);
+  await next('Release the app on Google Play', /Publishing overview/);
+  await check.check();
   if (screenshot) await page.screenshot({ path: screenshot });
   await button('Done').click();
   await open();
-  assert.equal(await root.inputValue(), 'pages');
-  assert.equal(await nameless.inputValue(), 'github');
-  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('yhwh:house-setup:v1'))), {
-    step: 'hosting', completed: ['godaddy', 'hosting'],
-    hosting: { 'thedynamiclinker.com': 'pages', 'wethenameless.com': 'github' },
+  await heading('Release the app on Google Play').waitFor();
+  assert.equal(await check.isChecked(), true);
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('yhwh:play-console-guide:v1'))), {
+    step: 'publish', completed: ['account', 'publish'],
   });
   await button('Done').click();
 };
-
-module.exports.prepareDesktop = app => app.evaluate(({ ipcMain }, sample) => {
-  ipcMain.removeHandler('house:credentials');
-  let saved = false;
-  ipcMain.handle('house:credentials', (_event, action, provider, token) => {
-    if (action !== 'status' && provider !== 'godaddy') throw new Error('Unexpected test provider.');
-    if (action === 'connect') {
-      if (token !== sample) throw new Error('The masked field did not submit the test token.');
-      saved = true;
-    }
-    if (action === 'check' && !saved) throw new Error('The test credential was not saved.');
-    if (action === 'clear') saved = false;
-    return { available: true, providers: { godaddy: saved, cloudflare: false } };
-  });
-}, sample);

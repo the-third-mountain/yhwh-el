@@ -1,31 +1,96 @@
-import { houseDomains as domains } from '../../lib/house-setup.cjs';
+const progressKey = 'yhwh:play-console-guide:v1';
 
-const progressKey = 'yhwh:house-setup:v1';
-const providers = {
-  godaddy: {
-    id: 'godaddy', name: 'GoDaddy', title: 'Authorize GoDaddy',
-    body: 'Sign in to the GoDaddy account that manages the two domains and create a Personal Access Token with only domains.domain:read.',
-    dashboard: 'https://developer.godaddy.com/personal-access-token',
-    credential: 'GoDaddy Personal Access Token',
+const steps = [
+  {
+    id: 'account',
+    title: 'Create a Play Console account',
+    paragraphs: [
+      'Open Google Play Console and sign in as notarealdeveloper@gmail.com. The account owner must be at least 18.',
+      'Choose Personal if you’re publishing in your own name. If an organization will own the app, choose Organization and follow Google’s organization verification steps. Review and accept the Google Play Developer Distribution Agreement during signup.',
+    ],
+    links: [
+      ['Open Play Console signup', 'https://play.google.com/apps/publish/signup'],
+      ['Compare account types', 'https://support.google.com/googleplay/android-developer/answer/13634885?hl=en'],
+    ],
   },
-  cloudflare: {
-    id: 'cloudflare', name: 'Cloudflare', title: 'Authorize Cloudflare',
-    body: 'Create a custom API token with Zone → Zone → Read. Under Zone Resources, include only thedynamiclinker.com and wethenameless.com. If you haven’t created the zones yet, do that when you choose a host.',
-    dashboard: 'https://dash.cloudflare.com/profile/api-tokens',
-    credential: 'Cloudflare API token',
+  {
+    id: 'registration',
+    title: 'Pay the US$25 registration fee',
+    paragraphs: [
+      'When Play Console opens Google’s checkout, pay the one-time US$25 registration fee with a supported credit or debit card. Google Play does not accept prepaid cards.',
+      'Keep the receipt Google emails you. Enter payment details on Google’s checkout page.',
+    ],
+    links: [['Google’s registration and payment guide', 'https://support.google.com/googleplay/android-developer/answer/6112435?hl=en']],
   },
-};
-const domainSteps = domains.map(domain => ({
-  id: domain, title: `Review ${domain}`, domain,
-  body: `Look up ${domain} in GoDaddy’s domain portfolio and check its authoritative nameservers. Find the matching zone in Cloudflare if it’s there. For the move, make a copy of the current web, mail, and verification records at the authoritative DNS provider.`,
-}));
-const steps = [...Object.values(providers), ...domainSteps, { id: 'hosting', title: 'Pick a new home' }];
-const hosts = {
-  pages: 'Cloudflare Pages',
-  github: 'GitHub Pages',
-  server: 'My own server or another host',
-  later: 'Decide later',
-};
+  {
+    id: 'identity',
+    title: 'Verify your identity and contact details',
+    paragraphs: [
+      'Follow the verification tasks on Play Console Home. Link or create a Google payments profile with your legal name and address. Enter your public developer name and use the codes from Google to verify the requested email addresses and phone number.',
+      'If Google asks for proof of identity, upload an accepted government-issued ID that matches the profile and watch for the decision by email. Google shows your developer email address publicly on Play.',
+    ],
+    links: [['Google’s identity verification guide', 'https://support.google.com/googleplay/android-developer/answer/10841920?hl=en']],
+  },
+  {
+    id: 'device',
+    title: 'Verify an Android device',
+    paragraphs: [
+      'For a new personal account, open the Android device verification task on Play Console Home. Scan its QR code with a physical, non-rooted Android device running Android 10 or later.',
+      'In the Play Console mobile app, sign in as notarealdeveloper@gmail.com, select your developer account and tap Verify. When the task clears on Play Console Home, the device is verified.',
+    ],
+    links: [['Google’s device verification guide', 'https://support.google.com/googleplay/android-developer/answer/14316361?hl=en']],
+  },
+  {
+    id: 'app',
+    title: 'Create the app and its store listing',
+    paragraphs: [
+      'In Play Console, go to All apps → Create app. Choose the default language, enter the public app name, choose App or Game and Free or Paid, then complete the declarations and create the app.',
+      'Use the app’s Dashboard to add its store description, icon, screenshots and support email. Complete the App content tasks, including Data safety, privacy policy, content rating, target audience, ads and app access. Provide reviewer access if the app requires sign-in.',
+    ],
+    links: [
+      ['Create and set up an app', 'https://support.google.com/googleplay/android-developer/answer/9859152?hl=en'],
+      ['Prepare the app for review', 'https://support.google.com/googleplay/android-developer/answer/9859455?hl=en'],
+    ],
+  },
+  {
+    id: 'upload',
+    title: 'Build and upload a signed app bundle',
+    paragraphs: [
+      'Check Google’s current target Android API requirement. In Android Studio, use Build → Generate Signed Bundle / APK and choose Android App Bundle. Sign the release .aab with your upload key and keep the keystore secure.',
+      'In Play Console, choose Test and release → Testing → Closed testing and manage or create a track. Use its Testers tab to assign an email list or Google Group and provide a way to send feedback.',
+      'Click Create new release. Follow the Play App Signing prompts, upload the .aab, add release notes and resolve any errors. Review and roll out the test release, then use Publishing overview to send it for review if prompted.',
+    ],
+    links: [
+      ['Sign an Android app bundle', 'https://developer.android.com/studio/publish/app-signing'],
+      ['Check current target API requirements', 'https://support.google.com/googleplay/android-developer/answer/11926878?hl=en'],
+      ['Prepare and roll out a release', 'https://support.google.com/googleplay/android-developer/answer/9859348?hl=en'],
+    ],
+  },
+  {
+    id: 'test',
+    title: 'Complete closed testing and request production access',
+    paragraphs: [
+      'Share the closed track’s opt-in link from the Testers tab once the test is available. For a new personal account, at least 12 testers must stay opted in continuously for 14 days. Ask them to try the app and keep track of their feedback and what you changed.',
+      'Once the requirement is met, use Apply for production on the app’s Dashboard. Answer Google’s questions about testing and release readiness, then wait for production access before starting the public release.',
+    ],
+    links: [
+      ['Set up and share a closed test', 'https://support.google.com/googleplay/android-developer/answer/9845334?hl=en'],
+      ['Google’s testing requirements for personal accounts', 'https://support.google.com/googleplay/android-developer/answer/14151465?hl=en'],
+    ],
+  },
+  {
+    id: 'publish',
+    title: 'Release the app on Google Play',
+    paragraphs: [
+      'After Google grants production access, select the countries or regions where the app should be available. Create a release under Test and release → Production, select the tested bundle from the library or upload the signed release bundle, and add release notes.',
+      'Review the release and start the production rollout. In Publishing overview, send any pending changes for review. Once Google approves the release and its status is live, open the Play Store listing to check that it’s available.',
+    ],
+    links: [
+      ['Roll out the production release', 'https://support.google.com/googleplay/android-developer/answer/9859348?hl=en'],
+      ['Track review and publishing', 'https://support.google.com/googleplay/android-developer/answer/9859654?hl=en'],
+    ],
+  },
+];
 
 function loadProgress() {
   let saved;
@@ -34,174 +99,65 @@ function loadProgress() {
   return {
     index: Math.max(0, steps.findIndex(step => step.id === saved?.step)),
     completed: new Set(steps.filter(step => completed.includes(step.id)).map(step => step.id)),
-    hosting: Object.fromEntries(domains.map(domain => {
-      const host = saved?.hosting?.[domain];
-      return [domain, Object.hasOwn(hosts, host) ? host : ''];
-    })),
   };
 }
 
-export function createHouseSetup({ modal, escape, call, address }) {
-  const credentials = (action, ...args) => call('house:credentials', action, ...args);
-  const openPage = url => call('external', url);
+export function createHouseSetup({ modal, escape }) {
   return function openHouseSetup() {
-    let { completed, hosting, index } = loadProgress();
-    let authorization;
-    let statusMessage = '', failed = false;
+    const { index: savedIndex, completed } = loadProgress();
+    let index = savedIndex;
     const dialog = modal('YHWH needs a house', '<div class="merch-guide house-guide"></div>');
     const guide = dialog.querySelector('.house-guide');
-    const active = () => dialog.open && guide.isConnected;
-    const save = ({ nextIndex = index, nextCompleted = completed, nextHosting = hosting } = {}) => {
+
+    function saveProgress() {
       try {
-        localStorage.setItem(progressKey, JSON.stringify({ step: steps[nextIndex].id, completed: [...nextCompleted], hosting: nextHosting }));
-        return true;
+        localStorage.setItem(progressKey, JSON.stringify({ step: steps[index].id, completed: [...completed] }));
       } catch {
-        report('Couldn’t save this step on this installation.', true);
-        return false;
+        guide.querySelector('[data-house-status]').textContent = 'Progress could not be saved on this installation.';
       }
-    };
-    const report = (message, error = false) => {
-      statusMessage = message;
-      failed = error;
-      const status = guide.querySelector('[data-house-status]');
-      status.textContent = message;
-      status.classList.toggle('warning', error);
-    };
-    function setComplete(id, checked) {
-      const nextCompleted = new Set(completed);
-      if (checked) nextCompleted.add(id);
-      else nextCompleted.delete(id);
-      if (!save({ nextCompleted })) return false;
-      completed = nextCompleted;
-      guide.querySelector('[data-house-count]').textContent = `${completed.size} complete`;
-      return true;
     }
 
-    function providerMarkup(step) {
-      const saved = authorization?.providers?.[step.id];
-      return `<p>${escape(step.body)}</p>
-        <div class="merch-actions"><button type="button" data-house-page="${step.dashboard}">Open ${step.name} token settings</button></div>
-        ${authorization === undefined ? '<p><small>Checking for a local credential store…</small></p>' : authorization.available ? `
-          ${saved ? `<p><small>${step.name} credential saved after verifying access to both domains.</small></p>` : ''}
-          <form data-house-auth autocomplete="off">
-            <label class="field"><span>${step.credential}</span><input name="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
-            <div class="merch-actions">
-              <button type="submit" class="primary">Verify and save</button>
-              ${saved ? '<button type="button" data-house-recheck>Check access again</button><button type="button" data-house-clear>Remove saved credential</button>' : ''}
-            </div>
-          </form>
-          <p><small>YHWH checks access to both domains and stores the token with your system’s keyring. Enter your account password only on the provider site.</small></p>` : `
-          <p><small>Use the provider dashboard to set up access. Keep the token in your password manager. This interface uses a checklist to track the setup.</small></p>`}`;
-    }
-
-    function hostingMarkup() {
-      return `<p>${escape(address('All right, Abe. Let’s get my name out of Obsidian Publish.'))} Where should each site live?</p>
-        <form data-house-hosting>
-          ${domains.map((domain, index) => `<div class="field"><span><label for="house-host-${index}">${domain}</label></span><select name="${domain}" id="house-host-${index}" required>
-            <option value="">Choose hosting</option>
-            ${Object.entries(hosts).map(([id, label]) => `<option value="${id}"${id === hosting[domain] ? ' selected' : ''}>${label}</option>`).join('')}
-          </select></div>`).join('')}
-          <p><small>Save your plan here. When you’re ready to move, preview each site on its new host before changing DNS or disconnecting Obsidian Publish.</small></p>
-          <div class="merch-actions"><button type="submit" class="primary">Save hosting plan</button></div>
-        </form>`;
-    }
-
-    function render({ focus = false } = {}) {
-      const step = steps[index], final = step.id === 'hosting';
-      guide.innerHTML = `<p class="merch-progress"><small>Step ${index + 1} of ${steps.length} · <span data-house-count aria-live="polite">${completed.size} complete</span></small></p>
+    function render() {
+      const step = steps[index];
+      const final = index === steps.length - 1;
+      guide.innerHTML = `<p class="merch-progress"><small>Google Play walkthrough · Step ${index + 1} of ${steps.length} · <span data-house-count aria-live="polite">${completed.size} complete</span></small></p>
         <div class="setup-step">
-          <h3 tabindex="-1">${step.title}</h3>
-          ${index === 0 ? `<p>${escape(address('Abe, I need a house for my name to dwell in. I’ve got two addresses. Let’s see who has the keys.'))} <small><a href="https://www.sefaria.org/I_Kings.8.29?lang=bi">1 Kings 8:29</a></small></p>` : ''}
-          ${step.dashboard ? providerMarkup(step) : final ? hostingMarkup() : `<p>${escape(step.body)}</p>
-            <div class="merch-actions">
-              <button type="button" data-house-page="https://dcc.godaddy.com/control/portfolio">Open GoDaddy domains</button>
-              <button type="button" data-house-page="https://dash.cloudflare.com/">Open Cloudflare dashboard</button>
-            </div>`}
-          ${final ? '' : `<label class="merch-check"><input type="checkbox" data-house-check${completed.has(step.id) ? ' checked' : ''}> Mark step complete</label>`}
-          <small data-house-status role="status" class="${failed ? 'warning' : ''}">${escape(statusMessage)}</small>
+          <h3 tabindex="-1">${escape(step.title)}</h3>
+          ${step.paragraphs.map(paragraph => `<p>${escape(paragraph)}</p>`).join('')}
+          <p class="merch-actions">${step.links.map(([label, url]) => `<a href="${escape(url)}" data-url="${escape(url)}">${escape(label)}</a>`).join('')}</p>
+          <label class="merch-check"><input type="checkbox" data-house-check${completed.has(step.id) ? ' checked' : ''}> Mark step complete</label>
+          <small data-house-status role="status" class="warning"></small>
         </div>
         <div class="dialog-actions merch-actions">
           <button type="button" data-house-back${index === 0 ? ' disabled' : ''}>Back</button>
-          ${final ? '<button type="button" data-house-done>Done</button>' : '<button type="button" class="primary" data-house-next>Next</button>'}
+          ${final ? '<button type="button" class="primary" data-house-done>Done</button>' : '<button type="button" class="primary" data-house-next>Next</button>'}
         </div>`;
-      if (focus) {
-        guide.closest('.dialog-body').scrollTop = 0;
-        guide.querySelector('h3').focus({ preventScroll: true });
-      }
-    }
-
-    function go(next) {
-      if (!save({ nextIndex: next })) return;
-      index = next;
-      statusMessage = '';
-      failed = false;
-      render({ focus: true });
-    }
-
-    async function updateCredential(action, provider, token) {
-      const controls = [...guide.querySelectorAll('input:enabled, button:enabled')];
-      for (const control of controls) control.disabled = true;
-      report(action === 'clear' ? 'Removing the local credential…' : 'Checking access to both domains…');
-      try {
-        authorization = await (action === 'connect' ? credentials(action, provider.id, token) : credentials(action, provider.id));
-        if (!active()) return;
-        report({
-          connect: 'Verified and saved with your system’s keyring.',
-          check: 'Verified access to both domains.',
-          clear: 'Removed from this installation. Manage revocation on the provider site.',
-        }[action]);
-        if (action !== 'check') setComplete(provider.id, action === 'connect');
-        render({ focus: true });
-      } catch (error) {
-        if (active()) report(error.message, true);
-      } finally {
-        for (const control of controls) control.disabled = false;
-      }
+      guide.closest('.dialog-body').scrollTop = 0;
+      guide.querySelector('h3').focus({ preventScroll: true });
     }
 
     guide.addEventListener('click', event => {
       const button = event.target.closest('button');
       if (!button) return;
-      if (button.dataset.housePage) {
-        Promise.resolve().then(() => openPage(button.dataset.housePage)).catch(error => { if (active()) report(error.message, true); });
-      } else if (button.hasAttribute('data-house-back')) go(index - 1);
-      else if (button.hasAttribute('data-house-next')) go(index + 1);
-      else if (button.hasAttribute('data-house-done')) dialog.close();
-      else if (button.hasAttribute('data-house-recheck')) void updateCredential('check', steps[index]);
-      else if (button.hasAttribute('data-house-clear')) void updateCredential('clear', steps[index]);
+      if (button.hasAttribute('data-house-done')) {
+        dialog.close();
+        return;
+      }
+      if (button.hasAttribute('data-house-back')) index--;
+      else if (button.hasAttribute('data-house-next')) index++;
+      else return;
+      render();
+      saveProgress();
     });
     guide.addEventListener('change', event => {
       if (!event.target.matches('[data-house-check]')) return;
       const { id } = steps[index];
-      const checked = event.target.checked;
-      if (!setComplete(id, checked)) event.target.checked = !checked;
+      if (event.target.checked) completed.add(id);
+      else completed.delete(id);
+      guide.querySelector('[data-house-count]').textContent = `${completed.size} complete`;
+      saveProgress();
     });
-    guide.addEventListener('submit', event => {
-      event.preventDefault();
-      if (event.target.matches('[data-house-auth]')) {
-        const input = event.target.elements.token, token = input.value.trim();
-        input.value = '';
-        if (token) void updateCredential('connect', steps[index], token);
-        return;
-      }
-      const form = event.target;
-      const nextHosting = Object.fromEntries(domains.map(domain => [domain, form.elements.namedItem(domain).value]));
-      const nextCompleted = new Set([...completed, 'hosting']);
-      if (save({ nextHosting, nextCompleted })) {
-        hosting = nextHosting;
-        completed = nextCompleted;
-        guide.querySelector('[data-house-count]').textContent = `${completed.size} complete`;
-        report('Hosting plan saved on this installation.');
-      }
-    });
-    dialog.addEventListener('close', () => {
-      const input = guide.querySelector('input[type="password"]');
-      if (input) input.value = '';
-    }, { once: true });
 
-    render({ focus: true });
-    Promise.resolve().then(() => credentials('status')).then(result => { authorization = result; }, () => { authorization = { available: false }; }).then(() => {
-      if (active() && steps[index].dashboard) render({ focus: guide.querySelector('h3') === document.activeElement });
-    });
+    render();
   };
 }

@@ -1,5 +1,5 @@
 # Source from the host shell or a YHWH tab. The bin directory may be created later.
-export YHWH_USER_PREFIX="${YHWH_USER_PREFIX:-${YHWH_CONFIG_HOME:-$HOME/.yhwh}}"
+export YHWH_USER_PREFIX="${YHWH_USER_PREFIX:-$HOME/.global}"
 case ":${PATH-}:" in
     *":$YHWH_USER_PREFIX/bin:"*) ;;
     *) export PATH="${PATH:+$PATH:}$YHWH_USER_PREFIX/bin" ;;
