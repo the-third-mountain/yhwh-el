@@ -248,6 +248,11 @@ sl() {
     await localManual.click();
     await manualDialog.getByText('Local manual fixture', { exact: false }).waitFor();
     await manualDialog.getByRole('button', { name: 'Close manuals' }).click();
+    await sh.click();
+    await command.fill('man /dev/llm');
+    await command.press('Enter');
+    await manualDialog.getByText('Scholars believe the name arose from a defective spelling of אל עלם.', { exact: false }).waitFor();
+    await manualDialog.getByRole('button', { name: 'Close manuals' }).click();
 
     const cd = page.locator('.ribbon').getByRole('button', { name: 'Change directory' });
     assert.equal(await cd.evaluate(button => button.previousElementSibling.dataset.command), 'toggle-files');

@@ -631,6 +631,10 @@ export default function installWorkspaceCommands(app) {
   }
 
   function runShell(source) {
+    if (/^man[ \t]+\/dev\/llm$/.test(source.trim()) && host()?.commands.has('man-llm')) {
+      closeSurface();
+      return host().run('man-llm');
+    }
     // A running renderer can load this plugin before its command runner is upgraded.
     if (source.trim() === 'cd' && !app.workspaceCommandDirectory) {
       const current = tab;
