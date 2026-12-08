@@ -8,7 +8,7 @@ const { randomUUID } = require('node:crypto');
 const { pathToFileURL } = require('node:url');
 const files = require('../../lib/files.cjs');
 const { ruleFile, feedbackFile, languageRuleLine, languageFeedbackLine } = require('../../lib/editor-language.mjs');
-const { resolveConfig, configLocations, userDirectory, saveSettings, ancestors, settingsFile } = require('./config.cjs');
+const { resolveConfig, configLocations, userDirectory, userRc, ensureUserRc, saveSettings, ancestors, settingsFile } = require('./config.cjs');
 const keys = require('../../lib/keys.cjs');
 const { listManuals, readManual } = require('./manuals.cjs');
 const { resolveCdpath } = require('../../lib/cdpath.cjs');
@@ -19,7 +19,9 @@ const { eternalCommand } = require('../../lib/eternal.cjs');
 const { isSamuelRuntime } = require('../../lib/runtime-mode.cjs');
 const { userPrefix, initPrefix, installPath } = require('../../lib/user-prefix.cjs');
 const { installPaths } = require('../../lib/installation.cjs');
-const { bshrcFile, bshrcStatus, readBshrc, changeBshrc, installBshrc } = require('../../lib/bshrc.cjs');
+const { userRcStatus, installUserRc } = require('../../lib/bshrc.cjs');
+const { userRcTarget, legacyShellRc, readUserRc, changeUserRc } = require('../../lib/user-rc.cjs');
+const { readShellFile } = require('../../lib/shell-file.cjs');
 const { aliasNames, updateAlias } = require('../../lib/bshrc-format.cjs');
 const paths = require('../../lib/paths.cjs');
 const tabAnchor = require('../../lib/tab-anchor.cjs');
@@ -166,7 +168,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       const scopes = ancestors(path.resolve(target));
       const tracked = locations.flatMap(({ directory }) => [directory, ...['etc/profile', ruleFile, ...variants].map(name => path.join(directory, name)),
         ...scopes.flatMap(scope => variants.map(name => settingsFile(directory, scope, name)))]);
-      tracked.push(path.join(os.homedir(), '.bshrc'));
+      tracked.push(legacyShellRc(), userRc(), userRcTarget());
       tracked.push(...[values.stylesheet, values.bg || qdeWallpaper].filter(Boolean));
       return (await Promise.all(tracked.map(async filename => { try { const stat = await fs.stat(filename); return `${filename}:${stat.mtimeMs}:${stat.size}:${stat.mode}`; } catch { return filename; } }))).join('|');
     }
@@ -338,17 +340,18 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
         exit "$__yhwh_status"
       `;
       let args = ['-c', source];
-      if (captureDirectory) args = ['-c', `eval "$1" 3>&-\n${reportDirectory}`, file, source];
+      if (captureDirectory) args = ['-c', `if [ "\${YHWH_NO_SHELL_RC:-}" != 1 ]; then . "$2"; fi\neval "$1" 3>&-\n${reportDirectory}`, file, source, paths.etc('shell', 'home-rc')];
       if (name === 'bash') args = ['--noprofile', '--norc', '-c', `
         shopt -s expand_aliases
         if [[ \${YHWH_NO_SHELL_RC:-} != 1 ]]; then
           if [[ \${yhwh_home_rc:-yes} != no && -r ~/.bashrc ]]; then . ~/.bashrc; fi
           if [[ \${__yhwh_bshrc_loaded:-} != 1 && -r ~/.bshrc ]]; then . ~/.bshrc; fi
+          . "$4"
         fi
         eval "$("$3" "$2")"
         eval "$1" 3>&-
         ${reportDirectory}
-      `, 'yhwh-commands', source, path.join(paths.root, 'src/tools/prefix-shell.cjs'), process.env.YHWH_NODE || 'node'];
+      `, 'yhwh-commands', source, path.join(paths.root, 'src/tools/prefix-shell.cjs'), process.env.YHWH_NODE || 'node', paths.etc('shell', 'home-rc')];
       if (/^(powershell|pwsh)$/i.test(name)) args = ['-NoLogo', '-NonInteractive', '-Command', source];
       const result = await keys.program(file, args, { cwd, env: { ...process.env, ...env, TERM: 'dumb', PWD: cwd,
         OLDPWD: focus.previousCwd || '' },
@@ -452,16 +455,17 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     if (action === 'bshrc-status' || action === 'bshrc-install') {
       if (action === 'bshrc-install') {
         await initPrefix(user);
-        await installBshrc({ prefix: user });
+        await installUserRc({ prefix: user });
       }
-      return bshrcStatus();
+      return userRcStatus();
     }
     if (action === 'install-path') {
       return installPath();
     }
     const ensure = directory => fs.mkdir(directory, { recursive: true }).then(() => directory);
     if (action === 'commands') {
-      const storedAliases = aliasNames(await readBshrc(bshrcFile()).catch(() => null) || '');
+      const rcSources = await Promise.all([readUserRc().catch(() => null), readShellFile(legacyShellRc()).catch(() => null)]);
+      const storedAliases = rcSources.flatMap(text => aliasNames(text || ''));
       const names = new Set([...storedAliases, ...['alias', 'function', 'builtin'].flatMap(shellNames)]);
       const folders = pathValue === '' && !live ? [] : [...new Set(pathValue.split(path.delimiter))];
       await Promise.all(folders.map(async folder => {
@@ -481,23 +485,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       await fs.writeFile(path.join(parent, path.basename(profileFile)), source, { mode: 0o600, flag: 'wx' }).catch(error => { if (error.code !== 'EEXIST') throw error; });
       return profileFile;
     }
-    if (action === 'home-rc') {
-      const filename = path.join(os.homedir(), '.bshrc');
-      const parent = await ensure(path.dirname(filename));
-      const target = path.join(parent, path.basename(filename));
-      const preserve = error => { if (error.code !== 'EEXIST') throw error; };
-      if (await fs.lstat(target).catch(error => { if (error.code !== 'ENOENT') throw error; })) return filename;
-      const source = await fs.readFile(paths.etc('shell', 'bshrc'));
-      const staging = await fs.mkdtemp(path.join(parent, '.bshrc-'));
-      try {
-        const draft = path.join(staging, 'bshrc');
-        await fs.writeFile(draft, source, { mode: 0o600 });
-        await fs.link(draft, target).catch(preserve);
-      } finally {
-        await fs.rm(staging, { recursive: true, force: true });
-      }
-      return filename;
-    }
+    if (action === 'home-rc') return ensureUserRc();
     throw new Error('Unknown shell action.');
   }
 
@@ -508,6 +496,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     const reportPrefixError = error => process.stderr.write(`yhwh: ${error.message}\n`);
     if (process.platform !== 'win32') await initPrefix(userPrefix()).catch(reportPrefixError);
     if (interfaceName === 'default' || three) {
+      if (process.platform !== 'win32') await ensureUserRc().catch(reportPrefixError);
       await readDefinitionPrefix().then(prefix => process.platform === 'win32' || prefix !== userPrefix() ? initPrefix(prefix) : undefined)
         .catch(reportPrefixError);
     }
@@ -646,9 +635,9 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       if (action === 'read-manual' && focus) return readManual(request);
       if (action === 'definitions-prefix' && focus) return readDefinitionPrefix();
       if (action === 'set-definitions-prefix' && focus) return saveDefinitionPrefix(request);
-      if (action === 'write-alias' && focus) {
+      if ((action === 'write-rc-alias' || action === 'write-alias') && focus) {
         if (process.platform === 'win32') throw new Error('Bash aliases require a Unix host.');
-        return changeBshrc(bshrcFile(), text => updateAlias(text, request?.name, request?.source));
+        return changeUserRc(text => updateAlias(text, request?.name, request?.source));
       }
       return shellPrefix(focus, action);
     });
@@ -750,7 +739,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     handle('clipboard:text', text => clipboard.writeText(text));
     handle('choose', platform.choose);
     handle('choose:save', platform.chooseSave);
-    handle('settings:save', async (values, scope) => { await saveSettings(values, scope, configOptions); configCache.clear(); });
+    handle('settings:save', async (values, scope) => { await saveSettings(values, scope); configCache.clear(); });
     handle('config:reload', () => configCache.clear());
     handle('words:read', async () => JSON.parse(await fs.readFile(paths.etc('default', 'words.json'), 'utf8')));
     handle('mail', async (id, action, fields) => {
@@ -779,12 +768,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       if (['ls', 'pwd'].includes(command.trim())) return { directory, stdout: command.trim() === 'pwd' ? `/${directory}\n` : keys.listing(view.bindings), code: 0 };
       return keys.program(process.env.YHWH_BASH || 'bash', ['--noprofile', '--norc', '-c', command], { cwd: await worlds.physical(focus), env: { ...config.environment, YHWH_KEYS_NAMESPACE: directory, YHWH_PREFIX: config.userDirectory }, input: keys.listing(view.bindings) });
     });
-    handle('config:open', async () => {
-      const filename = settingsFile(userDirectory(), path.parse(os.homedir()).root, three ? 'rc.three' : 'rc');
-      await fs.mkdir(path.dirname(filename), { recursive: true });
-      await fs.writeFile(filename, '', { mode: 0o600, flag: 'wx' }).catch(error => { if (error.code !== 'EEXIST') throw error; });
-      return filename;
-    });
+    handle('config:open', () => ensureUserRc());
     handle('words:save', async words => {
       const filename = require('../../lib/paths.cjs').etc('default', 'words.json');
       const original = JSON.parse(await fs.readFile(filename, 'utf8'));

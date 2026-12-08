@@ -122,14 +122,14 @@ async function main(args=process.argv.slice(2)) {
   }
   if (command === 'rc') {
     const { initPrefix, installPath, userPrefix } = require('./user-prefix.cjs');
-    const { bshrcStatus, installBshrc } = require('./bshrc.cjs');
-    const usage = 'Usage: yhwh rc [--bshrc-only | --status]\nInstall ~/.bshrc shell setup and source it from the host shell startup files.';
+    const { userRcStatus, installUserRc } = require('./bshrc.cjs');
+    const usage = 'Usage: yhwh rc [--rc-only | --status]\nInstall ~/.rc shell setup and source it from the host shell startup files.';
     if (rest.length > 1) throw new Error(usage);
-    if (rest[0] === '--status') { console.log(JSON.stringify(await bshrcStatus())); return 0; }
-    if (rest[0] === '--bshrc-only') {
+    if (rest[0] === '--status') { console.log(JSON.stringify(await userRcStatus())); return 0; }
+    if (['--rc-only', '--bshrc-only'].includes(rest[0])) {
       const prefix = userPrefix();
       await initPrefix(prefix);
-      console.log(await installBshrc({ prefix }));
+      console.log(await installUserRc({ prefix }));
       return 0;
     }
     if (['-h', '--help'].includes(rest[0])) { console.log(usage); return 0; }

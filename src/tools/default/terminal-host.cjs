@@ -49,6 +49,7 @@ function start({ id, cwd, env = {}, program, terminal: native }) {
   environment.YHWH_PREFIX_SHELL ||= path.join(__dirname, '../prefix-shell.cjs');
   environment.YHWH_BUNDLED_COMPLETION ||= completion(/zsh/.test(name) ? 'zsh' : 'bash');
   environment.YHWH_SHELL_LIB = path.join(root, 'lib/yhwh/session');
+  environment.YHWH_HOME_RC = etc('shell', 'home-rc');
   let args = program?.args || [];
   try {
     if (/bash|zsh/.test(name)) {

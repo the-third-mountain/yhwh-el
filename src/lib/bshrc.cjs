@@ -1,23 +1,14 @@
-const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const paths = require('./paths.cjs');
 const { quote } = require('./shell.cjs');
-const { readShellFile, changeShellFile } = require('./shell-file.cjs');
+const { changeShellFile } = require('./shell-file.cjs');
+const { userRc, userRcTarget, readUserRc, ensureUserRc, changeUserRc } = require('./user-rc.cjs');
 
 const begin = '# >>> YHWH shell setup >>>';
 const end = '# <<< YHWH shell setup <<<';
 
-function bshrcFile(home = os.homedir()) { return path.join(home, '.bshrc'); }
-
-function readBshrc(filename = bshrcFile()) {
-  return readShellFile(filename);
-}
-
-async function changeBshrc(filename, change) {
-  const initial = () => fs.readFile(paths.etc('shell', 'bshrc'), 'utf8');
-  return changeShellFile(filename, change, { initial });
-}
+const setupTag = ' # yhwh-shell-setup';
 
 function shellSetup(prefix, env) {
   const bin = path.join(prefix, 'bin');
@@ -56,30 +47,32 @@ function shellSetup(prefix, env) {
     `if [ -n "\${ZSH_VERSION-}" ] && [ -r ${zshCompletion} ]; then`,
     '  if ! command -v compdef >/dev/null 2>&1 && [[ -o interactive ]]; then autoload -Uz compinit && compinit; fi',
     `  if command -v compdef >/dev/null 2>&1; then . ${zshCompletion}; fi`,
-    'fi', '__yhwh_bshrc_loaded=1', end, ''].join('\n');
+    'fi', '__yhwh_home_rc_loaded=1', end, ''].join('\n');
 }
 
-async function installBshrc({ home = os.homedir(), prefix, env = process.env }) {
-  const filename = bshrcFile(home);
+async function installUserRc({ home = os.homedir(), prefix, env = process.env }) {
+  const setup = path.join(path.dirname(userRcTarget(home)), 'yhwh-shell');
   const managed = shellSetup(prefix, env);
-  await changeBshrc(filename, source => {
-    const newline = source.includes('\r\n') ? '\r\n' : '\n';
-    const lines = source.split(/\r?\n/);
-    const start = lines.indexOf(begin), stop = lines.indexOf(end);
-    if (start < 0 && stop < 0) return source + (source.endsWith('\n') || !source ? '' : newline) + managed.replaceAll('\n', newline);
-    if (start < 0 || stop <= start || start !== lines.lastIndexOf(begin) || stop !== lines.lastIndexOf(end)) {
-      throw new Error(`${filename} has an incomplete YHWH shell setup block. Open it in the editor to repair it.`);
+  await ensureUserRc(home);
+  await changeShellFile(setup, source => {
+    if (source && (!source.startsWith(begin + '\n') || !source.trimEnd().endsWith('\n' + end))) {
+      throw new Error(`${setup} is not a managed YHWH shell setup file.`);
     }
-    lines.splice(start, stop - start + 1, ...managed.trimEnd().split('\n'));
-    return lines.join(newline);
-  });
-  return filename;
+    return managed;
+  }, { initial: () => '', createParent: true });
+  return changeUserRc(source => {
+    const newline = source.includes('\r\n') ? '\r\n' : '\n';
+    const lines = source.split(/\r?\n/).filter(line => !line.endsWith(setupTag));
+    if (lines.at(-1) === '') lines.pop();
+    const literal = quote(setup);
+    return [...lines, `[ ! -r ${literal} ] || . ${literal}${setupTag}`, ''].join(newline);
+  }, home);
 }
 
-async function bshrcStatus(filename = bshrcFile()) {
-  const source = await readBshrc(filename);
-  const lines = source?.split(/\r?\n/) || [];
-  return { filename, exists: source !== null, installed: lines.includes(begin) && lines.includes(end) };
+async function userRcStatus(home = os.homedir()) {
+  const source = await readUserRc(home);
+  return { filename: userRc(home), exists: source !== null,
+    installed: Boolean(source?.split(/\r?\n/).some(line => line.endsWith(setupTag))) };
 }
 
-module.exports = { bshrcFile, readBshrc, changeBshrc, installBshrc, bshrcStatus };
+module.exports = { installUserRc, userRcStatus };

@@ -143,7 +143,7 @@ absolute `$ENV` file when configured, or `~/.profile` for a login environment.
 The Initial’s **--prefix** opens the installation’s **bin**, **lib**, and
 **etc** directories. **etc/profile** opens the sourceable configuration under
 `~/.yhwh`, which can be moved with `YHWH_USER_PREFIX` or `YHWH_CONFIG_HOME`.
-**PATH** displays the tab shell’s search path. Unix tabs source `~/.bshrc`,
+**PATH** displays the tab shell’s search path. Unix tabs source `~/.rc`,
 where `PREFIX` and the path helpers can be set. A profile can opt in to a
 working directory hook with `yhwh_cd` or `yhwh_cd_rc`.
 

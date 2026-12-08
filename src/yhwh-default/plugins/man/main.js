@@ -2,14 +2,14 @@ const topics = [
   ['ls', 'Files', 'Type ls and press Enter in an empty tab to open Files. Ctrl+L hides it while the file list has focus. Up and Down select files. Page Up and Page Down move by a screen. Enter opens the selection.\n\nTry /pipe ls | grep README | view in the Shell prompt for a filtered graphical listing.'],
   ['c', 'Named directories', 'Type c followed by a place name in an empty tab. The cd button opens the same prompt. Tab completes keys from dirs and paths from CDPATH. Press Tab again for a slash and subdirectories. Enter changes the directory in Files and the tab shell.'],
   ['cd', 'Change the shell directory', 'Type cd and press Enter to return to your home directory. The Shell prompt runs cd through your shell and updates Files and the tab shell. Type cd - to return to the previous directory.'],
-  ['sh /dev/tty /dev/llm ted', 'Shell devices and tile editor', 'Open sh, then choose /dev/tty for the interactive shell or /dev/llm for an agent session. The shell prompt is also available from an empty tab or Ctrl+/. Choose ted at the bottom of the left panel to edit command tiles.'],
+  ['sh /dev/tty /dev/llm ted', 'Shell devices and tile editor', 'Open sh, then choose /dev/tty for the interactive shell or /dev/llm for an agent session. The shell prompt is also available from an empty tab or Ctrl+/. Choose ted in lost+found to edit command tiles.'],
   ['clear Ctrl+L', 'Clear command output', 'Type clear or press Ctrl+L to clear the current tab’s output. Ctrl+L closes Files when the output is empty.'],
   ['/find', 'Find files', 'Type /find followed by part of a filename or path. Bare /find starts at the current directory. Select a result to open it.'],
   ['/grep', 'Search file contents', 'Type /grep and a regular expression in the shell prompt. Select a match to open the file at that line.'],
   ['@', 'Working bookmark', 'Type @ and a named place. Enter goes there and sets @. Type @ by itself and press Enter to return to your bookmark.'],
-  ['+', 'Shell aliases', 'Type + in an empty tab to add a Bash alias to ~/.bshrc.'],
+  ['+', 'Shell aliases', 'Type + in an empty tab to add a Bash alias to ~/.rc, which links to ~/.global/etc/rc.'],
   ['cp mv rm', 'File transfers', 'Right-click a row in Files. If it belongs to a multiselection, the menu acts on that selection. Choose cp to stage a copy or mv to stage a move. Browse to the destination, right-click the Files background, and choose the same command again. Confirm the destination for mv. Choosing the armed command in the source folder cancels it.\n\nChoose rm and confirm to send the selected items to Trash.'],
-  ['bin lib etc', 'Prefix directories and pipes', `Use $PREFIX in the bottom panel to choose the installation directory. Choose bin, lib, or /etc beside it to browse that directory in Files. Ctrl+click opens it in a new tab. To create files, use the /lib menu (Ctrl+P) or pipe text from the Shell prompt.
+  ['bin lib etc', 'Prefix directories and pipes', `Choose ~/.global in the footer to find bin, lib, and etc in Files. Use Set installation prefix in /lib (Ctrl+P) to choose where new definitions go. To create files, use the Define actions in /lib or pipe text from the Shell prompt.
 
 /pipe echo 'echo hello' | bin pipe-hello
 /pipe echo 'message = "hello"' | lib python pipe_hello.py

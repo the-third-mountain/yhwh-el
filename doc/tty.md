@@ -155,7 +155,7 @@ for a command line. Tab completes names and paths in commands such as `:open`,
 or `:settings` for workspace controls. In the editor, `:w` saves, `:q` closes
 the tab, and `:wq` saves and closes. `:!COMMAND` runs in
 the embedded shell, so aliases, functions and exports remain in that shell.
-Bash reads `~/.bashrc`, `~/.bshrc`, and the Root Enterprise setup when
+Bash reads `~/.bashrc`, `~/.rc`, and the Root Enterprise setup when
 available. If a shell shortcut changes directory, Files follows it. Browsing
 to a folder in Files updates Bash at its prompt.
 The **--prefix** menu opens the
@@ -191,7 +191,7 @@ The package also provides the `el-shaddai` launcher.
 The prefix includes `yhwh-tty`. Use `yhwh tty [PATH]`, `yhwh shaddai [PATH]`,
 or `YHWH_INTERFACE=tty yhwh open [PATH]`.
 
-Both native clients source `~/.bashrc`, `~/.bshrc`, and Bash rc files
+Both native clients source `~/.bashrc`, `~/.rc`, and Bash rc files
 in YHWH prefixes. Put workspace preferences and keybindings in those files
 with your ordinary shell aliases, functions, and exports. Use `YHWH_RC`
 or `--rc FILE` to source one more shared file. Use F5 to reload workspace

@@ -1,0 +1,15 @@
+# Source the portable home configuration once in this shell.
+if [ "${__yhwh_home_rc_loaded:-}" != 1 ] && [ -f "$HOME/.rc" ] && [ -r "$HOME/.rc" ]; then
+    __yhwh_home_rc_loaded=1
+    __yhwh_legacy_rc=
+    while IFS= read -r __yhwh_rc_line || [ -n "$__yhwh_rc_line" ]; do
+        __yhwh_rc_line=${__yhwh_rc_line#"${__yhwh_rc_line%%[![:space:]]*}"}
+        case $__yhwh_rc_line in
+            ''|'#'*) continue ;;
+            /*|'~'|'~/'*|'$HOME/'*|'${HOME}/'*) __yhwh_legacy_rc=1 ;;
+        esac
+        break
+    done < "$HOME/.rc"
+    if [ -z "$__yhwh_legacy_rc" ]; then . "$HOME/.rc"; fi
+    unset __yhwh_legacy_rc __yhwh_rc_line
+fi

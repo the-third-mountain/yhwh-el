@@ -6,6 +6,7 @@ if [ "${YHWH_NO_SHELL_RC:-}" != 1 ] && [ "${yhwh_home_rc:-yes}" != no ]; then
     [ ! -f "$__yhwh_home_rc" ] || [ ! -r "$__yhwh_home_rc" ] || . "$__yhwh_home_rc"
     unset __yhwh_home_rc
 fi
+if [ "${YHWH_NO_SHELL_RC:-}" != 1 ] && [ -r "${YHWH_HOME_RC:-}" ]; then . "$YHWH_HOME_RC"; fi
 if [ -f "${YHWH_PREFIX_SHELL:-}" ]; then
     eval "$("${YHWH_NODE:-node}" "$YHWH_PREFIX_SHELL" --sh)"
 fi

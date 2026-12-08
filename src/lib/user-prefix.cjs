@@ -3,10 +3,10 @@ const { constants } = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const { quote } = require('./shell.cjs');
-const { installBshrc } = require('./bshrc.cjs');
+const { installUserRc } = require('./bshrc.cjs');
 
 function userPrefix(env = process.env, home = env.HOME || os.homedir()) {
-  return path.resolve(env.YHWH_USER_PREFIX || env.YHWH_CONFIG_HOME || path.join(home, '.yhwh'));
+  return path.resolve(env.YHWH_USER_PREFIX || path.join(home, '.global'));
 }
 
 async function initPrefix(prefix) {
@@ -46,8 +46,8 @@ async function installPath({ env = process.env, prefix = userPrefix(env) } = {})
   const accountShell = () => { try { return os.userInfo().shell; } catch { return null; } };
   const shell = path.basename(env.SHELL || accountShell() || env.YHWH_SHELL || 'bash').replace(/^-/, '');
   const bin = path.join(prefix, 'bin');
-  const bshrc = await installBshrc({ home, prefix, env });
-  let files, line = 'if [ "${__yhwh_bshrc_loaded-}" != 1 ] && [ -r "$HOME/.bshrc" ]; then __yhwh_bshrc_loaded=1; . "$HOME/.bshrc"; fi';
+  const rc = await installUserRc({ home, prefix, env });
+  let files, line = 'if [ "${__yhwh_home_rc_loaded-}" != 1 ] && [ -r "$HOME/.rc" ]; then __yhwh_home_rc_loaded=1; . "$HOME/.rc"; fi';
   if (shell === 'bash') {
     let login = '.profile';
     for (const name of ['.bash_profile', '.bash_login']) {
@@ -68,7 +68,7 @@ async function installPath({ env = process.env, prefix = userPrefix(env) } = {})
   } else {
     return { bin, files: [], errors: [`Add ${bin} to PATH in your ${shell} configuration.`] };
   }
-  const result = { bin, bshrc, files: [], errors: [] };
+  const result = { bin, rc, files: [], errors: [] };
   for (const filename of new Set(files)) {
     try {
       await appendRc(filename, `# YHWH commands\n${line}\n`);

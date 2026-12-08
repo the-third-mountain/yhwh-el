@@ -51,14 +51,23 @@ async function verify(interfaceName) {
       && Math.abs(button.parentElement.getBoundingClientRect().right - button.getBoundingClientRect().right - 8) < 1), true);
     assert.equal(await topLibrary.evaluate(button => getComputedStyle(button).fontFamily
       === getComputedStyle(button.parentElement.querySelector('.tab-namespace')).fontFamily), true);
-    await page.getByRole('navigation', { name: 'Prefix directories' }).getByRole('button', { name: '/etc', exact: true }).waitFor();
+    await page.locator('.statusbar').getByRole('button', { name: '~/.global', exact: true }).waitFor();
+    assert.equal(await page.getByRole('navigation', { name: 'Prefix directories' }).count(), 0);
     const etc = page.locator('.ribbon').getByRole('button', { name: 'etc · Settings', exact: true });
     assert.equal(await etc.textContent(), 'etc');
     await etc.click();
     await page.getByRole('heading', { name: '/etc', exact: true }).waitFor();
     await page.keyboard.press('Escape');
     const titlebar = page.locator('.titlebar');
-    assert.equal(await titlebar.getByRole('slider', { name: '/root', exact: true }).count(), 1);
+    assert.equal(await titlebar.getByRole('slider', { name: '/root', exact: true }).count(), 0);
+    const levelButton = page.locator('.statusbar #energy-button');
+    assert.equal(await levelButton.textContent(), '𐤉');
+    await levelButton.click();
+    const levelSlider = page.getByRole('slider', { name: '/root', exact: true });
+    await levelSlider.waitFor();
+    assert.equal(await levelButton.getAttribute('aria-expanded'), 'true');
+    await levelSlider.press('Escape');
+    await levelSlider.waitFor({ state: 'hidden' });
     assert.equal(await titlebar.getByRole('button', { name: '/var/mail', exact: true }).count(), 1);
     await titlebar.getByRole('button', { name: 'alias · Keyboard shortcuts', exact: true }).click();
     await page.getByRole('heading', { name: 'Hotkeys', exact: true }).waitFor();
@@ -116,7 +125,7 @@ async function verify(interfaceName) {
     assert.equal(await rail.locator(':is([data-command="ask"], [data-command="margins"], [data-command="inbox"], [data-command="focus-document"])').count(), 0);
     assert.equal(await page.locator('.titlebar [data-command="inbox"]').count(), 1);
     const typeSize = button => button.evaluate(element => getComputedStyle(element).fontSize);
-    assert.equal(await typeSize(rail.locator('[data-command="toggle-terminal"]')), await typeSize(rail.locator('[data-command="grep"]')));
+    assert.equal(await typeSize(rail.locator('[data-command="toggle-terminal"]')), await typeSize(rail.locator('[data-command="toggle-files"]')));
 
     await rail.getByRole('button', { name: 'Manuals' }).click();
     const manualDialog = page.getByRole('dialog', { name: 'Manuals' });
@@ -133,7 +142,7 @@ async function verify(interfaceName) {
     await manualDialog.getByRole('button', { name: 'Close manuals' }).click();
 
     const cd = page.locator('.ribbon').getByRole('button', { name: 'Change directory' });
-    assert.equal(await cd.evaluate(button => button.nextElementSibling.dataset.command), 'grep');
+    assert.equal(await cd.evaluate(button => button.previousElementSibling.dataset.command), 'toggle-files');
     await page.evaluate(() => window.YHWH.run('focus-document'));
     await page.keyboard.type('clear');
     await command.press('Enter');
@@ -141,7 +150,16 @@ async function verify(interfaceName) {
     await page.keyboard.type('ls');
     await command.press('Enter');
     await page.waitForFunction(() => document.activeElement.id === 'file-list');
-    assert.equal(await page.getByRole('button', { name: 'Parent directory', exact: true }).textContent(), '..');
+    const parent = page.locator('#files').getByRole('button', { name: 'Parent directory', exact: true });
+    const hidden = page.locator('#files').getByRole('button', { name: 'Show hidden files', exact: true });
+    const centerY = target => target.evaluate(button => {
+      const box = button.getBoundingClientRect();
+      return box.top + box.height / 2;
+    });
+    assert.equal(await parent.textContent(), '..');
+    assert.equal(await page.locator('#files').getByRole('button', { name: 'Expand file manager', exact: true }).textContent(), '-l');
+    assert.ok(Math.abs(await centerY(parent) - await centerY(cd)) < 1);
+    assert.ok(Math.abs(await centerY(hidden) - await centerY(rail.locator('[data-command="toggle-files"]'))) < 1);
     assert.equal(await page.locator('#files :is(#files-cwd, [data-command="directory-actions"])').count(), 0);
     assert.equal(await page.locator('#location-form').isVisible(), false);
     assert.equal(await page.getByRole('navigation', { name: 'File transfers' }).count(), 0);
@@ -296,7 +314,8 @@ async function verify(interfaceName) {
     await dock.getByRole('status').filter({ hasText: 'Saved quick-hello' }).waitFor();
     await command.press('Enter');
     await output.getByText('from my alias', { exact: true }).waitFor();
-    assert.match(await fs.readFile(path.join(home, '.bshrc'), 'utf8'), /^alias quick-hello=.*# yhwh-alias$/m);
+    assert.equal(await fs.realpath(path.join(home, '.rc')), path.join(home, '.global/etc/rc'));
+    assert.match(await fs.readFile(path.join(home, '.rc'), 'utf8'), /^alias quick-hello=.*# yhwh-alias$/m);
 
     await command.fill('/pipe ls | grep fixture | sort');
     await command.press('Enter');

@@ -71,7 +71,7 @@ export default function installHighlightMode(app) {
   status.setAttribute('role', 'status');
   status.tabIndex = -1;
   status.hidden = true;
-  document.querySelector('.statusbar').prepend(status);
+  (document.querySelector('.statusbar .status-end') || document.querySelector('.statusbar')).prepend(status);
   const dialog = element('dialog');
   dialog.className = 'highlight-mode-dialog';
   dialog.setAttribute('aria-labelledby', 'highlight-mode-title');

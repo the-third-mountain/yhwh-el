@@ -44,9 +44,9 @@ The reload returns to the active file on disk or its directory.
 
 Ctrl+Shift+T reopens a closed app tab. Ctrl+Shift+PageUp/PageDown move it. Drag a tab over either half of a neighbor to insert it before or after that neighbor. The highlight marks the exact gap, and holding the pointer near an edge scrolls a crowded strip. Press Escape or release outside the strip to cancel. Middle-click closes a tab. Closing the final tab returns to the welcome screen after checking unsaved edits. Escape restores an expanded pane when no drag is active. A focused shell or Eternal session receives modified arrows and Ctrl+H/J/K/L as terminal input.
 
-Open **Settings → Hotkeys** or press **F12** to search commands and add, disable, or restore shortcuts. Advanced includes wildcard and regex search and a shell view. Edits use `# yhwh-key` directives in `~/.bshrc`. Unix tools can also manage bindings through prefix files and `yhwh keys list`. [Keyboard system and prefix configuration](../../doc/keys.md)
+Open **etc → alias/** or press **F12** to search commands and add, disable, or restore shortcuts. Advanced includes wildcard and regex search and a shell view. Edits use `# yhwh-key` directives in `~/.rc`, which links to `~/.global/etc/rc`. Unix tools can also manage bindings through prefix files and `yhwh keys list`. [Keyboard system and prefix configuration](../../doc/keys.md)
 
-The bottom bar’s **logos** button lists live shell aliases and functions and executable files in `$PREFIX/bin` (default `~/.global/bin`). Choose a command to fill the prompt, then press **Run**.
+Open **lost+found → logos** to list shell aliases, functions, and executables in `$PREFIX/bin` (default `~/.global/bin`). Choose a command to fill the prompt, then press **Run**. The footer’s **~/.global** shortcut opens the shared directory in Files.
 
 Click a file to open it. Click a folder to select and unfold it. Press Enter or click it again to enter it, even after a pause. The first row, `..`, opens the parent directory. The Files toolbar switches between icons and the list. Paths use `~` for home. The center `@` button returns to the tab’s working bookmark, initially its opening directory. **Copy Full Path** and **Copy Relative Path** are in the context menu. Files also supports arrow keys, type-to-select, filtering, Ctrl/Shift selection, Ctrl+A, copy/cut/paste, new directories, F2 rename, desktop Trash, and Ctrl+Shift+H to show hidden files. Drag the divider to resize the pane.
 
@@ -82,17 +82,19 @@ All of these are optional:
 
 1. `/etc/yhwh`
 2. `${XDG_CONFIG_HOME:-~/.config}/yhwh`
-3. `~/.yhwh` or `YHWH_USER_PREFIX`
+3. `~/.global` or `YHWH_USER_PREFIX`, with legacy `~/.yhwh` read ahead of the default
 4. `.yhwh` in ancestors, from the filesystem root down to the current directory (and a matching file-specific section)
+5. `~/.rc`, linked to `~/.global/etc/rc`
 
 Browsing never creates a `.yhwh`, `.obsidian`, or other metadata directory. Chromium's application state lives under the user config directory's `state/`, or `YHWH_DATA_DIR`. Override the config directories with `YHWH_CONFIG_HOME` or `YHWH_SYSTEM_CONFIG`.
 
-Each prefix can contain `etc/profile` and a legacy `rc`. Settings saves to the app configuration’s `etc/settings.d/rc`, or `etc/settings.d/@path/@component/rc` for a directory scope. Three uses `rc.three`. These files contain ordinary shell assignments and can be sourced directly.
+Each prefix can contain `etc/profile` and a legacy `rc`. The app still reads existing `etc/settings.d` files and Three’s `rc.three`. Settings writes new values to `~/.rc`.
 
-In a legacy `rc`, an unindented line is a path. Its indented lines are ordinary Bash statements. Comments and empty lines work. A scope applies to itself and descendants, using complete path components. General scopes run before specific scopes. Equally specific legacy sections run in source order, followed by the sourceable settings file for that scope. A child local config wins over an ancestor.
+In a scoped block, an unindented line is a path. Its indented lines are ordinary Bash statements. Comments and empty lines work. A scope applies to itself and descendants, using complete path components. General scopes run before specific scopes. Equally specific sections run in source order.
 
 ```sh
-# ~/.config/yhwh/rc
+# ~/.rc
+: <<'YHWH_SCOPED_SETTINGS'
 /
     theme='yhwh'
     energy=100
@@ -108,6 +110,7 @@ $HOME/Desktop
 
 $PRIVATE/nothing-to-see-here
     bg="$(find "$STUFF/screenshots" -name '*.png' | shuf -n 1)"
+YHWH_SCOPED_SETTINGS
 ```
 
 A local `.../secret/.yhwh/rc` can use relative scopes and paths:
@@ -120,13 +123,13 @@ supersecret/pics
     bg='supersecret/pics/boop.png'
 ```
 
-For local configs, relative scopes, relative assets, and shell commands use the **directory containing `.yhwh`** as their base. For system/user configs, they use the config directory. Environment expansion comes from the app's launching environment. Commands run with the user's normal permissions, not elevated permissions. No config is executed through sudo.
+For local configs, relative scopes, assets, and shell commands use the directory containing `.yhwh` as their base. `~/.rc` uses the home directory. When YHWH imports a legacy user configuration, its original directory remains the base. Environment expansion comes from the app's launching environment.
 
 Bash is the evaluator, rather than an imitation shell language. `set -a` exports assignments to subsequent matching sections/files; command substitutions and commands work. `yhwh_name` can be used instead of `name`; a mangled name wins over the plain name in one layer. Launch-environment `yhwh_*` values override config files. Internal evaluator variables are prefixed `__yhwh_`. Shell errors become visible configuration warnings. Shell evaluation has a five-second/one-MiB limit. Treat rc files as shell startup code: on Unix they must belong to you or root and must not be group/world-writable. Root never executes an ordinary user's rc.
 
 Evaluation is cached until a scope, rc file, or referenced stylesheet/background changes. Commands are startup/configuration hooks, not a command that runs on every keystroke. Settings → Reload configuration forces another evaluation. Backgrounds are local images. Theme CSS is read locally and can use the common Obsidian variables/classes (`--background-primary`, `--background-secondary`, `--text-normal`, `--text-muted`, `--text-accent`, `.theme-dark`, `.workspace`, `.workspace-leaf`). Existing Obsidian themes can be used as a starting point; selectors for Obsidian-specific widgets do not all apply.
 
-Settings saves ordinary sections to user `rc`, preserving handwritten sections and comments. Choose Everywhere or the current directory. More-specific rules still win. Edit the rc to remove old rules. Additional settings include:
+Settings appends scoped blocks to `~/.rc`. Shell code such as aliases can go outside those blocks. Choose Everywhere or the current directory. More-specific rules still win. Edit the rc to remove old rules. Additional settings include:
 
 ```sh
 /
@@ -146,7 +149,7 @@ Settings saves ordinary sections to user `rc`, preserving handwritten sections a
     layout='{"files":"left","terminal":"bottom"}'
 ```
 
-`settings_fields` determines which settings the menu presents. Arbitrary additional assignments are available in the resolved config; plugins can define their own conventions. `yhwh config /some/path` prints the effective settings, sources, and warnings.
+`settings_fields` determines which settings the menu presents. Arbitrary additional assignments are available in the resolved config. `yhwh el config /some/path` prints the effective settings, sources, and warnings.
 
 ## Plugins and layout
 
@@ -172,7 +175,7 @@ export default function (app) {
 
 API: `addCommand`, `addPanel`, `movePanel`, `injectCSS`, `notice`, `editWords`, `getFocus`, `getEditor` (CodeMirror), `openFile`, `navigate`, `on`, and `files.read/save`. Events: `tab`, `focus`, `navigate`, `open`, `change`, `save`. Panels use `left`, `right`, `center`, or `bottom`. Core panel IDs are `files`, `document`, and `terminal`. Drag a panel's header onto another area, or use `movePanel`/the `layout` config. Dragging is for the current session; put a layout in rc to keep it. Plugins can use ordinary DOM/CSS/HTML and the same editor API as the app.
 
-Each module is loaded from a local source blob; bundle dependencies into that module (relative module imports are not resolved against its directory). Reload configuration to reload plugins. Plugins are trusted local code with access to this app's UI and explicit disk operations; install code you are willing to run. The renderer itself has no Node integration. Existing Obsidian JavaScript plugins are not binary/API compatible: port them to this small API. This intentionally avoids recreating vault machinery to fake compatibility.
+Each module is loaded from a local source blob; bundle dependencies into that module (relative module imports are not resolved against its directory). Use **etc → rc → Reload** after editing the plugin list in `~/.rc`. Plugins are trusted local code with access to this app's UI and explicit disk operations; install code you are willing to run. The renderer itself has no Node integration. Existing Obsidian JavaScript plugins are not binary/API compatible: port them to this small API. This intentionally avoids recreating vault machinery to fake compatibility.
 
 **ask** in the tools ribbon opens Eternal for a hands-on feedback session.
 YHWH gives you one task, asks what you would change, and asks you to retry
@@ -205,7 +208,7 @@ between panes. Down on the welcome page selects a row in Files.
 
 ## Personality, help, and Offerings
 
-The title bar's YHWH-ness slider gives each unlocked level its own stop. Switching levels keeps the interface theme, branding, and layout in place. The `mode` setting selects the level and `theme` selects the palette. Older level names in `theme` still select the level if `mode` is unset. Settings → Presence also accepts a free YHWH-ness value through Exodus. **In the margins** starts hidden in Genesis. Its left-ribbon widget opens a focused reading surface showing a random Genesis verse, Nietzsche Family Circus in Nietzsche mode, and is hidden in Dawkins mode. The **Circus** button in the document toolbar also opens the pairing over the workspace. Circus fetches the original site's current cartoon and quote and credits the pairing. Network failure leaves the editor working.
+The bottom-right **𐤉** button opens a YHWH-ness slider that gives each unlocked level its own stop. Switching levels keeps the interface theme, branding, and layout in place. The `mode` setting selects the level and `theme` selects the palette. Older level names in `theme` still select the level if `mode` is unset. Settings → Presence also accepts a free YHWH-ness value through Exodus. **In the margins** starts hidden in Genesis. Its left-ribbon widget opens a focused reading surface showing a random Genesis verse, Nietzsche Family Circus in Nietzsche mode, and is hidden in Dawkins mode. The **Circus** button in the document toolbar also opens the pairing over the workspace. Circus fetches the original site's current cartoon and quote and credits the pairing. Network failure leaves the editor working.
 
 Click **曰** beside the slider, then **Steal Upgrade** to preview YHWH Pro in 曰 (Yue) mode. Click the current level beside the slider and choose **Unsteal Upgrade** to relock it. The app remembers the preview state in this profile. **Set up Stripe** covers sandbox Payment Links and verifying payments before granting an upgrade. The preview collects no payment.
 
@@ -311,8 +314,8 @@ entries, icons, and launch scripts under `XDG_DATA_HOME` (default
 `~/.local/share`) without relying on an interactive shell’s PATH. Modified
 launcher files are preserved on update/removal.
 
-**Settings → Advanced → Shell & installation** shows the shared installation
-prefix, opens its app log, and provides an editor for `~/.bshrc`.
+**etc → rc → Shell & installation** shows the shared installation prefix,
+opens its app log, and provides an editor for `~/.rc`.
 
 Inbox uses a newest-first message list. Click a letter to read it, then return with **← Inbox**. Opening the list leaves unread letters unread. The Inbox and archived conversations open in the central reading area. **Focus document** returns to the preserved editor buffer.
 

@@ -112,13 +112,16 @@ test('rc setup preserves authored code and key directives and sources Bash only 
   const authored = 'runs=$(( ${runs:-0} + 1 ))\n# yhwh-key ctrl/alt/k hotkeys\n';
   await write('.bshrc', authored);
   await write('.bashrc', '. "$HOME/.bshrc"\n');
-  for (const flags of [['--bshrc-only'], [], []]) {
+  for (const flags of [['--rc-only'], [], []]) {
     const result = await cli(['rc', ...flags]);
     assert.equal(result.code, 0, result.stderr);
   }
-  const bshrc = await fs.readFile(path.join(directory, '.bshrc'), 'utf8');
-  assert.ok(bshrc.startsWith(authored));
-  assert.equal(bshrc.match(/>>> YHWH shell setup >>>/g).length, 1);
+  assert.equal(await fs.readFile(path.join(directory, '.bshrc'), 'utf8'), authored);
+  const canonical = path.join(directory, '.rc');
+  assert.equal(await fs.realpath(canonical), path.join(directory, '.global/etc/rc'));
+  const source = await fs.readFile(canonical, 'utf8');
+  assert.equal(source.trim().split('\n').length, 1);
+  assert.match(source, / # yhwh-shell-setup$/m);
   assert.equal(JSON.parse((await cli(['rc', '--status'])).stdout).installed, true);
   const result = await run('bash', ['--noprofile', '-ic', 'printf "%s:" "$runs"; type -t yhwh; type -t getat; type -t setat; complete -p yhwh']);
   assert.equal(result.code, 0, result.stderr);
@@ -127,12 +130,12 @@ test('rc setup preserves authored code and key directives and sources Bash only 
   await write('old bin/yhwh', '#!/bin/sh\necho old YHWH\n', { mode: 0o700 });
   const precedence = await run('bash', ['--noprofile', '--norc', '-c', `
     launcher=$1
-    user_bin="$HOME/.yhwh/bin"
+    user_bin="$HOME/.global/bin"
     export PATH="$HOME/old bin:$launcher::$PATH:$user_bin:$launcher"
-    . "$HOME/.bshrc"
+    . "$HOME/.rc"
     first=$PATH
-    . "$HOME/.bshrc"
-    [[ $PREFIX == "$HOME/.global" && $PATH == "$first" && $PATH == "$launcher:$user_bin:$PREFIX/bin:$HOME/old bin::"* ]] || exit 1
+    . "$HOME/.rc"
+    [[ $PREFIX == "$HOME/.global" && $PATH == "$first" && $PATH == "$launcher:$user_bin:$HOME/old bin::"* ]] || exit 1
     command -v yhwh
   `, 'bash', path.dirname(yhwh)]);
   assert.equal(precedence.code, 0, precedence.stderr);
@@ -141,7 +144,7 @@ test('rc setup preserves authored code and key directives and sources Bash only 
   await write('yhwh-trial', '#!/bin/sh\nexit 88\n', { mode: 0o700 });
   await fs.mkdir(path.join(directory, 'trial directory'));
   const completion = await run('bash', ['--noprofile', '--norc', '-c', `
-    . "$HOME/.bshrc"
+    . "$HOME/.rc"
     complete_for() {
       COMP_WORDS=("$@")
       COMP_CWORD=$((\${#COMP_WORDS[@]} - 1))
@@ -150,12 +153,12 @@ test('rc setup preserves authored code and key directives and sources Bash only 
     }
     complete_for yhwh tri
     complete_for yhwh get a
-    complete_for yhwh rc --b
+    complete_for yhwh rc --r
     complete_for yhwh nu --template = alp
     complete_for setat -a tri
   `]);
   assert.equal(completion.code, 0, completion.stderr);
-  assert.equal(completion.stdout, '<trial>\n<at>\n<--bshrc-only>\n<alpine>\n<trial directory>\n');
+  assert.equal(completion.stdout, '<trial>\n<at>\n<--rc-only>\n<alpine>\n<trial directory>\n');
 
 });
 
@@ -169,15 +172,19 @@ test('installation prefix uses the shell rc, environment, and home default', asy
   assert.equal(layout.source, '~/.bshrc');
   assert.equal(layout.dirs.man, path.join(directory, 'custom prefix/usr/share/man'));
   assert.equal(layout.log, path.join(directory, 'custom prefix/var/log/yhwh'));
+  await write('.rc', 'PREFIX="$HOME/canonical prefix"\n', { mode: 0o600 });
+  const canonical = JSON.parse((await cli(['prefix', '--json'])).stdout);
+  assert.equal(canonical.source, '~/.rc');
+  assert.equal(canonical.prefix, path.join(directory, 'canonical prefix'));
   const override = await run('env', ['PREFIX=~/explicit prefix', yhwh, 'prefix']);
   assert.equal(override.stdout.trim(), path.join(directory, 'explicit prefix'));
 });
 
-test('home key edits retain other .bshrc lines and reject stale edits', async t => {
+test('home keys migrate to the linked rc and reject stale edits', async t => {
   const { cli, directory, write } = await fixture(t);
   const authored = 'export FAVORITE=terminal\n# yhwh-key ctrl/alt/k hotkeys\n';
   await write('.bshrc', authored);
-  const keys = (...args) => cli(['keys', 'bshrc', ...args]);
+  const keys = (...args) => cli(['keys', 'rc', ...args]);
   const edit = await keys('bind', 'f8', 'focus-files', 'files', '--expect=null');
   assert.equal(edit.code, 0, edit.stderr);
   const existing = JSON.parse((await keys('list')).stdout).find(binding => binding.combo === 'f8');
@@ -187,6 +194,10 @@ test('home key edits retain other .bshrc lines and reject stale edits', async t 
   assert.notEqual(stale.code, 0);
   assert.match(stale.stderr, /changed on disk/);
   assert.equal((await keys('reset', 'f8', '--expect=' + JSON.stringify(existing))).code, 0);
+  const inherited = JSON.parse((await keys('list')).stdout).find(binding => binding.combo === 'ctrl/alt/k');
+  assert.equal(inherited.filename, path.join(directory, '.rc'));
+  assert.equal((await keys('reset', 'ctrl/alt/k', '--expect=' + JSON.stringify(inherited))).code, 0);
+  assert.deepEqual(JSON.parse((await keys('list')).stdout), []);
   assert.equal(await fs.readFile(path.join(directory, '.bshrc'), 'utf8'), authored);
 });
 

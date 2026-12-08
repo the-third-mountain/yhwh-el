@@ -30,7 +30,10 @@ module.exports = async function fileTools(page, { mobile = false, screenshot } =
   if (mobile) {
     await tap(page.getByRole('button', { name: 'Open menu' }));
     await tap(page.getByRole('button', { name: 'grep · Search files' }));
-  } else await tap(page.getByRole('button', { name: 'grep', exact: true }));
+  } else {
+    await tap(page.getByRole('button', { name: 'lost+found', exact: true }));
+    await tap(page.getByRole('menu', { name: 'lost+found', exact: true }).getByRole('menuitem', { name: 'grep', exact: true }));
+  }
 
   const grep = page.locator('.file-tool[aria-label="grep search"]');
   await grep.getByRole('combobox', { name: 'Search in' }).selectOption('path');

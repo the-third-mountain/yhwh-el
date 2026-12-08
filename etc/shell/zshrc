@@ -3,6 +3,7 @@ unset __yhwh_terminal_rc_loaded
 if [[ ${YHWH_NO_SHELL_RC:-} != 1 ]]; then
     if [[ ${yhwh_home_rc:-yes} != no && -f "$ZDOTDIR/.zshrc" && -r "$ZDOTDIR/.zshrc" ]]; then . "$ZDOTDIR/.zshrc"; fi
     if [[ ${__yhwh_bshrc_loaded:-} != 1 && -f ~/.bshrc && -r ~/.bshrc ]]; then . ~/.bshrc; fi
+    . "${YHWH_HOME_RC:-${${(%):-%N}:h}/home-rc}"
 fi
 if [[ -r "${YHWH_BUNDLED_COMPLETION:-}" ]] && ! typeset -f _yhwh >/dev/null; then
     if ! command -v compdef >/dev/null; then autoload -Uz compinit && compinit; fi

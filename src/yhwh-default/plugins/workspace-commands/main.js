@@ -205,12 +205,13 @@ export default function installWorkspaceCommands(app) {
     try {
       if (appAction) await host().initial.saveAlias({ name, script: source });
       else if (preview) await preview.writeAlias(current, { name, source });
-      else await call('shell:prefix', current.id, 'write-alias', { name, source });
+      else if (host()?.workspaceRc) await host().workspaceRc.writeAlias(current, { name, source });
+      else await call('shell:prefix', current.id, 'write-rc-alias', { name, source });
       catalogs.delete(current);
       if (tab === current && visible() && input.value === '+' && actionAlias === appAction) {
         aliasForm.reset();
         setInput(appAction ? '/pipe ' + name : name + ' ');
-        hint.textContent = `Saved ${name} in ${appAction ? '~/.initialrc' : '~/.bshrc'} · Enter runs`;
+        hint.textContent = `Saved ${name} in ${appAction ? '~/.initialrc' : '~/.rc'} · Enter runs`;
       }
     } catch (error) { hint.textContent = error.message.replace(/^Error invoking remote method '[^']+': Error: /, ''); }
     finally { submit.disabled = false; }
@@ -304,7 +305,7 @@ export default function installWorkspaceCommands(app) {
   directoryButton.title = 'Change directory (c)';
   directoryButton.setAttribute('aria-label', 'Change directory');
   directoryButton.onclick = () => open('c ');
-  document.querySelector('.ribbon [data-command="grep"]')?.before(directoryButton);
+  document.querySelector('.ribbon [data-command="toggle-files"]')?.after(directoryButton);
   let original, originalNameAction, command, tab, locationPromise, linkContext;
   const transcripts = new Map(), catalogs = new WeakMap();
   const visible = () => !!tab && (dialog.open || (!tab.file && !tab.initialView && tab.focusView === 'document'
@@ -566,9 +567,10 @@ export default function installWorkspaceCommands(app) {
       }).catch(error => { if (tab === current && visible()) hint.textContent = error.message; });
     }
     return runJob(source, true, async (current, job) => {
-      if (streaming) return preview ? preview.run(current, job.id, job.source, (stream, data) => appendOutput(job, stream, data))
-        : call('terminal:run', current.id, job.source, job.id);
-      const result = await call('keys:shell', current.id, "eval -- '" + job.source.replaceAll("'", "'\\''") + "' </dev/null");
+      const command = host()?.workspaceRc?.prepare(job.source) ?? job.source;
+      if (streaming) return preview ? preview.run(current, job.id, command, (stream, data) => appendOutput(job, stream, data))
+        : call('terminal:run', current.id, command, job.id);
+      const result = await call('keys:shell', current.id, "eval -- '" + command.replaceAll("'", "'\\''") + "' </dev/null");
       appendOutput(job, 'stdout', result.stdout);
       appendOutput(job, 'stderr', result.stderr);
       return result;
@@ -626,7 +628,8 @@ export default function installWorkspaceCommands(app) {
       catalog = { cwd: current.cwd, names: [] };
       catalogs.set(current, catalog);
       const liveNames = call('shell:prefix', current.id, 'commands');
-      (preview ? Promise.all([liveNames, preview.aliases(current)]).then(names => names.flat()) : liveNames).then(names => {
+      const aliases = preview || host()?.workspaceRc;
+      (aliases ? Promise.all([liveNames, aliases.aliases(current)]).then(names => names.flat()) : liveNames).then(names => {
         catalog.names = names;
         if (tab === current && visible() && palette.completeQuery === input.value) refresh({ suggest: true });
       }).catch(() => {});

@@ -1039,9 +1039,6 @@ function update() {
     element.hidden = item !== tab || view !== id;
     if (element.hidden) element.querySelector('.song-video-view video')?.pause();
   }
-  for (const button of document.querySelectorAll('.ribbon [data-command]:not([data-command="toggle-files"])')) {
-    button.setAttribute('aria-pressed', String(button.dataset.command === ({ document: 'focus-document', margins: 'margins', inbox: 'inbox', grep: 'grep', sed: 'sed' })[view]));
-  }
   $('#navigation-area').hidden = !layout.showFiles;
   const filesOpen = layout.showFiles && layout.expanded !== 'document';
   $('.ribbon [data-command="toggle-files"]').setAttribute('aria-expanded', String(filesOpen));
@@ -1839,7 +1836,7 @@ function settings(category = 'appearance', recent) {
     <section data-section="eternal" hidden><h3>${agentLabel}</h3>${eternalSettings}</section>
     <section data-section="advanced" hidden><h3>Advanced</h3><p class="muted">Ordinary shell configuration. Bring your own tools.</p>${row('Background', 'Image path', `<input name="bg" value="${escape(values.bg || '')}">`)}${row('Stylesheet', 'CSS path', `<input name="stylesheet" value="${escape(values.stylesheet || '')}">`)}${row('Plugins', 'Directory paths as a JSON array', `<input name="plugins" value="${escape(values.plugins || '[]')}">`)}${boot.interface === 'mobile' ? '' :
       row('Your email address', 'The sender address and where YHWH sends mail to you.', `<input type="email" name="mail_self" value="${escape(values.mail_self || '')}">`) +
-      row('Outgoing mail command', 'A configured sendmail-compatible executable, such as /usr/sbin/sendmail.', `<input name="mail_transport" value="${escape(values.mail_transport || '')}">`)}<p><button type="button" data-edit-config>Edit rc file</button><button type="button" data-reload-config>Reload</button></p><small>${escape(tab.config.userDirectory)}/rc</small>${tab.config.warnings.map(w => `<p class="warning">${escape(w)}</p>`).join('')}</section>
+      row('Outgoing mail command', 'A configured sendmail-compatible executable, such as /usr/sbin/sendmail.', `<input name="mail_transport" value="${escape(values.mail_transport || '')}">`)}<p><button type="button" data-edit-config>Edit rc file</button><button type="button" data-reload-config>Reload</button></p><small>${escape(tab.config.userRc || '~/.rc')}</small>${tab.config.warnings.map(w => `<p class="warning">${escape(w)}</p>`).join('')}</section>
     <footer><label>Apply to <select name="_scope"><option value="/">Everywhere</option><option value="${escape(tab.cwd)}">This directory and children</option></select></label><button class="primary" type="submit">Save settings</button></footer></div></form>`);
   const backgrounds = Object.entries(genesisBackgrounds).map(([value, label]) =>
     `<option value="${value}" ${values.genesis_background === value ? 'selected' : ''}>${label}</option>`).join('');
@@ -1932,11 +1929,15 @@ function settings(category = 'appearance', recent) {
   selectSection(category);
   dialog.querySelector('[data-edit-config]').onclick = async () => { dialog.close(); const filename = await call('config:open'); await openFile(filename); };
   dialog.querySelector('[data-reload-config]').onclick = async () => { pluginKey = ''; await call('config:reload'); await refresh(); for (const item of tabs) scheduleAutosave(item); dialog.close(); notice(ui("configuration-reloaded-")); };
-  dialog.querySelector('form').onsubmit = async event => {
+  const form = dialog.querySelector('form');
+  const initialFields = new FormData(form);
+  form.onsubmit = async event => {
     event.preventDefault();
     if (dialog.querySelector('.settings-content > footer').hidden) return;
     try {
-      const data = Object.fromEntries(new FormData(event.target)), scope = data._scope; delete data._scope;
+      const fields = new FormData(form);
+      const edits = new Set([...initialFields.keys(), ...fields.keys()].filter(key => initialFields.get(key) !== fields.get(key)));
+      const data = Object.fromEntries(fields), scope = data._scope; delete data._scope;
       if ('background_color' in data) {
         const color = data.background_color.trim();
         if (color === (values.background_color || '').trim()) delete data.background_color;
@@ -1971,7 +1972,7 @@ function settings(category = 'appearance', recent) {
       }
       if (event.target.elements.spatial_effects) { data.spatial_effects = String(event.target.elements.spatial_effects.checked); data.motion = event.target.elements.spatial_effects.checked ? '1' : '0'; }
       const selectedEnergy = Number(data.energy);
-      const changedEnergy = 'energy' in data && !inSamuelMode(tab) && selectedEnergy !== defaultEnergy(tab.config);
+      const changedEnergy = edits.has('energy') && !inSamuelMode(tab) && selectedEnergy !== defaultEnergy(tab.config);
       if (changedEnergy) {
         if (!Number.isInteger(selectedEnergy) || selectedEnergy < 0 || selectedEnergy > freeMaximum)
           throw new Error(`The /root value must be between 0 and ${freeMaximum}.`);
@@ -1987,7 +1988,10 @@ function settings(category = 'appearance', recent) {
         if (scope === '/') data.default_directory = startDirectory;
         else await call('settings:save', { default_directory: startDirectory }, '/');
       }
-      await call('settings:save', data, scope);
+      if (changedEnergy) edits.add('mode');
+      if (edits.has('spatial_effects')) edits.add('motion');
+      const patch = Object.fromEntries(Object.entries(data).filter(([key]) => edits.has(key)));
+      if (Object.keys(patch).length) await call('settings:save', patch, scope);
       if (changedEnergy && edition.selected) saveEdition({ ...edition, selected: undefined });
       boot.defaultDirectory = startDirectory;
       syncPresence();
@@ -2129,8 +2133,7 @@ function chooseViewMode() {
     button.onclick = () => { dialog.close(); changeMarkdownMode(tab, button.dataset.mode); };
   }
 }
-function showDirectoryMenu(title, items, point) {
-  const menu = $('#directory-menu');
+function showDirectoryMenu(title, items, point, menu = $('#directory-menu')) {
   if (boot.interface === 'mobile' || !menu.showPopover || !point) {
     const dialog = modal(title, ui('template-5', items.map(([label, , checked], i) =>
       `<button data-menu="${i}"${checked === undefined ? '' : ` aria-pressed="${checked}"`}>${escape(label)}</button>`).join('')));
@@ -2168,6 +2171,16 @@ function showDirectoryMenu(title, items, point) {
   buttons[0].focus({ preventScroll: true });
 
   function invoke(index) { Promise.resolve().then(items[index][1]).catch(error => notice(error.message)); }
+}
+function lostFound() {
+  const menu = $('#lost-found-menu');
+  if (menu.matches(':popover-open')) { menu.hidePopover(); return; }
+  const trigger = $('#lost-found-button');
+  const { left: x, top: y } = trigger.getBoundingClientRect();
+  const items = ['logos', 'ted', 'grep', 'sed'].map(name => [name,
+    () => run(name === 'ted' && boot.interface === 'mobile' ? 'initial' : name)]);
+  menu.ontoggle = event => trigger.setAttribute('aria-expanded', String(event.newState === 'open'));
+  showDirectoryMenu('lost+found', items, { x, y }, menu);
 }
 async function fileMenu(filename = active()?.file?.path, { folder = false, point } = {}) {
   if (!filename) return;
@@ -2702,6 +2715,8 @@ async function quit() {
 }
 
 const definitions = [
+  ['lost-found', 'lost+found', '', lostFound],
+  ['global-directory', 'Open ~/.global in Files', '', () => showFilesAt(join(boot.home, '.global'))],
   ['grep', 'grep · Search paths or file contents', '', () => openFileTool('grep')],
   ['sed', 'sed · Preview and rename files', '', () => openFileTool('sed')],
   ['yhwh-songs', 'YHWH songs', '', toggleSongPicker],
@@ -3729,6 +3744,17 @@ $('#file-filter').oninput = () => { active().clickedDirectory = null; renderFile
 $('#file-view').onchange = event => setFilesView(event.currentTarget.value, false);
 $('#file-title').onkeydown = event => { if (event.key === ui("enter")) { event.preventDefault(); event.target.blur(); } if (event.key === ui("escape")) { event.target.value = active().file.name; event.target.blur(); } };
 $('#file-title').onblur = async event => { const tab = active(); if (!tab.file || tab.file.viewer === 'video' || tab.file.name === event.target.value) return; try { await renameTo(tab.file.path, event.target.value); } catch (error) { event.target.value = tab.file.name; notice(error.message); } };
+$('#energy-popover').addEventListener('beforetoggle', event => {
+  const button = $('#energy-button'), opening = event.newState === 'open';
+  button.setAttribute('aria-expanded', String(opening));
+  if (!opening) return;
+  const bounds = button.getBoundingClientRect();
+  event.currentTarget.style.setProperty('--level-right', `${Math.max(8, innerWidth - bounds.right)}px`);
+  event.currentTarget.style.setProperty('--level-bottom', `${innerHeight - bounds.top + 6}px`);
+});
+$('#energy-popover').addEventListener('toggle', event => {
+  if (event.newState === 'open') $('#energy').focus({ preventScroll: true });
+});
 $('#energy').oninput = event => {
   const level = unlockedLevels(edition.unlocked)[Number(event.target.value)];
   setEnergy(level.energy).catch(error => notice(error.message));
@@ -3970,7 +3996,6 @@ for (const [selector, area] of [['#navigation-area', 'left'], ['#right-panels', 
     settings,
     navigationKey: event => navigationKey(event, 'document'),
   });
-  if (!mobile) $('.ribbon [data-command="ted"]').hidden = false;
   installLogos(window.YHWH, { mobile: boot.interface === 'mobile', call, modal, openBin: (tab, directory) => showFilesAt(directory, { tab }) });
   window.dispatchEvent(new Event('yhwh:ready'));
   if (boot.interface === 'three') {

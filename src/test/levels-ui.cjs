@@ -12,9 +12,10 @@ module.exports = async function checkLevels(page, screenshot) {
   const heading = welcome.locator('h1');
   const upgrade = page.locator('#upgrade-button'), dialog = page.locator('#dialog');
   const slider = page.locator('#energy');
+  const levelButton = page.locator('#energy-button');
   const layout = () => page.evaluate(() => {
     const selectors = [
-      '.titlebar .brand', '.titlebar .edition-mark', '.titlebar .separate-mark', '.window-title', '.personality label',
+      '.titlebar .brand', '.titlebar .edition-mark', '.titlebar .separate-mark', '.window-title', '#energy-button',
       '#mode-name', '#energy', '#mode-song', '#upgrade-button', '.titlebar [data-command="inbox"]',
       '#files', '#file-filter', '.document-toolbar', '.document-toolbar > div', '#documents',
       '.document-content:not([hidden]) .welcome .logo-signature', '.document-content:not([hidden]) .welcome h1',
@@ -111,7 +112,8 @@ module.exports = async function checkLevels(page, screenshot) {
   assert.equal(await welcome.getByRole('link', { name: 'Help poor children in Uganda', exact: true }).getAttribute('href'), 'https://www.kuwasha.net/');
   assert.equal(await logo.isVisible(), true);
   assert.equal(await slider.getAttribute('aria-label'), '/root');
-  assert.equal(await page.locator('.titlebar label[for="energy"]').innerText(), '/root');
+  assert.equal(await levelButton.textContent(), '𐤉');
+  assert.equal(await slider.isVisible(), false);
   assert.equal(await page.locator('.titlebar .separate-mark').isVisible(), true);
   assert.deepEqual(await layout(), originalLayout);
   assert.equal(await page.evaluate(() => window.YHWH.commands.has('circus')), false);
@@ -246,6 +248,9 @@ module.exports = async function checkLevels(page, screenshot) {
   assert.equal(poemStyles.fixedWidth, true);
   assert.equal(poemStyles.hanWidth, true);
   assert.deepEqual(poemStyles.styles, [{ mono: true, tabSize: '4', whiteSpace: 'pre' }]);
+  await levelButton.click();
+  const sliderBounds = await slider.boundingBox();
+  assert.ok(sliderBounds.width > sliderBounds.height * 4);
   await slider.press('Home');
   await level('dawkins');
   await slider.press('End');
@@ -262,6 +267,8 @@ module.exports = async function checkLevels(page, screenshot) {
   await defaultWelcome();
   await slider.press('End');
   await level('yue');
+  await slider.press('Escape');
+  await slider.waitFor({ state: 'hidden' });
   if (screenshot) await page.screenshot({ path: screenshot });
 
   await page.locator('#mode-name').click();

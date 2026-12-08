@@ -4,7 +4,7 @@ import { pageDirection, pageHeight, pageItem } from '../../lib/page-navigation.m
 
 const kinds = [
   ['Atomics', 'Atomics', '/bin'], ['Builtins', 'Builtins', '/usr/bin'],
-  ['Initials', 'Letters', '~/.bshrc'], ['Words', 'Logos', '~/bin'],
+  ['Initials', 'Letters', '~/.rc'], ['Words', 'Logos', '~/bin'],
 ];
 const element = (tag, text, className) => {
   const node = document.createElement(tag);
@@ -83,7 +83,7 @@ export function createWorkbench({ catalog, token, run, runShell, details, save, 
       tab.focus();
     });
     tab.dataset.kind = id;
-    tab.title = id === 'Initials' ? 'Like ~/.bshrc in Bash. YHWH reads ~/.initialrc.' : path;
+    tab.title = id === 'Initials' ? 'Like ~/.rc in Bash. YHWH reads ~/.initialrc.' : path;
     tab.append(element('small', path));
     $('.initial-categories').append(tab);
   }

@@ -205,7 +205,7 @@ export function installInitial(app, options) {
       <dt>bin</dt><dd>${pathLabel(dirs.bin)}</dd><dt>lib</dt><dd>${pathLabel(dirs.lib)}</dd><dt>etc</dt><dd>${pathLabel(dirs.etc)}</dd>
       <dt>etc/profile</dt><dd>${pathLabel(profile)}</dd></dl>
       <div class="initial-tools">${buttons([['bin', 'bin'], ['lib', 'lib'], ['etc', 'etc'], ['etc/profile', 'profile'],
-        ...(!mobile ? [['Manage ~/.bshrc', 'bshrc']] : [])])}</div>
+        ...(!mobile ? [['Manage ~/.rc', 'bshrc']] : [])])}</div>
       ${mobile ? '<p>These folders are in the app’s workspace.</p>' : ''}`, { back: shelf });
     bind({ bin: () => openPrefix('bin'), lib: () => openPrefix('lib'), etc: () => openPrefix('etc'),
       profile: () => openPrefix('profile', false), bshrc: showBshrc });
@@ -216,17 +216,17 @@ export function installInitial(app, options) {
       ${Object.entries(installation.dirs).map(([name, directory]) => `<dt>${name === 'man' ? 'Man pages' : name}</dt><dd>${escape(displayPath(directory))}</dd>`).join('')}
       <dt>App log</dt><dd>${escape(displayPath(installation.log))}</dd></dl>
       <p>Set <code>PREFIX</code> in Terminal settings for new launches. <code>make install</code> copies files here. <code>make develop</code> links to the checkout.</p>
-      <p>${installed ? 'YHWH shell setup is installed.' : 'Install PATH, completion, getat, and setat in ~/.bshrc.'}</p>
+      <p>${installed ? 'YHWH shell setup is installed.' : 'Set up ~/.rc as a link to ~/.global/etc/rc.'}</p>
       <div class="initial-tools">${button(installed ? 'Refresh shell setup' : 'Install shell setup', 'setup', true)}${buttons([
-        [exists ? 'Edit ~/.bshrc' : 'Create and edit ~/.bshrc', 'edit'],
+        [exists ? 'Edit ~/.rc' : 'Create and edit ~/.rc', 'edit'],
         ['Connect shell startup', 'connect'], ['Keyboard bindings', 'keys'],
         ...(installation.logExists ? [['Open app log', 'log']] : []),
         ...(installed ? [['Load in this shell', 'load']] : []),
-      ])}</div><p>Source <code>. "$HOME/.bshrc"</code> in Bash or Zsh to load your setup. Connect shell startup adds this line for you.</p>`, { back: showPrefix });
+      ])}</div><p>Source <code>. "$HOME/.rc"</code> in Bash or Zsh to load your setup. Connect shell startup adds this line for you.</p>`, { back: showPrefix });
     bind({ setup: async () => { await prefix('bshrc-install'); await showBshrc(); },
       edit: () => openPrefix('home-rc', false), keys: () => launchFull(() => app.run('hotkeys')),
       log: () => openPrefix('install-log', false),
-      load: () => runShell('. "$HOME/.bshrc"'),
+      load: () => runShell('. "$HOME/.rc"'),
       connect: async () => {
         const { errors, files } = await prefix('install-path');
         if (errors.length) throw new Error(errors.join('\n'));
@@ -375,9 +375,9 @@ export function installInitial(app, options) {
 
   function guide() {
     modal(app.address('Start here, Abe', 2), `<div class="initial-guide">
-      <p>${mobile ? 'Use the Initial to run commands with tiles.' : 'Open ted from the left panel to edit command tiles.'}</p>
+      <p>${mobile ? 'Use the Initial to run commands with tiles.' : 'Open ted from lost+found to edit command tiles.'}</p>
       <ul>
-        <li><strong>Letters</strong> are aliases in <code>~/.initialrc</code>, the Initial’s equivalent of <code>~/.bshrc</code>. Draw from the dot to use a trained mark.</li>
+        <li><strong>Letters</strong> are aliases in <code>~/.initialrc</code>, the Initial’s equivalent of <code>~/.rc</code>. Draw from the dot to use a trained mark.</li>
         <li><strong>Logos</strong> are saved commands in <code>~/bin</code>. Run a tile below and read <code>/dev/stdout</code> above. Drag tiles up to make a script. Tiles across a row pipe output. Rows run in order. Use <strong>＋</strong> to place tiles by tapping, or type a command.</li>
         <li><strong>Atomics</strong> (<code>/bin</code>) work with files and text. <strong>Builtins</strong> (<code>/usr/bin</code>) are actions already in YHWH. Tap <strong>⋯</strong> on a command for help and options.</li>
       </ul>
@@ -909,7 +909,7 @@ export function installInitial(app, options) {
       });
     } });
   }
-  if (!mobile && platform !== 'win32') app.addCommand({ id: 'manage-bshrc', name: 'Manage ~/.bshrc', run: showBshrc });
+  if (!mobile && platform !== 'win32') app.addCommand({ id: 'manage-bshrc', name: 'Manage ~/.rc', run: showBshrc });
   app.addCommand({ id: 'initial-draw', name: 'Draw a Letter', run: () => draw() });
   app.addCommand({ id: 'initial-new', name: 'New Letter', inPalette: false, run: async () => { await library.reload(); aliasEditor(); } });
   app.addCommand({ id: 'initial-rc', name: 'Initial · edit aliases file', run: openRC });

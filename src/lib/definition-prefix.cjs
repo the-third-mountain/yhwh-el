@@ -1,6 +1,7 @@
 const os = require('node:os');
 const path = require('node:path');
-const { bshrcFile, changeBshrc, readBshrc } = require('./bshrc.cjs');
+const { legacyShellRc, readUserRc, changeUserRc } = require('./user-rc.cjs');
+const { readShellFile } = require('./shell-file.cjs');
 const { initPrefix } = require('./user-prefix.cjs');
 const { quote } = require('./shell.cjs');
 
@@ -17,26 +18,27 @@ function normalizePrefix(value, home) {
   return path.resolve(expanded);
 }
 
-function storedPrefix(source, home) {
+function storedPrefix(source, home, filename = '~/.rc') {
   const lines = (source || '').split(/\r?\n/).filter(line => line.endsWith(prefixTag));
-  if (!lines.length) return path.join(home, '.global');
+  if (!lines.length) return null;
   const literal = lines[0].slice(assignment.length, -prefixTag.length);
   const value = literal.slice(1, -1).replaceAll("'\\''", "'");
   if (lines.length !== 1 || !lines[0].startsWith(assignment) || literal !== quote(value)) {
-    throw new Error('The Files prefix in ~/.bshrc has changed. Check the tagged PREFIX line.');
+    throw new Error(`The Files prefix in ${filename} has changed. Check the tagged PREFIX line.`);
   }
   return normalizePrefix(value, home);
 }
 
 async function readDefinitionPrefix(home = os.homedir()) {
-  return storedPrefix(await readBshrc(bshrcFile(home)), home);
+  return storedPrefix(await readUserRc(home), home) ||
+    storedPrefix(await readShellFile(legacyShellRc(home)), home, '~/.bshrc') || path.join(home, '.global');
 }
 
 async function saveDefinitionPrefix(value, home = os.homedir()) {
   const directory = normalizePrefix(value, home);
-  await readDefinitionPrefix(home);
+  storedPrefix(await readUserRc(home), home);
   await initPrefix(directory);
-  await changeBshrc(bshrcFile(home), source => {
+  await changeUserRc(source => {
     storedPrefix(source, home);
     const newline = source.includes('\r\n') ? '\r\n' : '\n';
     const lines = source.split(/\r?\n/).filter(line => !line.endsWith(prefixTag) && !line.endsWith(pathTag));
@@ -44,7 +46,7 @@ async function saveDefinitionPrefix(value, home = os.homedir()) {
     return [...lines, assignment + quote(directory) + prefixTag,
       'case ":${PATH-}:" in *":${PREFIX%/}/bin:"*) ;; *) export PATH="${PREFIX%/}/bin${PATH:+:$PATH}" ;; esac' + pathTag,
       ''].join(newline);
-  });
+  }, home);
   return directory;
 }
 

@@ -28,7 +28,6 @@
         <button id="mode-song" type="button" data-command="play-mode-song" aria-controls="mode-song-controls" hidden></button>
         <button id="mode-song-list" type="button" data-command="yhwh-songs" title="YHWH songs" aria-label="YHWH songs" aria-expanded="false"></button>
       </div>
-      <div class="energy-meter"><label for="energy">/root</label><input id="energy" type="range" min="0" max="3" value="2" aria-label="/root"></div>
       <button id="mode-name" data-command="modes">Genesis</button>
     </div>
     <button id="upgrade-button" class="edition-glyph" data-command="upgrade" title="Upgrade to YHWH Pro!" aria-label="Upgrade to YHWH Pro!">曰</button>
@@ -44,22 +43,20 @@
   <div class="workspace workspace-split mod-root" id="workspace">
     <nav class="ribbon side-dock-ribbon" aria-label="Tools">
       <button type="button" class="ribbon-file-tool" data-command="toggle-files" title="File manager (Ctrl+Shift+E)" aria-label="Toggle file manager" aria-controls="navigation-area" aria-expanded="false">ls</button>
-      <button class="ribbon-file-tool" data-command="grep" title="grep · Search paths or file contents">grep</button>
-      <button class="ribbon-file-tool" data-command="sed" title="sed · Preview and rename files">sed</button>
       <button type="button" class="ribbon-file-tool" data-command="toggle-terminal" title="Toggle terminal (Ctrl+`)" aria-label="Toggle terminal">sh</button>
       <div class="ribbon-spacer"></div>
-      <button type="button" class="ribbon-file-tool" data-command="ted" title="ted · Tile editor" aria-label="ted · Tile editor" hidden>ted</button>
       <button type="button" class="ribbon-file-tool" data-command="settings" title="etc (Ctrl+,)" aria-label="etc · Settings">etc</button>
     </nav>
     <div id="navigation-area" class="navigation-area">
       <section id="files" class="file-manager workspace-leaf" aria-label="File manager">
         <header class="navigation-buttons">
           <button type="button" data-command="toggle-hidden" title="Show hidden files" aria-label="Show hidden files" aria-pressed="false">-a</button>
-          <button data-command="files-back" data-file-icon="back" title="Back" aria-label="Back"></button><button data-command="forward" data-file-icon="forward" title="Forward" aria-label="Forward"></button><button type="button" class="files-parent" data-command="parent" title="Parent directory" aria-label="Parent directory">..</button>
+          <button data-command="files-back" data-file-icon="back" title="Back" aria-label="Back"></button><button data-command="forward" data-file-icon="forward" title="Forward" aria-label="Forward"></button>
           <form id="location-form" hidden><span class="location-dot" aria-hidden="true">.</span><input id="location" dir="auto" aria-label="Current directory" spellcheck="false"></form>
-          <button data-command="expand-files" data-file-icon="maximize" title="Expand or restore file manager (Ctrl+D)" aria-label="Expand file manager" aria-pressed="false"></button>
+          <button type="button" data-command="expand-files" title="Expand or restore file manager (Ctrl+D)" aria-label="Expand file manager" aria-pressed="false">-l</button>
         </header>
         <div class="file-filter">
+          <button type="button" class="files-parent" data-command="parent" title="Parent directory" aria-label="Parent directory">..</button>
           <label class="file-filter-command"><code>find | grep</code><input id="file-filter" type="text" spellcheck="false" autocomplete="off"></label>
           <label class="file-view-picker"><code aria-hidden="true">|</code><select id="file-view" aria-label="Files view"><option value="list">list</option><option value="icons">icon</option></select></label>
           <button type="button" data-command="files-select-mode" data-file-icon="select" title="Select files" aria-label="Select files" aria-pressed="false" hidden></button>
@@ -118,7 +115,22 @@
     </main>
     <aside id="right-panels" class="right-panels"></aside>
   </div>
-  <footer class="statusbar status-bar"><button id="divine-footnote" data-command="edit-footer"></button><span class="status-spacer"></span><div id="merch-shortcut"></div><button type="button" id="house-reminder" data-command="house-setup">/home</button><button class="quiet-support" data-command="seed-funding">Seed funding</button><button id="higher-help" data-command="higher-help">help</button><button data-command="focus-editor" id="cursor-position">Ready</button><span id="file-encoding"></span><div id="language-controls" hidden><select id="language-picker" aria-label="Syntax highlighting language"><option value="auto">Auto</option></select><button id="language-why" data-command="language-why" hidden>Why?</button></div><button type="button" id="logos-button" data-command="logos">logos</button></footer>
+  <footer class="statusbar status-bar">
+    <div class="status-start">
+      <button type="button" id="divine-footnote" data-command="edit-footer"></button>
+      <button type="button" id="house-reminder" data-command="house-setup">/home</button>
+      <button type="button" id="higher-help" data-command="higher-help">help</button>
+      <button type="button" class="quiet-support" data-command="seed-funding">Seed funding</button>
+      <div id="merch-shortcut"></div>
+    </div>
+    <button type="button" id="global-directory" data-command="global-directory" title="Open ~/.global in Files">~/.global</button>
+    <div class="status-end">
+      <button type="button" data-command="focus-editor" id="cursor-position">Ready</button><span id="file-encoding"></span><div id="language-controls" hidden><select id="language-picker" aria-label="Syntax highlighting language"><option value="auto">Auto</option></select><button id="language-why" data-command="language-why" hidden>Why?</button></div>
+      <div class="energy-control"><button type="button" id="energy-button" popovertarget="energy-popover" aria-label="Adjust /root level" aria-expanded="false" title="/root">𐤉</button><div id="energy-popover" popover><input id="energy" type="range" min="0" max="3" value="2" aria-label="/root"></div></div>
+      <button type="button" id="lost-found-button" data-command="lost-found" aria-haspopup="menu" aria-controls="lost-found-menu" aria-expanded="false">lost+found</button>
+    </div>
+  </footer>
+  <div id="lost-found-menu" class="directory-menu" popover="auto" role="menu" aria-label="lost+found"></div>
   <dialog id="dialog"></dialog><div id="toast" role="status" aria-live="polite"></div>
   <style id="user-theme"></style>
   <script type="module" src="../../var/tmp/yhwh/default/ui/renderer.js"></script>

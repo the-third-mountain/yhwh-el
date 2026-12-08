@@ -3,6 +3,7 @@ unset __yhwh_terminal_rc_loaded
 if [[ ${YHWH_NO_SHELL_RC:-} != 1 ]]; then
     if [[ ${yhwh_home_rc:-yes} != no && -f ~/.bashrc && -r ~/.bashrc ]]; then . ~/.bashrc; fi
     if [[ ${__yhwh_bshrc_loaded:-} != 1 && -f ~/.bshrc && -r ~/.bshrc ]]; then . ~/.bshrc; fi
+    . "${BASH_SOURCE[0]%/*}/home-rc"
     if ! declare -F refresh_prefixes >/dev/null; then
         # Root's startup uses PREFIX when assembling its default prefix list.
         if declare -F __yhwh_terminal_environment >/dev/null; then __yhwh_terminal_environment; fi

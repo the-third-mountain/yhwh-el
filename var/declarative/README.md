@@ -19,9 +19,9 @@ On Unix, `make install` copies commands to `$PREFIX/bin`, libraries to
 to checkout files. Both honor `DESTDIR` for staging and preserve unrelated
 or locally modified files. `PREFIX` comes from the environment, then
 the Terminal settings in the active shell's user startup file, then
-`~/.bshrc`, and defaults to `~/.global`. The starter `~/.bshrc` sets
-`PREFIX` to that default and prepends the prefix's command, library, and
-manual paths with plain shell exports.
+`~/.rc`, and defaults to `~/.global`. The rc links to `~/.global/etc/rc`.
+The optional shell setup adds the prefix's command, library, and manual
+paths through a companion source file.
 `yhwh prefix --json` reports the resolved paths for any Unix interface.
 
 The lowercase `yhwh` launcher discovers installed `yhwh-*` commands on

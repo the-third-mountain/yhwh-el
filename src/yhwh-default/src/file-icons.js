@@ -1,14 +1,14 @@
 import {
   ArrowLeft, ArrowRight, Check, ChevronRight, CornerLeftUp, Ellipsis, ListChecks,
   FilePlus, FileText, Folder, FolderOpen, FolderPlus, House, List, Grid2X2,
-  Maximize, RefreshCw, createElement,
+  RefreshCw, createElement,
 } from 'lucide';
 
 const icons = {
   back: ArrowLeft, forward: ArrowRight, parent: CornerLeftUp, expand: ChevronRight,
   more: Ellipsis, newFile: FilePlus, file: FileText,
   folder: Folder, openFolder: FolderOpen, newFolder: FolderPlus, home: House,
-  maximize: Maximize, refresh: RefreshCw, list: List, grid: Grid2X2, select: ListChecks, done: Check,
+  refresh: RefreshCw, list: List, grid: Grid2X2, select: ListChecks, done: Check,
 };
 
 export const fileIcons = Object.fromEntries(Object.entries(icons).map(([name, [tag, attrs, children]]) => [

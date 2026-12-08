@@ -167,14 +167,15 @@ async function suggestion(words, { interfaces, commands, prompts, tabs }) {
     return args.length ? [] : choices([...help, ...ids]);
   }
   if (command === 'keys') {
-    if (!args.length) return [...choices([...help, 'list', 'paths', 'cd', 'bshrc']), ...pathKind('directory')];
-    if (args[0] === 'bshrc') {
+    if (!args.length) return [...choices([...help, 'list', 'paths', 'cd', 'rc']), ...pathKind('directory')];
+    if (['rc', 'bshrc'].includes(args[0])) {
       if (args.length === 1) return choices([...help, 'list', 'bind', 'disable', 'reset']);
       if (args.length === 2 && ['bind', 'disable', 'reset'].includes(args[1])) {
-        const { bshrcFile, readBshrc } = require('./bshrc.cjs');
+        const { userRc, legacyShellRc, readUserRc, keySource } = require('./user-rc.cjs');
+        const { readShellFile } = require('./shell-file.cjs');
         const { parseBindings } = require('./bshrc-format.cjs');
-        const filename = bshrcFile();
-        return choices(parseBindings(await readBshrc(filename) || '', filename).map(binding => binding.combo));
+        const legacy = await readShellFile(legacyShellRc()).catch(() => null);
+        return choices(parseBindings(keySource(await readUserRc() || '', legacy), userRc()).map(binding => binding.combo));
       }
       if (args.length === 4 && args[1] === 'bind' || args.length === 3 && args[1] === 'disable') {
         return choices(require('./bshrc-format.cjs').bindingScopes);
@@ -184,7 +185,7 @@ async function suggestion(words, { interfaces, commands, prompts, tabs }) {
     if (args[0] === 'cd' && args.length === 1) return choices(['shift', 'ctrl', 'alt', 'super']);
     return ['list', 'paths', 'cd'].includes(args[0]) && args.length <= (args[0] === 'cd' ? 2 : 1) ? pathKind('directory') : [];
   }
-  if (command === 'rc') return args.length ? [] : choices([...help, '--bshrc-only', '--status']);
+  if (command === 'rc') return args.length ? [] : choices([...help, '--rc-only', '--status']);
   if (command === 'runtime' && commands.includes(command)) return args.length ? [] : choices([...help, '--host-electron']);
   if (Object.hasOwn(workflow, command) && command !== 'add') {
     return options(args, command === 'run' ? 'task' : ['task'], { '--list': null, ...workflow[command] });

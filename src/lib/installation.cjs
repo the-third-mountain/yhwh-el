@@ -4,7 +4,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
-const { bshrcFile, readBshrc } = require('./bshrc.cjs');
+const { userRc, userRcTarget, legacyShellRc, readUserRc, rcParts } = require('./user-rc.cjs');
+const { readShellFile } = require('./shell-file.cjs');
 const { readTerminalPrefix } = require('./terminal-settings.cjs');
 
 const exec = promisify(execFile);
@@ -17,22 +18,24 @@ async function installPrefix(env = process.env) {
     return path.resolve(base, value);
   };
   if (env.PREFIX) return { prefix: resolve(env.PREFIX), source: 'environment' };
-  const rc = bshrcFile(home);
   if (process.platform !== 'win32' && env.YHWH_NO_SHELL_RC !== '1' && !env.YHWH_RESOLVING_PREFIX) {
     const configured = await readTerminalPrefix({ env, home }).catch(() => null);
     if (configured) return configured;
-    try {
-      if (await readBshrc(rc) !== null) {
-        const { BASH_ENV, ...clean } = env;
-        // Sourcing can produce unrelated output or try to read from the terminal.
-        const result = exec(env.YHWH_BASH || 'bash', ['--noprofile', '--norc', '-c',
-          '. "$1" >/dev/null; printf "%s" "${PREFIX-}"', 'yhwh', rc], {
-          cwd: home, env: { ...clean, YHWH_RESOLVING_PREFIX: '1' }, timeout: 2000, killSignal: 'SIGKILL',
-        });
-        result.child.stdin.end();
-        const { stdout } = await result;
-        if (stdout) return { prefix: resolve(stdout, home), source: '~/.bshrc' };
-      }
+    for (const [file, source, read] of [
+      [userRc(home), '~/.rc', () => readUserRc(home).then(contents => rcParts(contents || '').shell)],
+      [legacyShellRc(home), '~/.bshrc', () => readShellFile(legacyShellRc(home))],
+    ]) try {
+      if (!await read()) continue;
+      const filename = source === '~/.rc' && !await fs.stat(file).catch(() => null) ? userRcTarget(home) : file;
+      const { BASH_ENV, ...clean } = env;
+      // Sourcing can produce unrelated output or try to read from the terminal.
+      const result = exec(env.YHWH_BASH || 'bash', ['--noprofile', '--norc', '-c',
+        '. "$1" >/dev/null; printf "%s" "${PREFIX-}"', 'yhwh', filename], {
+        cwd: home, env: { ...clean, YHWH_RESOLVING_PREFIX: '1' }, timeout: 2000, killSignal: 'SIGKILL',
+      });
+      result.child.stdin.end();
+      const { stdout } = await result;
+      if (stdout) return { prefix: resolve(stdout, home), source };
     } catch {}
   }
   return { prefix: path.join(home, '.global'), source: 'default' };

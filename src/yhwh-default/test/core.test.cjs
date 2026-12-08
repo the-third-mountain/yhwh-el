@@ -6,7 +6,7 @@ const os = require('node:os');
 const { execFile, spawn } = require('node:child_process');
 const { promisify } = require('node:util');
 const exec = promisify(execFile);
-const { resolveConfig, saveSettings, settingsFile, quote } = require('../app/config.cjs');
+const { resolveConfig, saveSettings, quote } = require('../app/config.cjs');
 const files = require('../../lib/files.cjs');
 const root = path.resolve(__dirname, '..');
 async function fixture(t) { const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'yhwh-test-')); t.after(() => fs.rm(directory, { recursive: true, force: true })); return directory; }
@@ -59,18 +59,22 @@ async function rc(directory, text) { await fs.mkdir(directory, { recursive: true
  test('GUI settings save literal path names and quoted text, never shell source from a filename', async t => {
   const base = await fixture(t), user = path.join(base, 'config'), target = path.join(base, 'literal $name $(printf surprise)');
   await fs.mkdir(target);
-  const previous = process.env.YHWH_CONFIG_HOME; process.env.YHWH_CONFIG_HOME = user;
+  const previous = { HOME: process.env.HOME, YHWH_CONFIG_HOME: process.env.YHWH_CONFIG_HOME };
+  Object.assign(process.env, { HOME: base, YHWH_CONFIG_HOME: user });
   await rc(user, `${base}\n    show_hidden=true\n`);
   try {
     await saveSettings({ title: "Abe's directory" }, target);
     await saveSettings({ show_hidden: 'false' }, '/');
+    const config = await resolveConfig(target, { system: path.join(base, 'missing'), user, home: base });
+    assert.deepEqual(config.warnings, []);
+    assert.equal(config.values.title, "Abe's directory");
+    assert.equal(config.values.show_hidden, 'true');
+    assert.equal(await fs.realpath(config.userRc), path.join(base, '.global/etc/rc'));
+    assert.equal(await fs.readFile(path.join(user, 'rc'), 'utf8'), `${base}\n    show_hidden=true\n`);
   }
-  finally { if (previous === undefined) delete process.env.YHWH_CONFIG_HOME; else process.env.YHWH_CONFIG_HOME = previous; }
-  const config = await resolveConfig(target, { system: path.join(base, 'missing'), user });
-  assert.deepEqual(config.warnings, []); assert.equal(config.values.title, "Abe's directory");
-  assert.equal(config.values.show_hidden, 'true');
-  const { stdout } = await exec('bash', ['--noprofile', '--norc', '-c', '. "$1"; printf "%s" "$title"', 'bash', settingsFile(user, target)]);
-  assert.equal(stdout, "Abe's directory");
+  finally { for (const [key, value] of Object.entries(previous)) {
+    if (value === undefined) delete process.env[key]; else process.env[key] = value;
+  } }
  });
  test('extensionless files follow desktop MIME detection or their shebang; language overrides are declarative', async t => {
   const base = await fixture(t), plain = path.join(base, 'boop'), script = path.join(base, 'executable');

@@ -38,6 +38,7 @@ __yhwh_workspace_pwd=$PWD
 if [[ ${__yhwh_workspace_home_loaded:-} != 1 && ${YHWH_NO_SHELL_RC:-} != 1 && -n ${HOME:-} ]]; then
     if [[ ${yhwh_home_rc:-yes} != no ]] && __yhwh_workspace_is_rc "$HOME/.bashrc"; then . "$HOME/.bashrc"; fi
     if [[ ${__yhwh_bshrc_loaded:-} != 1 ]] && __yhwh_workspace_is_rc "$HOME/.bshrc"; then . "$HOME/.bshrc"; fi
+    if __yhwh_workspace_is_rc "$HOME/.rc"; then . "${BASH_SOURCE[0]%/*}/home-rc"; fi
     builtin cd -- "$__yhwh_workspace_pwd" || return 0
 fi
 __yhwh_workspace_physical=$(builtin pwd -P) || return 0

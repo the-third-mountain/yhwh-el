@@ -3,7 +3,8 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { canonical, listing, modifiers, inheritScoped } = require('./key-names.cjs');
 const { root } = require('./paths.cjs');
-const { bshrcFile, readBshrc, changeBshrc } = require('./bshrc.cjs');
+const { userRc, legacyShellRc, readUserRc, changeUserRc, keySource, adoptLegacyKeys } = require('./user-rc.cjs');
+const { readShellFile } = require('./shell-file.cjs');
 const { bindingScopes, commandSource, parseBindings, updateBinding } = require('./bshrc-format.cjs');
 const defaults = path.join(root, 'etc/keys');
 // Upgrade only byte-for-byte copies of retired defaults.
@@ -106,10 +107,10 @@ async function load(config) {
       effective.set(binding.combo, inheritScoped({ ...binding, prefix }, inherited.get(binding.combo)));
     }
   }
-  const home = bshrcFile();
+  const home = userRc();
   try {
-    const source = await readBshrc(home);
-    if (source !== null) for (const binding of parseBindings(source, home))
+    const [source, legacy] = await Promise.all([readUserRc(), readShellFile(legacyShellRc()).catch(() => null)]);
+    for (const binding of parseBindings(keySource(source || '', legacy), home))
       effective.set(binding.combo, inheritScoped(binding, effective.get(binding.combo)));
   } catch (error) { warnings.push(`${home}: ${error.message}`); }
   return { bindings: [...effective.values()].sort((a, b) => a.combo.localeCompare(b.combo)), directories, warnings };
@@ -161,19 +162,20 @@ function namespace(bindings, input, current = '') {
   return { directory, bindings: bindings.filter(binding => required.every(part => binding.combo.split('/').includes(part))) };
 }
 async function saveHome(config, value, action, command, expected, when = '') {
-  const combo = canonical(value), home = bshrcFile();
+  const combo = canonical(value), home = userRc();
   const current = (await load(config)).bindings.find(binding => binding.combo === combo) || null;
   if (JSON.stringify(current) !== JSON.stringify(expected)) throw new Error('This binding changed on disk. Reload keys before editing.');
   if (action === 'reset' && !current?.bshrc) return;
-  await changeBshrc(home, source => {
-    const homeBinding = parseBindings(source, home).find(binding => binding.combo === combo) || null;
+  const legacy = await readShellFile(legacyShellRc()).catch(() => null);
+  await changeUserRc(source => {
+    const homeBinding = parseBindings(keySource(source, legacy), home).find(binding => binding.combo === combo) || null;
     let own = null;
     if (current?.bshrc) {
       own = { ...current };
       delete own.inherited;
     }
     if (JSON.stringify(homeBinding) !== JSON.stringify(own || null)) throw new Error('This binding changed on disk. Reload keys before editing.');
-    return updateBinding(source, combo, action, command, when);
+    return updateBinding(adoptLegacyKeys(source, legacy), combo, action, command, when);
   });
 }
 async function save(config, value, action, command, expected, when = '') {

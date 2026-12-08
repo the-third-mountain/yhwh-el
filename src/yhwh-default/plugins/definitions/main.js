@@ -24,7 +24,7 @@ export default function installDefinitions(app) {
   </form>
   <form data-prefix hidden>
     <label class="field"><span>Installation directory</span><input name="directory" autocomplete="off" spellcheck="false" required></label>
-    <p class="muted">Sets PREFIX in ~/.bshrc and the destination for bin, lib, and etc.</p>
+    <p class="muted">Sets your PREFIX in ~/.rc and chooses where new definitions go.</p>
     <p role="alert"></p>
     <div class="dialog-actions"><button type="button" data-cancel>Cancel</button><button type="submit" class="primary">Save prefix</button></div>
   </form>`;
@@ -35,9 +35,6 @@ export default function installDefinitions(app) {
   const prefixSubmit = prefixForm.querySelector('[type="submit"]'), prefixError = prefixForm.querySelector('[role="alert"]');
   let kind, origin, pending = false, destination, openRequest = 0;
   const css = app.injectCSS(`
-    .statusbar .prefix-settings, .statusbar .prefix-directories { flex: none; }
-    .statusbar .prefix-directories { display: flex; gap: 2px; border-inline-start: 1px solid var(--line); padding-inline-start: 8px; }
-    .statusbar .prefix-settings, .statusbar .prefix-directories button { font: 600 .75rem ui-monospace, monospace; color: var(--muted); }
     #workspace-definitions { width: min(540px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; padding: 16px; border: 1px solid var(--line); border-radius: 10px; color: var(--text); background: var(--panel); }
     #workspace-definitions::backdrop { background: #0004; }
     #workspace-definitions h2 { margin: 0; font-size: 1rem; }
@@ -194,7 +191,7 @@ export default function installDefinitions(app) {
     try {
       const directory = await setPrefix(origin, prefixInput.value);
       dialog.close();
-      app.notice(`Saved PREFIX=${displayPrefix(directory)} in ~/.bshrc.`);
+      app.notice(`Saved PREFIX=${displayPrefix(directory)} in ~/.rc.`);
     } catch (failure) { prefixError.textContent = report(failure); }
     finally { pending = prefixSubmit.disabled = prefixInput.disabled = cancel.disabled = false; }
   };
@@ -203,40 +200,16 @@ export default function installDefinitions(app) {
   function expose() { if (host()) host().definitionFiles = api; }
   expose();
   window.addEventListener('yhwh:ready', expose, { once: true });
-  const directories = document.createElement('nav');
-  directories.className = 'prefix-directories';
-  directories.setAttribute('aria-label', 'Prefix directories');
-  function makeButton(id, label, title) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.dataset.command = id;
-    button.textContent = label;
-    button.title = title;
-    return button;
-  }
-  const settings = makeButton('define-prefix', '$PREFIX', 'Set installation prefix');
-  settings.className = 'prefix-settings';
-  settings.setAttribute('aria-label', settings.title);
-  const removers = [app.addCommand({ id: 'define-prefix', name: settings.title, implementation: 'definitionFiles.openPrefix()', run: openPrefix })];
+  const removers = [app.addCommand({ id: 'define-prefix', name: 'Set installation prefix', implementation: 'definitionFiles.openPrefix()', run: openPrefix })];
   for (const [type, { title, call: implementation }] of Object.entries(types)) {
     const id = `browse-prefix-${type}`, name = `Open $PREFIX/${type} in Files`;
-    const button = makeButton(id, type === 'etc' ? '/etc' : type, `${name} · Ctrl+click opens a new tab`);
-    button.onclick = event => {
-      if (!event.ctrlKey && !event.metaKey) return;
-      event.preventDefault();
-      event.stopPropagation();
-      browse(type, true).catch(error => app.notice(report(error)));
-    };
-    directories.append(button);
     removers.push(app.addCommand({ id, name, implementation: `definitionFiles.browse(${JSON.stringify(type)})`, run: () => browse(type) }));
     removers.push(app.addCommand({ id: `define-${type}`, name: title, implementation, run: () => open(type) }));
   }
-  document.querySelector('.statusbar')?.prepend(settings, directories);
   return () => {
     if (host()?.definitionFiles === api) delete host().definitionFiles;
     window.removeEventListener('yhwh:ready', expose);
     for (const remove of removers) remove();
-    settings.remove(); directories.remove();
     dialog.remove(); css();
   };
 }
