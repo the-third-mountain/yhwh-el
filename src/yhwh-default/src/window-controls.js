@@ -28,5 +28,5 @@ export function mountWindowControls(bridge, maximized, quit, notice) {
   };
   updateMaximized(maximized);
   bridge.onWindowMaximized(updateMaximized);
-  document.querySelector('.titlebar').append(controls);
+  document.querySelector('.titlebar-end').append(controls);
 }

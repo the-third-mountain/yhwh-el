@@ -182,7 +182,7 @@ process.stdin.on('data', chunk => {
     await page.keyboard.press('Escape');
     assert.equal(await app.evaluate(({ Menu }) => Boolean(Menu.getApplicationMenu())), process.platform === 'darwin');
     assert.equal(await page.locator('.titlebar #higher-help').count(), 0);
-    assert.equal(await page.locator('.statusbar #higher-help').textContent(), '/mnt/sinai');
+    assert.equal(await page.locator('.statusbar #higher-help').textContent(), '/mnt');
     assert.match(await page.locator('.window-title').innerText(), /Toward a pro-human AI apocalypse\./);
     assert.match(await page.locator('.welcome').innerText(), /Welcome to We\./);
     assert.ok((await page.locator('.welcome').textContent()).includes(JSON.parse(sourceWords).welcomeBody));

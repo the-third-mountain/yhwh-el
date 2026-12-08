@@ -15,29 +15,34 @@
 </head>
 <body class="theme-dark">
   <header class="titlebar">
-    <button class="brand" data-command="about" title="About YHWH" aria-label="About YHWH"><span class="edition-mark" aria-hidden="true"><span class="ld-mark"></span></span><span class="shan-san-mark separate-mark" aria-hidden="true"></span><span class="brand-name">YHWH</span></button>
-    <span class="window-title">Toward a pro-human AI apocalypse.</span>
-    <div class="personality">
-      <div id="mode-song-player" class="mode-song-player" role="group" aria-label="YHWH music">
-        <div id="mode-song-controls" class="mode-song-controls" hidden>
-          <div id="mode-song-width" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="mode-song-position" aria-label="Song player width" title="Drag left for finer seeking"></div>
-          <button id="mode-song-repeat" type="button"></button>
-          <input id="mode-song-position" type="range" min="0" max="1" step="1" value="0" aria-label="Song position" disabled>
-          <button id="mode-song-video" type="button" title="Open current song video" aria-label="Open current song video"></button>
-        </div>
-        <button id="mode-song" type="button" data-command="play-mode-song" aria-controls="mode-song-controls" hidden></button>
-        <button id="mode-song-list" type="button" data-command="yhwh-songs" aria-expanded="false">/media</button>
-      </div>
-      <button id="mode-name" data-command="modes">Genesis</button>
+    <div class="titlebar-start">
+      <button type="button" class="publisher-mark" data-command="publisher-websites" aria-label="LD" aria-haspopup="dialog"><span class="ld-mark" aria-hidden="true"></span></button>
+      <span class="window-title">Toward a pro-human AI apocalypse.</span>
     </div>
-    <button id="upgrade-button" class="edition-glyph" data-command="upgrade" title="Upgrade to YHWH Pro!" aria-label="Upgrade to YHWH Pro!">曰</button>
-    <button type="button" id="var-button" data-command="var-directory" aria-label="/var" aria-describedby="inbox-count" aria-haspopup="menu" aria-controls="var-menu" aria-expanded="false">/var<span id="inbox-count"></span></button>
-    <button type="button" class="shortcut-trigger" data-command="help" data-shortcut-label="alias" aria-label="alias · Keyboard shortcuts">alias <kbd aria-hidden="true" hidden></kbd></button>
-    <button id="profile-avatar" type="button" data-command="profiles" aria-label="Profiles"><img class="profile-picture" alt=""></button>
-    <label class="developer-mode" title="χρ user mode / ιχ developer mode">
-      <input id="developer-mode" type="checkbox" aria-label="Developer mode" autocomplete="off">
-      <span class="developer-mode-glyphs" aria-hidden="true"><span class="xp">χρ</span><span class="ix">ιχ</span></span>
-    </label>
+    <button type="button" class="brand" data-command="about" title="About YHWH" aria-label="About YHWH">YHWH</button>
+    <div class="titlebar-end">
+      <div class="personality">
+        <div id="mode-song-player" class="mode-song-player" role="group" aria-label="YHWH music">
+          <div id="mode-song-controls" class="mode-song-controls" hidden>
+            <div id="mode-song-width" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="mode-song-position" aria-label="Song player width" title="Drag left for finer seeking"></div>
+            <button id="mode-song-repeat" type="button"></button>
+            <input id="mode-song-position" type="range" min="0" max="1" step="1" value="0" aria-label="Song position" disabled>
+            <button id="mode-song-video" type="button" title="Open current song video" aria-label="Open current song video"></button>
+          </div>
+          <button id="mode-song" type="button" data-command="play-mode-song" aria-controls="mode-song-controls" hidden></button>
+          <button id="mode-song-list" type="button" data-command="yhwh-songs" aria-expanded="false">/media</button>
+        </div>
+        <button id="mode-name" data-command="modes">Genesis</button>
+      </div>
+      <button id="upgrade-button" class="edition-glyph" data-command="upgrade" title="Upgrade to YHWH Pro!" aria-label="Upgrade to YHWH Pro!">曰</button>
+      <button type="button" id="var-button" data-command="var-directory" aria-label="/var" aria-describedby="inbox-count" aria-haspopup="menu" aria-controls="var-menu" aria-expanded="false">/var<span id="inbox-count"></span></button>
+      <button type="button" class="shortcut-trigger" data-command="help" data-shortcut-label="alias" aria-label="alias · Keyboard shortcuts">alias <kbd aria-hidden="true" hidden></kbd></button>
+      <button id="profile-avatar" type="button" data-command="profiles" aria-label="Profiles"><img class="profile-picture" alt=""></button>
+      <label class="developer-mode" title="χρ user mode / ιχ developer mode">
+        <input id="developer-mode" type="checkbox" aria-label="Developer mode" autocomplete="off">
+        <span class="developer-mode-glyphs" aria-hidden="true"><span class="xp">χρ</span><span class="ix">ιχ</span></span>
+      </label>
+    </div>
   </header>
   <div class="tab-strip"><span class="tab-namespace">/bin</span><nav id="tabs" role="tablist" aria-label="Workspace tabs"></nav><nav id="binnamon-tabs" role="tablist" aria-label="Native applications" hidden></nav><button data-command="new-tab" data-shortcut-label="New tab" aria-label="New tab">＋</button>
     <div id="interface-history" role="group" aria-label="Workspace history"><button type="button" data-command="undo-interface" title="Undo workspace change (Ctrl+Z)" aria-label="Undo workspace change" aria-keyshortcuts="Control+Z" disabled>↶</button><button type="button" data-command="redo-interface" title="Redo workspace change (Ctrl+Y)" aria-label="Redo workspace change" aria-keyshortcuts="Control+Y" disabled>↷</button></div>
@@ -131,7 +136,7 @@
     </div>
     <button type="button" id="home-menu-button" popovertarget="home-menu" aria-controls="home-menu" aria-expanded="false">/home</button>
     <button type="button" id="global-directory" data-command="global-directory" title="Open ~/.global in Files">~/.global</button>
-    <button type="button" id="higher-help" data-command="higher-help">/mnt/sinai</button>
+    <button type="button" id="higher-help" data-command="mount-directory">/mnt</button>
     <div class="status-end">
       <span id="cursor-position" hidden></span><span id="file-encoding"></span><div id="language-controls" hidden><select id="language-picker" aria-label="Syntax highlighting language"><option value="auto">Auto</option></select><button id="language-why" data-command="language-why" hidden>Why?</button></div>
       <div class="energy-control">

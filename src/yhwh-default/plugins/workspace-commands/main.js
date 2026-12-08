@@ -872,12 +872,14 @@ export default function installWorkspaceCommands(app) {
     open('');
   }
 
-  async function focusFilesFromShell() {
-    closeSurface();
-    const workspace = host();
+  async function showFilesFromShell() {
+    const workspace = host(), current = tab;
     await workspace.run('focus-files');
+    if (tab !== current || workspace.active() !== current || !visible()) return;
+    if (!transcripts.get(current.id)?.running) clearOutput(current);
+    setInput('');
     const files = document.querySelector('#files');
-    if (!files?.getClientRects().length || workspace.active()?.config.values.files_focus_pulse === 'false'
+    if (!files?.getClientRects().length || current.config.values.files_focus_pulse === 'false'
         || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     files.animate([
       { outline: '1px solid transparent', outlineOffset: '-1px' },
@@ -1214,16 +1216,20 @@ export default function installWorkspaceCommands(app) {
         else if (!palette.request && (!palette.list.hasAttribute('data-output') || !palette.items.length)) refresh({ submit: true });
         return;
       }
-      if (submit && /^\s*c(?:\s|$)/.test(input.value)) {
+      const directoryCommand = submit && /^\s*(c|\/cd)(?:\s|$)/.exec(input.value);
+      if (directoryCommand) {
         event.preventDefault();
         event.stopImmediatePropagation();
-        const current = tab, value = input.value.trimStart(), query = value.slice(1).trim();
-        if (value === 'c') return setInput('c ');
+        const current = tab, value = input.value.trimStart(), prefixCommand = directoryCommand[1];
+        const query = value.slice(prefixCommand.length).trim();
+        if (!query) return setInput(prefixCommand + ' ');
         const item = palette.items[palette.index];
-        if (item?.prefixCommand === 'c') return palette.choose(item);
-        directories(query, current, 'c').then(([match]) => {
-          if (tab === current && input.value.trimStart() === value && match) palette.choose({ ...match, verb: 'cd', prefixCommand: 'c' });
-        }).catch(error => { hint.textContent = error.message; });
+        if (item?.prefixCommand === prefixCommand) return palette.choose(item);
+        void directories(query, current, prefixCommand).then(([match]) => {
+          if (tab !== current || input.value.trimStart() !== value) return;
+          if (match) void palette.choose({ ...match, verb: 'cd', prefixCommand });
+          else hint.textContent = 'No matching directories';
+        }).catch(error => { if (tab === current) hint.textContent = error.message; });
         return;
       }
       const bare = !/^[\s]*[@/]/.test(input.value);
@@ -1234,7 +1240,7 @@ export default function installWorkspaceCommands(app) {
           clearOutput(tab);
           return setInput('');
         }
-        if (input.value.trim() === 'ls' && surface.hasAttribute('data-docked')) return focusFilesFromShell();
+        if (input.value.trim() === 'ls' && surface.hasAttribute('data-docked')) return showFilesFromShell();
         const selected = palette.items[palette.index];
         if (selected && !input.value.includes(' ') && input.value !== selected.label) setInput(selected.label + ' ');
         else {

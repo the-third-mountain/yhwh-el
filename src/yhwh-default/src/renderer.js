@@ -117,10 +117,12 @@ const songPlayer = createModeSongPlayer($('#mode-song-player'), {
 });
 bridge.on('song:state', songPlayer.update);
 let activeId, boot, words, toastTimer, clipboardFiles, fileRail, pluginCleanup = [], pluginKey = '', pluginGeneration = 0;
+let exodusAuthorization;
 let reloadingApp = false;
 let pluginSource, pluginLoading;
 const askPrompt = [ask.intro, '', ...ask.workflows.map((workflow, index) => `${index + 1}. ${workflow}`)].join('\n');
 const active = () => tabs.find(tab => tab.id === activeId);
+const exodusEnergy = levels.find(level => level.id === 'exodus').energy;
 const merch = createMerch({
   modal, escape, call, notice,
   on: (channel, listener) => bridge.on(channel, listener),
@@ -1317,6 +1319,8 @@ function applyConfig(config) {
   slider.style.setProperty('--level-fill', `${100 * Number(slider.value) / Math.max(1, Number(slider.max))}%`);
   slider.setAttribute('aria-valuetext', level.label);
   $('#energy-level').textContent = level.label;
+  if (level.energy < exodusEnergy && exodusAuthorization) revokeExodusAuthorization();
+  renderMountButton(level);
   $('#mode-name').textContent = level.glyph || level.label;
   $('#mode-name').setAttribute('aria-label', `${levelLabel(level)}. ${samuel ? 'Sandboxed session' : 'Choose level'}`);
   const upgrade = samuel ? undefined : nextUpgrade(edition.unlocked), upgradeButton = $('#upgrade-button');
@@ -2759,6 +2763,7 @@ async function setEnergy(value) {
     return;
   }
   temporaryEnergy = value; applyConfig(active().config);
+  if (level.id === 'exodus' && boot.exodusSudo && !exodusAuthorization) void authorizeExodus().catch(error => notice(error.message));
   const saved = energySave.then(async () => {
     await call('settings:save', automatic ? { mode: 'auto' } : { mode: level.id, energy: String(value) });
     if (edition.selected && revision === energyRevision) saveEdition({ ...edition, selected: undefined });
@@ -2769,6 +2774,58 @@ async function setEnergy(value) {
   finally {
     if (revision === energyRevision) { temporaryEnergy = undefined; applyConfig(active().config); }
   }
+}
+function renderMountButton(level = currentLevel()) {
+  const ready = level.energy >= exodusEnergy && exodusAuthorization?.state === 'ready';
+  $('#higher-help').textContent = ready ? '/mnt/sinai' : '/mnt';
+}
+function updateExodusAuthorization({ id, state, message }) {
+  if (exodusAuthorization?.id !== id) return;
+  if (state === 'pending' || state === 'ready') exodusAuthorization.state = state;
+  else if (state !== 'unavailable' || exodusAuthorization.state !== 'ready') exodusAuthorization = undefined;
+  renderMountButton();
+  if (message && (state === 'denied' || state === 'unavailable')) notice(message);
+}
+function revokeExodusAuthorization() {
+  const id = exodusAuthorization?.id;
+  exodusAuthorization = undefined;
+  if (id) void call('shell:exodus', id, 'revoke').catch(error => notice(error.message));
+}
+async function openExodusTerminal(tab) {
+  const popover = $('#energy-popover');
+  if (popover.hidePopover && popover.matches(':popover-open')) popover.hidePopover();
+  if (tab !== active()) selectStripTab(tab.id);
+  setTerminalMode('terminal', tab);
+  await revealTerminal(tab);
+}
+async function authorizeExodus() {
+  if (currentLevel().energy < exodusEnergy) return notice('Permission denied');
+  if (!boot.exodusSudo) return notice('Exodus authorization requires a supported Unix terminal.');
+  if (exodusAuthorization) {
+    const owner = tabs.find(tab => tab.id === exodusAuthorization.id);
+    if (owner) return openExodusTerminal(owner);
+  }
+  const tab = active(), request = { id: tab.id, state: 'pending' };
+  exodusAuthorization = request;
+  try {
+    await openExodusTerminal(tab);
+    if (exodusAuthorization !== request) return;
+    notice('Authorize Exodus in /dev/tty.');
+    updateExodusAuthorization({ id: tab.id, ...await call('shell:exodus', tab.id, 'authenticate') });
+  } catch (error) {
+    if (exodusAuthorization === request) updateExodusAuthorization({ id: tab.id, state: 'denied' });
+    throw error;
+  }
+}
+async function mountDirectory() {
+  if (currentLevel().energy < exodusEnergy) return notice('Permission denied');
+  if (!exodusAuthorization) return authorizeExodus();
+  const { id } = exodusAuthorization;
+  const status = await call('shell:exodus', id, 'status');
+  updateExodusAuthorization({ id, ...status });
+  if (status.state === 'ready' && currentLevel().energy >= exodusEnergy && exodusAuthorization?.id === id) higherHelp();
+  else if (status.state === 'pending') await authorizeExodus();
+  else if (status.state === 'idle' || !status.message) notice(status.message || 'Permission denied');
 }
 function higherHelp() {
   if (boot.interface === 'mobile') return run('mobile-guide');
@@ -3089,6 +3146,7 @@ async function quit() {
 }
 
 const definitions = [
+  ['publisher-websites', 'Publisher websites', '', () => modal('Want to see a website?', '<div class="menu-list"><button type="button" data-url="https://thedynamiclinker.com/">thedynamiclinker.com</button><button type="button" data-url="https://wethenameless.com/">wethenameless.com</button></div>')],
   ['var-directory', '/var', '', varDirectory],
   ['lost-found', 'lost+found', '', lostFound],
   ['global-directory', 'Open ~/.global in Files', '', () => showFilesAt(join(boot.home, '.global'))],
@@ -3097,6 +3155,8 @@ const definitions = [
   ['yhwh-songs', 'YHWH songs', '', toggleSongPicker],
   ['merch-setup', 'Merch store setup', '', merch.setup],
   ['house-setup', 'YHWH needs a house', '', houseSetup],
+  ['mount-directory', '/mnt', '', mountDirectory],
+  ['exodus-sudo', 'Open Exodus sudo terminal', '', authorizeExodus],
   ['higher-help', ui('higher-power'), '', higherHelp],
   ['be-root', ui('man'), '', () => enterWorld('root')],
   ['be-yhwh', ui('god'), '', () => enterWorld('yhwh')],
@@ -3655,6 +3715,7 @@ function terminalMessage(message) {
   if (message.type === 'error') { notice(message.message); session.terminal?.write(`\r\n${message.message}\r\n`); }
 }
 bridge.on('terminal', terminalMessage);
+bridge.on('exodus:state', updateExodusAuthorization);
 bridge.on('navigation', state => {
   const tab = tabs.find(item => item.id === state.id); if (!tab) return;
   const { cwd, worldRoot } = tab;
@@ -4193,6 +4254,10 @@ $('#energy-popover').addEventListener('toggle', event => {
   if (event.newState === 'open') $('#energy').focus({ preventScroll: true });
 });
 $('#energy').oninput = event => {
+  const slider = event.currentTarget;
+  slider.style.setProperty('--level-fill', `${100 * Number(slider.value) / Math.max(1, Number(slider.max))}%`);
+};
+$('#energy').onchange = event => {
   const level = unlockedLevels(edition.unlocked)[Number(event.target.value)];
   setEnergy(level.energy).catch(error => notice(error.message));
 };

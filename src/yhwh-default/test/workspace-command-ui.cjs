@@ -65,7 +65,7 @@ sl() {
     assert.equal(await topLibrary.evaluate(button => getComputedStyle(button).fontFamily
       === getComputedStyle(button.parentElement.querySelector('.tab-namespace')).fontFamily), true);
     const footer = page.locator('.statusbar');
-    for (const [label, position] of [['/home', .28], ['~/.global', .5], ['/mnt/sinai', .75]]) {
+    for (const [label, position] of [['/home', .28], ['~/.global', .5], ['/mnt', .75]]) {
       const button = footer.getByRole('button', { name: label, exact: true });
       await button.waitFor();
       const fraction = await button.evaluate(element => {
@@ -82,9 +82,9 @@ sl() {
     assert.match(await support.locator('#merch-shortcut').textContent(), /yhwh merch!/i);
     await page.keyboard.press('Escape');
     await support.waitFor({ state: 'hidden' });
-    await footer.getByRole('button', { name: '/mnt/sinai', exact: true }).click();
-    await page.getByRole('heading', { name: 'Help from a higher power', exact: true }).waitFor();
-    await page.keyboard.press('Escape');
+    await footer.getByRole('button', { name: '/mnt', exact: true }).click();
+    await page.getByRole('status').filter({ hasText: 'Permission denied' }).waitFor();
+    assert.equal(await page.getByRole('heading', { name: 'Help from a higher power', exact: true }).count(), 0);
     assert.equal(await page.getByRole('navigation', { name: 'Prefix directories' }).count(), 0);
     const etc = page.locator('.ribbon').getByRole('button', { name: '/etc · Settings', exact: true });
     assert.equal(await etc.textContent(), '/etc');
@@ -247,14 +247,24 @@ sl() {
     await page.keyboard.type('clear');
     await command.press('Enter');
     await command.press('Escape');
+    if (await page.locator('#files').isVisible()) await page.evaluate(() => window.YHWH.run('toggle-files'));
+    await page.evaluate(() => {
+      const files = document.querySelector('#files');
+      const animate = files.animate.bind(files);
+      files.animate = (...args) => {
+        files.dataset.pulses = String(Number(files.dataset.pulses || 0) + 1);
+        return animate(...args);
+      };
+    });
     await page.keyboard.type('ls');
     await command.press('Enter');
-    await page.waitForFunction(() => document.activeElement.id === 'file-list');
-    await page.evaluate(() => window.YHWH.run('focus-document'));
+    await page.locator('#files[data-pulses="1"]').waitFor();
+    assert.equal(await command.evaluate(input => input === document.activeElement && input.value === ''), true);
     assert.equal(await page.locator('#files').isVisible(), true);
-    await page.keyboard.type('ls');
+    await command.pressSequentially('ls');
     await command.press('Enter');
-    await page.waitForFunction(() => document.activeElement.id === 'file-list');
+    await page.locator('#files[data-pulses="2"]').waitFor();
+    assert.equal(await command.evaluate(input => input === document.activeElement && input.value === ''), true);
     assert.equal(await page.locator('#files').isVisible(), true);
     const parent = page.locator('#files').getByRole('button', { name: 'Parent directory', exact: true });
     const hidden = page.locator('#files').getByRole('button', { name: 'Show hidden files', exact: true });
@@ -297,15 +307,13 @@ sl() {
     await findRows.getByRole('option', { name: /plain-project\/first\.view/ }).waitFor();
     assert.equal(await findRows.getByRole('option').count(), 1);
     await layout.selectOption('icons');
-    const savingView = page.evaluate(() => window.YHWH.run('save-files-view'));
+    await page.evaluate(() => { void window.YHWH.run('save-files-view'); });
     await page.getByLabel('View name').fill('View files');
-    await page.locator('#dialog button[type="submit"]').click();
-    await savingView;
+    await page.locator('#dialog').getByRole('button', { name: 'Save', exact: true }).click();
     await page.getByText('Saved Files view “View files”.', { exact: true }).waitFor();
     await fs.writeFile(path.join(working, 'plain-project', 'fresh.view'), 'Added after saving the bookmark.');
-    const openingView = page.evaluate(() => window.YHWH.run('open-saved-files-view'));
+    await page.evaluate(() => { void window.YHWH.run('open-saved-files-view'); });
     await page.getByRole('button', { name: /^View files/ }).click();
-    await openingView;
     await findRows.getByRole('option', { name: /plain-project\/fresh\.view/ }).waitFor();
     assert.equal(await findRows.getByRole('option').count(), 2);
     assert.equal(await findRows.getAttribute('data-view'), 'icons');

@@ -15,7 +15,7 @@ module.exports = async function checkLevels(page, screenshot) {
   const levelButton = page.locator('#energy-button');
   const layout = () => page.evaluate(() => {
     const selectors = [
-      '.titlebar .brand', '.titlebar .edition-mark', '.titlebar .separate-mark', '.window-title', '#energy-button',
+      '.titlebar .brand', '.titlebar .ld-mark', '.window-title', '#energy-button',
       '#mode-name', '#energy', '#mode-song', '#upgrade-button', '#var-button',
       '#files', '#file-filter', '.document-toolbar', '.document-toolbar > div', '#documents',
       '.document-content:not([hidden]) .welcome .logo-signature', '.document-content:not([hidden]) .welcome h1',
@@ -99,6 +99,16 @@ module.exports = async function checkLevels(page, screenshot) {
   assert.match(await translation.textContent(), /^And the big dark terror said to him:\n[\s\S]*\nSincerely, YHWH\.\nP\.S\. I exist\.$/);
   await dialog.getByRole('button', { name: 'Close dialog' }).click();
   const originalLayout = await layout();
+  const titlebar = page.locator('.titlebar');
+  const brand = titlebar.getByRole('button', { name: 'About YHWH' });
+  const publisher = titlebar.getByRole('button', { name: 'LD', exact: true });
+  const [barBounds, titleBounds] = await Promise.all([titlebar.boundingBox(), brand.boundingBox()]);
+  assert.ok(Math.abs(barBounds.x + barBounds.width / 2 - titleBounds.x - titleBounds.width / 2) < 1);
+  assert.equal(await publisher.evaluate(button => button.nextElementSibling?.className), 'window-title');
+  await publisher.click();
+  await dialog.getByRole('heading', { name: 'Want to see a website?', exact: true }).waitFor();
+  assert.deepEqual(await dialog.locator('button[data-url]').allTextContents(), ['thedynamiclinker.com', 'wethenameless.com']);
+  await dialog.getByRole('button', { name: 'Close dialog' }).click();
   const logo = welcome.locator('.logo-signature');
   const originalLogo = await logo.boundingBox();
   const originalHeading = await heading.boundingBox();
@@ -114,7 +124,7 @@ module.exports = async function checkLevels(page, screenshot) {
   assert.equal(await slider.evaluate(input => input.labels[0].textContent), 'YHWH level');
   assert.equal(await levelButton.textContent(), '𐤉');
   assert.equal(await slider.isVisible(), false);
-  assert.equal(await page.locator('.titlebar .separate-mark').isVisible(), true);
+  assert.equal(await page.locator('.titlebar .shan-san-mark').count(), 0);
   assert.deepEqual(await layout(), originalLayout);
   assert.equal(await page.evaluate(() => window.YHWH.commands.has('circus')), false);
   assert.equal(await page.evaluate(() => window.YHWH.commands.has('chat')), false);
@@ -172,7 +182,7 @@ module.exports = async function checkLevels(page, screenshot) {
   await level('nietzsche');
   assert.equal(await slider.isEnabled(), true);
   await choose(120, 'exodus');
-  await welcome.getByText(/COMPUTATIONAL MONOTHEISM/).waitFor();
+  await welcome.getByText(/No Other ΓoꞀs Before Me, No Mo!/).waitFor();
   await sinai.evaluate(element => {
     const image = new Image();
     image.src = /url\("([^"]+)"\)/.exec(getComputedStyle(element).backgroundImage)[1];

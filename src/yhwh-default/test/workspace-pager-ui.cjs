@@ -33,7 +33,6 @@ async function verify() {
       document.querySelector('.workspace-command-hint[role="status"]')?.textContent.includes(expected), text);
     const quiet = async (source, directory) => {
       await command.fill(source);
-      if (source.startsWith('/cd ')) await page.locator('#workspace-command-results [role="option"]').first().waitFor();
       await command.press('Enter');
       await page.waitForFunction(expected => window.YHWH.active().cwd === expected
         && document.activeElement?.getAttribute('aria-label') === 'Workspace command'

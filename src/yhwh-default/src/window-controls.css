@@ -2,16 +2,17 @@
   -webkit-app-region: drag;
   min-height: 42px;
   height: 42px;
-  padding-inline-end: 0;
   gap: 8px;
 }
 .custom-window-frame .titlebar :is(button, input, label, select, [role='separator'], .window-controls) {
   -webkit-app-region: no-drag;
 }
+.custom-window-frame .titlebar-end { align-self: stretch; }
 .window-controls {
   display: flex;
   align-self: stretch;
   flex: none;
+  margin-inline-end: calc(-1 * var(--titlebar-padding));
 }
 .window-controls button {
   display: grid;
@@ -27,6 +28,8 @@
 }
 @media (max-width: 900px) {
   .custom-window-frame .titlebar { gap: 5px; }
-  .custom-window-frame .window-title { padding-inline: 0; }
   .custom-window-frame .energy-meter input { width: clamp(70px, 12vw, 112px); }
+}
+@media (max-width: 1040px) {
+  .custom-window-frame .window-controls { position: absolute; inset-block-start: 0; inset-inline-end: 0; height: 42px; margin: 0; }
 }

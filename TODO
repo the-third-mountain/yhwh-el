@@ -35,8 +35,8 @@ Screenshot references
 New-tab shell and etc follow-ups
 
 - Bare `cd <Tab>` completes directories in the shell. It keeps shell focus
-  even when no directory matches. Bare `ls` shows Files and focuses its list
-  when Files is already visible.
+  even when no directory matches. Bare `ls` shows and pulses Files, then
+  leaves the cursor in the shell.
 - The new-tab shell is transparent over the Wadi el-Hol artwork. The welcome
   copy and buttons fade out during shell use and return on Escape.
 - Use the user's actual `LS_COLORS` for directory and file entries in etc.
