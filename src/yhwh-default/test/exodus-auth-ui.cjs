@@ -45,6 +45,7 @@ async function verify() {
     };
     await chooseLevel(120);
     await page.locator('.welcome:visible').getByText(/No Other ΓoꞀs Before Me, No Mo!/).waitFor();
+    assert.doesNotMatch(await page.locator('.welcome:visible').innerText(), /That eye is Pharaoh’s, Mo\./);
     await page.locator('#terminal-panel').waitFor();
     await page.getByRole('status').filter({ hasText: 'Authorize Exodus in /dev/tty' }).waitFor();
     await button('/mnt').waitFor();

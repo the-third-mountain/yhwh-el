@@ -13,6 +13,7 @@ module.exports = async function checkLevels(page, screenshot) {
   const upgrade = page.locator('#upgrade-button'), dialog = page.locator('#dialog');
   const slider = page.locator('#energy');
   const levelButton = page.locator('#energy-button');
+  const openUpgrade = async () => { await levelButton.click(); await upgrade.click(); };
   const layout = () => page.evaluate(() => {
     const selectors = [
       '.titlebar .brand', '.titlebar .ld-mark', '.window-title', '#energy-button',
@@ -219,7 +220,7 @@ module.exports = async function checkLevels(page, screenshot) {
 
   assert.equal(await upgrade.innerText(), '曰');
   assert.equal(await slider.getAttribute('max'), '3');
-  await upgrade.click();
+  await openUpgrade();
   await dialog.getByRole('heading', { name: 'Upgrade to YHWH Pro!' }).waitFor();
   await dialog.getByText('Set up Stripe', { exact: true }).click();
   assert.equal(await dialog.getByRole('link', { name: /Create Payment Links/ }).isVisible(), true);
@@ -232,7 +233,7 @@ module.exports = async function checkLevels(page, screenshot) {
   assert.match(await welcome.innerText(), /Welcome to We\.[\s\S]*Welcome to 山三[\s\S]*Hey Josh/i);
   assert.doesNotMatch(await welcome.innerText(), /YHWH level/i);
   assert.deepEqual(await welcome.locator('pre').allTextContents(), [levelAt(140).poem]);
-  assert.equal(await page.locator('#file-filter').getAttribute('placeholder'), 'Filter files…');
+  assert.equal(await page.locator('#file-filter').inputValue(), '');
   assert.equal(await slider.getAttribute('max'), '4');
   const poemStyles = await welcome.locator('pre code').evaluateAll(async blocks => {
     const font = `16px ${getComputedStyle(blocks[0]).fontFamily}`;
@@ -291,5 +292,5 @@ module.exports = async function checkLevels(page, screenshot) {
   assert.equal(await unsteal.count(), 0);
   await dialog.getByRole('button', { name: 'Close dialog' }).click();
 
-  await upgrade.click(); await steal.click(); await level('yue');
+  await openUpgrade(); await steal.click(); await level('yue');
 };

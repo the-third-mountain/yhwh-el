@@ -1321,7 +1321,7 @@ function applyConfig(config) {
   $('#energy-level').textContent = level.label;
   if (level.energy < exodusEnergy && exodusAuthorization) revokeExodusAuthorization();
   renderMountButton(level);
-  $('#mode-name').textContent = level.glyph || level.label;
+  $('#mode-name').textContent = level.label;
   $('#mode-name').setAttribute('aria-label', `${levelLabel(level)}. ${samuel ? 'Sandboxed session' : 'Choose level'}`);
   const upgrade = samuel ? undefined : nextUpgrade(edition.unlocked), upgradeButton = $('#upgrade-button');
   upgradeButton.hidden = !upgrade;

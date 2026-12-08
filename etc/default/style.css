@@ -32,6 +32,7 @@ kbd { font: .8125rem monospace; padding: 2px 5px; background: var(--sidebar); bo
 .titlebar-start { gap: 8px; }
 .titlebar-end { justify-content: flex-end; gap: inherit; }
 .titlebar-end > :not(.personality) { flex-shrink: 0; }
+body:not(.is-mobile) .titlebar-end > .personality { flex: none; }
 .publisher-mark { display: grid; place-items: center; flex: none; padding: 3px 5px; color: var(--text); --ld-size: 26px; }
 .publisher-mark .ld-mark { opacity: .85; }
 .developer-mode { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 5px; padding: 4px; border-radius: 5px; color: var(--muted); font-size: .875rem; cursor: pointer; }
@@ -47,8 +48,10 @@ kbd { font: .8125rem monospace; padding: 2px 5px; background: var(--sidebar); bo
 .personality { display: flex; gap: 9px; align-items: center; min-width: 0; color: var(--muted); font-size: .875rem; white-space: nowrap; }
 #energy-button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; color: var(--muted); font: 1.2rem Phoenician, serif; }
 #energy-button:is(:hover, [aria-expanded="true"]) { color: var(--text); }
+.energy-control { display: flex; align-items: center; }
 #energy-popover { --level-width: min(420px, calc(100vw - 16px)); --level-inset: clamp(8px, var(--level-right, 8px), calc(100vw - var(--level-width) - 8px)); position: fixed; inset: auto var(--level-inset) var(--level-bottom, 48px) auto; margin: 0; width: var(--level-width); padding: 12px 16px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 9px; box-shadow: 0 6px 16px #0004; font-size: .875rem; }
 #energy-popover:popover-open { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: 14px; align-items: center; }
+.energy-value { display: grid; justify-items: end; gap: 3px; }
 #energy-level { color: var(--purple); font-weight: 600; text-align: end; }
 #energy { appearance: none; display: block; width: 100%; height: 36px; margin: 0; padding: 0; background: transparent; border: 0; cursor: pointer; }
 #energy::-webkit-slider-runnable-track { height: 6px; border-radius: 4px; background: linear-gradient(to right, var(--purple) var(--level-fill, 0%), var(--line) var(--level-fill, 0%)); }
@@ -57,7 +60,7 @@ kbd { font: .8125rem monospace; padding: 2px 5px; background: var(--sidebar); bo
 #energy::-moz-range-progress { height: 6px; border-radius: 4px; background: var(--purple); }
 #energy::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--purple); }
 #mode-name { flex: none; font: .8125rem/1.5 "YHWH Han", Inter, 'Segoe UI', system-ui, sans-serif; padding: 3px 6px; inline-size: 6.5em; color: var(--purple); }
-.mode-song-player, .mode-song-controls { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.mode-song-player, .mode-song-controls { display: flex; flex: none; align-items: center; gap: 4px; }
 #mode-song-width { display: grid; place-items: center; flex: none; width: 14px; height: 30px; border-radius: 5px; color: var(--muted); cursor: ew-resize; touch-action: none; }
 #mode-song-width:is(:hover, :focus-visible, :active) { background: var(--panel); color: var(--text); }
 #mode-song-width svg { width: 12px; height: 12px; pointer-events: none; }
@@ -66,13 +69,12 @@ kbd { font: .8125rem monospace; padding: 2px 5px; background: var(--sidebar); bo
 #mode-song-list { width: auto; padding-inline: 4px; font-family: ui-monospace, monospace; }
 #mode-song-list[aria-expanded="true"] { color: var(--purple); }
 .mode-song-player button[data-repeat] { color: var(--purple); }
-#mode-song-position { width: clamp(46px, calc(20vw - 100px), 154px); min-width: 28px; max-width: min(50vw, 640px); height: 24px; margin: 0; padding: 0; border: 0; background: none; accent-color: var(--purple); touch-action: none; }
+#mode-song-position { width: clamp(46px, calc(20vw - 100px), 154px); min-width: 28px; max-width: min(calc(50vw - 460px), 640px); height: 24px; margin: 0; padding: 0; border: 0; background: none; accent-color: var(--purple); touch-action: none; }
 #mode-song-position:disabled { opacity: .4; }
 .edition-glyph { min-width: 32px; padding: 3px 6px; color: var(--purple); font-family: "YHWH Han", system-ui, sans-serif; }
 #inbox-count { display: inline-block; inline-size: 4ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; font-variant-numeric: tabular-nums; }
 #var-button, #var-menu button { font-family: ui-monospace, monospace; }
 #mode-song[hidden] { display: grid !important; visibility: hidden; }
-#upgrade-button[hidden] { display: inline-block !important; visibility: hidden; }
 #profile-avatar { display: grid; place-items: center; padding: 0; flex: none; }
 #profile-avatar[data-profile-role="root"] img { outline: 2px solid var(--purple); outline-offset: 2px; }
 .profile-picture { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
@@ -711,6 +713,7 @@ body:not(.is-mobile) #file-list[data-view='icons'] .file-name { font-size: .8125
 @media (max-width: 1040px) {
   body:not(.is-mobile) .titlebar { height: auto; grid-template-rows: 42px auto; row-gap: 0; }
   body:not(.is-mobile) .titlebar-end { grid-column: 1 / -1; flex-wrap: wrap; min-height: 32px; }
+  #mode-song-position { max-width: min(50vw, 640px); }
 }
 @media(max-width: 900px) {
   .titlebar { gap: 8px; }

@@ -32,9 +32,7 @@
           <button id="mode-song" type="button" data-command="play-mode-song" aria-controls="mode-song-controls" hidden></button>
           <button id="mode-song-list" type="button" data-command="yhwh-songs" aria-expanded="false">/media</button>
         </div>
-        <button id="mode-name" data-command="modes">Genesis</button>
       </div>
-      <button id="upgrade-button" class="edition-glyph" data-command="upgrade" title="Upgrade to YHWH Pro!" aria-label="Upgrade to YHWH Pro!">曰</button>
       <button type="button" id="var-button" data-command="var-directory" aria-label="/var" aria-describedby="inbox-count" aria-haspopup="menu" aria-controls="var-menu" aria-expanded="false">/var<span id="inbox-count"></span></button>
       <button type="button" class="shortcut-trigger" data-command="help" data-shortcut-label="alias" aria-label="alias · Keyboard shortcuts">alias <kbd aria-hidden="true" hidden></kbd></button>
       <button id="profile-avatar" type="button" data-command="profiles" aria-label="Profiles"><img class="profile-picture" alt=""></button>
@@ -141,10 +139,14 @@
       <span id="cursor-position" hidden></span><span id="file-encoding"></span><div id="language-controls" hidden><select id="language-picker" aria-label="Syntax highlighting language"><option value="auto">Auto</option></select><button id="language-why" data-command="language-why" hidden>Why?</button></div>
       <div class="energy-control">
         <button type="button" id="energy-button" popovertarget="energy-popover" aria-label="Adjust YHWH level" aria-expanded="false" title="YHWH level">𐤉</button>
+        <button id="mode-name" data-command="modes">Genesis</button>
         <div id="energy-popover" popover>
           <label for="energy">YHWH level</label>
           <input id="energy" type="range" min="0" max="3" value="2">
-          <output id="energy-level" for="energy">Genesis</output>
+          <div class="energy-value">
+            <button type="button" id="upgrade-button" class="edition-glyph" data-command="upgrade" popovertarget="energy-popover" popovertargetaction="hide" title="Upgrade to YHWH Pro!" aria-label="Upgrade to YHWH Pro!">曰</button>
+            <output id="energy-level" for="energy">Genesis</output>
+          </div>
         </div>
       </div>
       <button type="button" id="lost-found-button" data-command="lost-found" aria-haspopup="menu" aria-controls="lost-found-menu" aria-expanded="false">lost+found</button>

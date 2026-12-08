@@ -103,10 +103,14 @@ sl() {
     assert.equal(await titlebar.getByRole('slider', { name: 'YHWH level', exact: true }).count(), 0);
     const levelButton = page.locator('.statusbar #energy-button');
     assert.equal(await levelButton.textContent(), '𐤉');
+    assert.equal(await levelButton.evaluate(button => button.nextElementSibling.id), 'mode-name');
+    assert.equal(await titlebar.locator('#mode-name, #upgrade-button').count(), 0);
     await levelButton.click();
     const levelSlider = page.getByRole('slider', { name: 'YHWH level', exact: true });
     await levelSlider.waitFor();
     assert.equal(await page.locator('#energy-level').textContent(), await levelSlider.getAttribute('aria-valuetext'));
+    assert.ok(await page.locator('#upgrade-button').evaluate(button => button.getBoundingClientRect().bottom
+      <= button.nextElementSibling.getBoundingClientRect().top));
     assert.equal(await levelSlider.evaluate(slider => {
       const bounds = slider.getBoundingClientRect();
       return bounds.width >= 200 && slider.labels[0].getBoundingClientRect().right < bounds.left
