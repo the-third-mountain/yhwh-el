@@ -66,6 +66,7 @@ kbd { font: .8125rem monospace; padding: 2px 5px; background: var(--sidebar); bo
 .profile-setting .profile-picture { width: 44px; height: 44px; }
 .profile-setting strong { margin-inline-end: auto; }
 .tab-strip { height: 39px; min-height: 39px; display: flex; align-items: center; background: var(--sidebar); border-bottom: 1px solid var(--line); padding: 0 8px 0 calc(var(--ribbon-width) + 4px); gap: 6px; }
+.tab-namespace { flex: none; padding-inline: 5px; color: var(--muted); font: .75rem ui-monospace, monospace; }
 .tab-strip > [data-command="new-tab"] { cursor: default; }
 #tabs, #binnamon-tabs { display: flex; min-width: 0; overflow: auto; scrollbar-width: none; gap: 3px; }
 #tabs::-webkit-scrollbar, #binnamon-tabs::-webkit-scrollbar { display: none; }

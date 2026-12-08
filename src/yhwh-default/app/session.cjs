@@ -505,7 +505,12 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     samuel = await isSamuelRuntime();
     await fs.mkdir(profile, { recursive: true });
     await Promise.all(['bin', 'lib', 'etc'].map(name => fs.mkdir(path.join(userDirectory(), name), { recursive: true })));
-    if (process.platform !== 'win32') await initPrefix(userPrefix()).catch(error => process.stderr.write(`yhwh: ${error.message}\n`));
+    const reportPrefixError = error => process.stderr.write(`yhwh: ${error.message}\n`);
+    if (process.platform !== 'win32') await initPrefix(userPrefix()).catch(reportPrefixError);
+    if (interfaceName === 'default' || three) {
+      await readDefinitionPrefix().then(prefix => process.platform === 'win32' || prefix !== userPrefix() ? initPrefix(prefix) : undefined)
+        .catch(reportPrefixError);
+    }
     const terminalAppearance = nativeDirectory ? null : await ghosttyAppearance();
     if (terminalAppearance?.fontSize) configOptions.terminalFontSize = String(terminalAppearance.fontSize);
     const configured = await defaultDirectory();

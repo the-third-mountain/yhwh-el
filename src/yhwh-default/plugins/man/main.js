@@ -9,7 +9,7 @@ const topics = [
   ['@', 'Working bookmark', 'Type @ and a named place. Enter goes there and sets @. Type @ by itself and press Enter to return to your bookmark.'],
   ['+', 'Shell aliases', 'Type + in an empty tab to add a Bash alias to ~/.bshrc.'],
   ['cp mv rm', 'File transfers', 'Select one or more rows in Files. Use the transfer buttons across the top. Press cp to stage a copy or mv to stage a move. Browse to the destination, then press the same button again. Confirm the destination for mv. Pressing the armed button in its source folder cancels it.\n\nPress rm and confirm to send the selected items to Trash.'],
-  ['bin lib etc', 'Definitions and pipes', `Open Files and use $PREFIX to choose the installation directory. The bin, lib, and etc buttons beneath it write files into that prefix. Pipe text into the same tools from the Shell prompt.
+  ['bin lib etc', 'Prefix directories and pipes', `Use $PREFIX in the bottom panel to choose the installation directory. Choose bin, lib, or etc beside it to browse that directory in Files. Ctrl+click opens it in a new tab. To create files, use App actions or pipe text from the Shell prompt.
 
 /pipe echo 'echo hello' | bin pipe-hello
 /pipe echo 'message = "hello"' | lib python pipe_hello.py

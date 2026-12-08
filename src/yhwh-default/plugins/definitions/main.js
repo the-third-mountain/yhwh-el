@@ -35,10 +35,9 @@ export default function installDefinitions(app) {
   const prefixSubmit = prefixForm.querySelector('[type="submit"]'), prefixError = prefixForm.querySelector('[role="alert"]');
   let kind, origin, pending = false, destination, openRequest = 0;
   const css = app.injectCSS(`
-    .file-definition-layout { display: flex; flex: 1; min-height: 0; min-width: 0; }
-    .file-definition-layout > #file-list { min-width: 0; }
-    .file-definition-rail { display: flex; flex: none; flex-direction: column; align-items: stretch; gap: 5px; padding: 4px; overflow: auto; }
-    .file-definition-rail button { padding: 3px 4px; min-height: 30px; font: 600 .7rem ui-monospace, monospace; color: var(--muted); background: var(--rail); }
+    .statusbar .prefix-settings, .statusbar .prefix-directories { flex: none; }
+    .statusbar .prefix-directories { display: flex; gap: 2px; border-inline-start: 1px solid var(--line); padding-inline-start: 8px; }
+    .statusbar .prefix-settings, .statusbar .prefix-directories button { font: 600 .75rem ui-monospace, monospace; color: var(--muted); }
     #workspace-definitions { width: min(540px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; padding: 16px; border: 1px solid var(--line); border-radius: 10px; color: var(--text); background: var(--panel); }
     #workspace-definitions::backdrop { background: #0004; }
     #workspace-definitions h2 { margin: 0; font-size: 1rem; }
@@ -58,6 +57,19 @@ export default function installDefinitions(app) {
 
   const readPrefix = tab => preview ? preview.readDefinitionPrefix(tab) : call('shell:prefix', tab.id, 'definitions-prefix');
   const setPrefix = (tab, value) => preview ? preview.saveDefinitionPrefix(tab, value) : call('shell:prefix', tab.id, 'set-definitions-prefix', value);
+
+  async function browse(type, newTab = false) {
+    const tab = host()?.active();
+    if (!tab || !Object.hasOwn(types, type)) return;
+    const prefix = await readPrefix(tab);
+    const path = prefix.replace(/[/\\]$/, '') + '/' + type;
+    const entry = await call('path:stat', path).catch(error => {
+      if (!error.message.includes('ENOENT')) throw error;
+      throw new Error(`${displayPrefix(path)} does not exist.`);
+    });
+    if (!entry.directory) throw new Error(`${displayPrefix(path)} is not a directory.`);
+    await app.showFilesAt(entry.path, { tab, newTab });
+  }
 
   async function create(type, { name, language = 'bash', content, tab = host()?.active() } = {}) {
     if (!Object.hasOwn(types, type)) throw new Error('Choose bin, lib, or etc.');
@@ -187,37 +199,44 @@ export default function installDefinitions(app) {
     finally { pending = prefixSubmit.disabled = prefixInput.disabled = cancel.disabled = false; }
   };
 
-  const api = { create, open, openPrefix };
+  const api = { create, open, openPrefix, browse };
   function expose() { if (host()) host().definitionFiles = api; }
   expose();
   window.addEventListener('yhwh:ready', expose, { once: true });
-  const list = document.querySelector('#files #file-list');
-  const layout = document.createElement('div'), rail = document.createElement('nav');
-  layout.className = 'file-definition-layout';
-  rail.className = 'file-definition-rail';
-  rail.setAttribute('aria-label', 'Prefix files');
-  if (list) {
-    list.before(layout);
-    layout.append(rail, list);
-  }
-  function addButton(id, label, name, implementation, run) {
+  const directories = document.createElement('nav');
+  directories.className = 'prefix-directories';
+  directories.setAttribute('aria-label', 'Prefix directories');
+  function makeButton(id, label, title) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = label;
-    button.title = name;
-    button.setAttribute('aria-label', name);
     button.dataset.command = id;
-    rail.append(button);
-    return app.addCommand({ id, name, implementation, run });
+    button.textContent = label;
+    button.title = title;
+    return button;
   }
-  const removers = [addButton('define-prefix', '$PREFIX', 'Set installation prefix', 'definitionFiles.openPrefix()', openPrefix),
-    ...Object.entries(types).map(([type, { title, call: implementation }]) => addButton(`define-${type}`, type, title, implementation, () => open(type)))];
+  const settings = makeButton('define-prefix', '$PREFIX', 'Set installation prefix');
+  settings.className = 'prefix-settings';
+  settings.setAttribute('aria-label', settings.title);
+  const removers = [app.addCommand({ id: 'define-prefix', name: settings.title, implementation: 'definitionFiles.openPrefix()', run: openPrefix })];
+  for (const [type, { title, call: implementation }] of Object.entries(types)) {
+    const id = `browse-prefix-${type}`, name = `Open $PREFIX/${type} in Files`;
+    const button = makeButton(id, type, `${name} · Ctrl+click opens a new tab`);
+    button.onclick = event => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      event.stopPropagation();
+      browse(type, true).catch(error => app.notice(report(error)));
+    };
+    directories.append(button);
+    removers.push(app.addCommand({ id, name, implementation: `definitionFiles.browse(${JSON.stringify(type)})`, run: () => browse(type) }));
+    removers.push(app.addCommand({ id: `define-${type}`, name: title, implementation, run: () => open(type) }));
+  }
+  document.querySelector('.statusbar')?.prepend(settings, directories);
   return () => {
     if (host()?.definitionFiles === api) delete host().definitionFiles;
     window.removeEventListener('yhwh:ready', expose);
     for (const remove of removers) remove();
-    if (layout.contains(list)) layout.before(list);
-    layout.remove();
+    settings.remove(); directories.remove();
     dialog.remove(); css();
   };
 }

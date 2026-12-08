@@ -1280,6 +1280,15 @@ async function navigate(directory, tab = active(), history = true, focusFiles = 
   emit('navigate', { id: tab.id, cwd: tab.cwd });
 }
 const navigateFiles = (directory, tab = active(), history = true) => navigate(directory, tab, history, true);
+async function showFilesAt(directory, { tab = active(), newTab: separate = false } = {}) {
+  if (!tabs.includes(tab)) return;
+  const root = tab.worldRoot || tab.systemRoot;
+  if (separate || (root && !withinPath(directory, root))) tab = await newTab(directory);
+  else await navigateFiles(directory, tab);
+  if (tab !== active()) tab.showFiles = true;
+  else if (visible($('#files'))) focusFileManager();
+  else await focusWorkspacePane('files');
+}
 async function moveDirectoryHistory(offset) {
   const tab = active(), index = tab.historyIndex + offset;
   const directory = tab.history[index];
@@ -2628,7 +2637,7 @@ addFocusView({ id: 'yhwh-song-video', title: 'YHWH song video', mount(host, { tr
   return () => { video.pause(); video.removeAttribute('src'); video.load(); };
 } });
 function pluginAPI() {
-  return { words, notice, editWords, addCommand, addPanel, movePanel, addFocusView, showFocusView, openFile, navigate, showEternal, addName: options => names.add(options), address, currentLevel, getFocus: () => ({ id: active().id, cwd: active().cwd, file: active().file?.path }), getEditor: () => active()?.editor,
+  return { words, notice, editWords, addCommand, addPanel, movePanel, addFocusView, showFocusView, openFile, navigate, showFilesAt, showEternal, addName: options => names.add(options), address, currentLevel, getFocus: () => ({ id: active().id, cwd: active().cwd, file: active().file?.path }), getEditor: () => active()?.editor,
     interface: boot.interface, workspaceCommandStreams: boot.workspaceCommandStreams, workspaceCommandDirectory: boot.workspaceCommandDirectory, pageItem,
     createCitation: verseUI.createCitation, showVerse: verseUI.browse,
     on(name, callback) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(callback); return () => listeners.get(name).delete(callback); },
@@ -3941,11 +3950,7 @@ for (const [selector, area] of [['#navigation-area', 'left'], ['#right-panels', 
     settings,
     navigationKey: event => navigationKey(event, boot.capabilities?.terminal === false || active().terminalMode !== 'initial' ? 'document' : 'terminal'),
   });
-  installLogos(window.YHWH, { mobile: boot.interface === 'mobile', call, modal, openBin: async (tab, directory) => {
-    if (!withinPath(directory, tab.worldRoot || tab.systemRoot)) tab = await newTab(directory);
-    tab.showFiles = true;
-    await navigateFiles(directory, tab);
-  } });
+  installLogos(window.YHWH, { mobile: boot.interface === 'mobile', call, modal, openBin: (tab, directory) => showFilesAt(directory, { tab }) });
   window.dispatchEvent(new Event('yhwh:ready'));
   if (boot.interface === 'three') {
     try { const { install } = await import(boot.effectsURL); window.YHWH.three = install(window.YHWH); }
