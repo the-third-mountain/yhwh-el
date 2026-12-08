@@ -20,7 +20,15 @@ async function verify(interfaceName) {
     await Promise.all(['bin', 'lib', 'etc'].map(name => fs.mkdir(path.join(place, name))));
     await Promise.all(['diary', 'photos'].map(name => fs.mkdir(path.join(life, name))));
     await fs.mkdir(reached, { recursive: true });
-    await fs.writeFile(path.join(home, '.bashrc'), "declare -A dirs=([life]='~/life-files')\nCDPATH=\"$HOME/search-root\"\n");
+    await fs.writeFile(path.join(home, '.bashrc'), `declare -A dirs=([life]='~/life-files')
+CDPATH="$HOME/search-root"
+sl() {
+  [[ -t 1 && $TERM == xterm-256color ]] || return 63
+  printf '\\033[?1049h\\033[4;5HLOCOMOTIVE'
+  if [[ $1 == -F ]]; then sleep 20; else sleep 2; fi
+  printf '\\033[?1049l'
+}
+`);
     const rootBashrc = path.join(home, 'root-bashrc');
     await fs.writeFile(rootBashrc, '');
     const manuals = path.join(home, '.global', 'etc', 'man', 'man1');
@@ -79,7 +87,9 @@ async function verify(interfaceName) {
     assert.equal(await etc.textContent(), '/etc');
     await etc.click();
     await page.getByRole('heading', { name: '/etc', exact: true }).waitFor();
-    await page.keyboard.press('Escape');
+    await page.getByLabel(/Shell cursor/).selectOption('block');
+    await page.getByRole('button', { name: 'Save settings', exact: true }).click();
+    await page.locator('#dialog').waitFor({ state: 'hidden' });
     const titlebar = page.locator('.titlebar');
     const media = titlebar.getByRole('button', { name: '/media', exact: true });
     await media.click();
@@ -200,7 +210,9 @@ async function verify(interfaceName) {
     assert.equal(await typeSize(sh), await typeSize(rail.locator('[data-command="toggle-files"]')));
     await sh.click();
     await dock.waitFor();
-    assert.equal(await dock.locator('.workspace-command-prompt').textContent(), '$');
+    assert.equal(await dock.locator('.workspace-command-prompt').isVisible(), false);
+    assert.equal(await command.getAttribute('data-cursor'), 'block');
+    assert.equal(await command.evaluate(element => getComputedStyle(element).getPropertyValue('caret-shape')), 'block');
     assert.equal(await command.getAttribute('placeholder'), null);
     assert.equal(await dock.getByRole('button', { name: 'Close shell prompt' }).count(), 0);
     assert.equal(await page.locator('#terminal-panel').isVisible(), false);
@@ -272,7 +284,7 @@ async function verify(interfaceName) {
     assert.equal(await command.inputValue(), 'c ');
     await page.waitForFunction(async value => (await window.yhwh.call('shell:prefix', window.YHWH.active().id, 'cdpath')).includes(value), cdpath);
     await command.fill('c from-cd');
-    await dock.getByRole('option', { name: /^from-cdpath / }).waitFor();
+    assert.equal(await dock.getByRole('option').count(), 0);
     await command.press('Enter');
     await page.waitForFunction(directory => window.YHWH.active().cwd === directory, reached);
     await page.evaluate(dir => window.YHWH.navigate(dir), working);
@@ -301,12 +313,13 @@ async function verify(interfaceName) {
     await page.keyboard.press('c');
     await dock.waitFor();
     await command.pressSequentially(' lif');
+    assert.equal(await dock.getByRole('option').count(), 0);
     await command.press('Tab');
     await page.waitForFunction(() => document.querySelector('.workspace-command-input input')?.value === 'c life');
     assert.equal(await command.evaluate(input => input === document.activeElement), true);
-    await dock.getByRole('option', { name: /^life ~\/life-files$/ }).waitFor();
+    assert.equal(await dock.getByRole('option').count(), 0);
     await command.press('Tab');
-    assert.equal(await command.inputValue(), 'c life/');
+    await page.waitForFunction(() => document.querySelector('.workspace-command-input input')?.value === 'c life/');
     await dock.getByRole('option', { name: /^diary / }).waitFor();
     await command.press('Tab');
     assert.equal(await command.inputValue(), 'c life/');
@@ -376,6 +389,8 @@ async function verify(interfaceName) {
     await command.fill("printf 'first\\n'; sleep 1.5; printf 'second\\n' >&2");
     await command.press('Enter');
     await output.getByText('first', { exact: true }).waitFor();
+    assert.equal(await dock.getByRole('button', { name: 'Stop', exact: true }).count(), 0);
+    assert.equal(await output.evaluate(area => getComputedStyle(area).outlineStyle), 'none');
     assert.equal(await output.getByText('second', { exact: true }).count(), 0);
     await output.locator('.stderr', { hasText: 'second' }).waitFor();
     assert.equal(await page.locator('#terminal-panel').isVisible(), false);
@@ -410,11 +425,29 @@ async function verify(interfaceName) {
     await dock.getByRole('status').filter({ hasText: 'Stopped' }).waitFor();
     assert.doesNotMatch(await output.locator('pre').textContent(), /escaped/);
 
+    if (await page.evaluate(() => Boolean(window.YHWH.mountWorkspaceCommandScreen))) {
+      const train = output.locator('.workspace-command-screen .xterm-rows');
+      await command.fill('sl');
+      await command.press('Enter');
+      await train.getByText('LOCOMOTIVE', { exact: true }).waitFor();
+      assert.equal(await page.locator('#terminal-panel').isVisible(), false);
+      await output.waitFor({ state: 'hidden' });
+      assert.equal(await command.inputValue(), '');
+      await command.fill('sl -F');
+      await command.press('Enter');
+      await train.getByText('LOCOMOTIVE', { exact: true }).waitFor();
+      await output.press('Control+c');
+      await dock.getByRole('status').filter({ hasText: 'Stopped' }).waitFor();
+      await output.waitFor({ state: 'hidden' });
+    }
+
     await command.fill('@cod');
+    assert.equal(await dock.getByRole('option').count(), 0);
+    await command.press('Tab');
     await page.getByRole('option', { name: /@code-place/ }).waitFor();
     await command.press('Tab');
     assert.equal(await command.inputValue(), '@code-place');
-    await page.getByRole('option', { name: /@code-place/ }).waitFor();
+    assert.equal(await dock.getByRole('option').count(), 0);
     await command.press('Enter');
     await page.waitForFunction(place => window.YHWH.active().cwd === place && window.YHWH.active().anchor === place, place);
     await page.evaluate(dir => window.YHWH.navigate(dir), working);

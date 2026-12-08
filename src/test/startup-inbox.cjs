@@ -17,7 +17,11 @@ module.exports = async function checkStartupInbox(page, screenshots) {
   const run = name => page.evaluate(name => window.YHWH.run(name), name);
   const open = id => page.locator(`[data-mail="${id}"]`).click({ position: { x: 32, y: 18 } });
   const back = () => page.locator('[data-mail-back]').click();
-  const inbox = page.locator('[data-command="inbox"]:visible').first();
+  const clickInbox = async () => {
+    await page.getByRole('button', { name: '/var', exact: true }).click();
+    const role = await page.locator('body').evaluate(body => body.classList.contains('is-mobile')) ? 'button' : 'menuitem';
+    await page.getByRole(role, { name: '/var/mail', exact: true }).click();
+  };
   const letters = ['house', 'night-deck', 'night-runway', 'night-keyboard'].map(id => ({ id, read: false, at: start - letterInterval }));
   letters[0].verse = 'Genesis 18:3';
   await page.clock.install({ time: start });
@@ -64,9 +68,9 @@ module.exports = async function checkStartupInbox(page, screenshots) {
   assert.equal(state.mailUse.modeActions[level], 1);
 
   await page.clock.setSystemTime(start + 4 * letterInterval);
-  for (let index = 1; index < modeActions[0] - 1; index++) await inbox.click();
+  for (let index = 1; index < modeActions[0] - 1; index++) await clickInbox();
   assert.equal((await readState()).letters.length, letters.length + 2);
-  await inbox.click();
+  await clickInbox();
   assert.equal((await readState()).letters.length, letters.length + 3);
 
   state = await readState();
@@ -77,7 +81,7 @@ module.exports = async function checkStartupInbox(page, screenshots) {
   await page.clock.runFor(15000);
   assert.equal((await readState()).mailUse.activeMs, beforeIdle.mailUse.activeMs);
   assert.equal((await readState()).letters.length, letters.length + 3);
-  await inbox.click();
+  await clickInbox();
   await page.clock.runFor(30000);
   state = await readState();
   assert.ok(state.mailUse.activeMs >= lifetimeMinutes[0] * 60_000);

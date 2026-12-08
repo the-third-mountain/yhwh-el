@@ -41,6 +41,7 @@ const { desktopRecording } = require('../../lib/desktop-recording.cjs');
 const { unavailableCredentials } = require('../../lib/house-setup.cjs');
 const connectBinnamon = require('./binnamon.cjs');
 const nativeTerminals = require('./native-terminals.cjs');
+const workspaceScreen = require('./workspace-screen.cjs');
 
 const root = path.join(__dirname, '..');
 const worlds = require('./worlds.cjs');
@@ -323,11 +324,12 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     return { cwd, directory, config, env };
   }
 
-  async function runWorkspaceCommand(focus, id, source) {
+  async function runWorkspaceCommand(focus, id, source, screenRequest) {
     if (typeof id !== 'string' || !id || id.length > 128 || workspaceJobs.has(id) || terminals.has(id)) {
       throw new Error('Invalid command ID.');
     }
     if ([...workspaceJobs.values()].some(job => job.owner === focus.id)) throw new Error('Stop the running command first.');
+    const screen = screenRequest === undefined ? null : workspaceScreen.dimensions(host, source, screenRequest);
     const controller = new AbortController();
     workspaceJobs.set(id, { owner: focus.id, controller });
     try {
@@ -336,7 +338,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       const name = path.parse(file).name;
       const captureDirectory = /^(?:ba|da|a|k|mk|z)?sh$/.test(name);
       // Report cwd separately so a pager sees the shell's original stdout and stderr.
-      const reportDirectory = `
+      const reportDirectory = screen ? '' : `
         __yhwh_status=$?
         command printf '%s\\0' "$PWD" >&3
         exit "$__yhwh_status"
@@ -355,10 +357,12 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
         ${reportDirectory}
       `, 'yhwh-commands', source, path.join(paths.root, 'src/tools/prefix-shell.cjs'), process.env.YHWH_NODE || 'node', paths.etc('shell', 'home-rc')];
       if (/^(powershell|pwsh)$/i.test(name)) args = ['-NoLogo', '-NonInteractive', '-Command', source];
-      const result = await keys.program(file, args, { cwd, env: { ...process.env, ...env, TERM: 'dumb', PWD: cwd,
-        OLDPWD: focus.previousCwd || '' },
+      const environment = { ...process.env, ...env, PWD: cwd, OLDPWD: focus.previousCwd || '' };
+      const onData = (stream, data) => send('terminal', { type: 'workspace-stdout', id, stream, data });
+      if (screen) return await workspaceScreen.run(host, { file, args, cwd, env: environment, screen }, controller.signal, onData);
+      const result = await keys.program(file, args, { cwd, env: { ...environment, TERM: 'dumb' },
         timeout: 0, signal: controller.signal, captureDirectory,
-        onData: (stream, data) => send('terminal', { type: 'workspace-stdout', id, stream, data }),
+        onData,
       });
       if (result.directory === cwd) delete result.directory;
       return result;
@@ -517,7 +521,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     host.on('error', error => send('terminal', { type: 'error', message: error.message }));
     host.on('exit', code => { if (!quitting) send('terminal', { type: 'error', message: ui("terminal-process-exited-restart-the-app-to-start", code) }); });
     host.on('message', async message => {
-      if (message.type === 'activity') return;
+      if (message.type === 'activity' || message.workspaceScreen) return;
       const focus = focuses.get(terminals.get(message.id));
       if (systemTerminals?.receive(message)) return;
       terminalEvent(message);
@@ -535,7 +539,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       loaded = true;
       const opening = reloadOpening || initial;
       reloadOpening = undefined;
-      return { root, interface: interfaceName, workspaceCommandStreams: true, workspaceCommandDirectory: true, binnamon: Boolean(binnamon), nativeTerminal: Boolean(nativeDirectory), externalTerminal: Boolean(systemTerminals), samuel, uid: process.geteuid?.(), profileRole: await elevated() ? 'root' : 'user', effectsURL: three && effects ? pathToFileURL(effects).href : null, initial: opening, defaultDirectory: configured, pending: pendingOpens.splice(0), words: JSON.parse(await fs.readFile(require('../../lib/paths.cjs').etc('default', 'words.json'), 'utf8')), home: os.homedir(), platform: process.platform, terminalAppearance, song: modeSongs.state() };
+      return { root, interface: interfaceName, workspaceCommandStreams: true, workspaceCommandDirectory: true, workspaceCommandScreen: workspaceScreen.available(host), binnamon: Boolean(binnamon), nativeTerminal: Boolean(nativeDirectory), externalTerminal: Boolean(systemTerminals), samuel, uid: process.geteuid?.(), profileRole: await elevated() ? 'root' : 'user', effectsURL: three && effects ? pathToFileURL(effects).href : null, initial: opening, defaultDirectory: configured, pending: pendingOpens.splice(0), words: JSON.parse(await fs.readFile(require('../../lib/paths.cjs').etc('default', 'words.json'), 'utf8')), home: os.homedir(), platform: process.platform, terminalAppearance, song: modeSongs.state() };
     });
     handle('binnamon:sync', (layout, action) => binnamon ? binnamon.sync(layout, action) : null);
     handle('avatar:get', pictures);
@@ -655,10 +659,10 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       if (action === 'change') return changeLoginShell(request);
       throw new Error('Unknown Terminal setting.');
     });
-    handle('terminal:run', async (id, source, capture) => {
+    handle('terminal:run', async (id, source, capture, screen) => {
       const focus = focuses.get(id);
       if (typeof source !== 'string' || !source.trim() || source.includes('\0') || Buffer.byteLength(source) > 16000) throw new Error('Enter a shell command up to 16 KB.');
-      if (capture !== undefined && focus) return runWorkspaceCommand(focus, capture, source);
+      if (capture !== undefined && focus) return runWorkspaceCommand(focus, capture, source, screen);
       if (!focus?.terminalId) throw new Error('Open this tab’s shell first.');
       sendTerminal({ type: 'run', id: focus.terminalId, source });
     });

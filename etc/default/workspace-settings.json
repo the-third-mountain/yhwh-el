@@ -9,6 +9,7 @@
     "pdf_open": { "label": "Open PDFs", "description": "Choose once for all PDFs, or ask each time.", "choices": { "ask": "Ask each time", "preview": "Preview here", "external": "System app" } }
   },
   "terminal": {
+    "workspace_shell_cursor": { "label": "Shell cursor", "description": "Cursor shape in the new-tab shell.", "choices": { "ibeam": "I-beam", "block": "Block" } },
     "terminal": { "label": "Show terminal at startup", "description": "Open new tabs with the shell visible.", "type": "boolean" },
     "shell_first": { "label": "Focus shell at startup", "description": "Start typing in the shell when it opens with a new tab.", "type": "boolean" }
   },

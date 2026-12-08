@@ -10,6 +10,7 @@ const { hasTerminalTasks } = require('../../lib/terminal-activity.cjs');
 const { root, etc, completion } = require('../../lib/paths.cjs');
 const sessions = new Map();
 const send = message => { if (process.connected) process.send(message); };
+const programEvent = (program, message) => send(program?.workspaceScreen ? { ...message, workspaceScreen: true } : message);
 const localHosts = new Set(['', 'localhost', os.hostname().toLowerCase()]);
 
 function reportDirectory(session, cwd) {
@@ -71,7 +72,7 @@ function start({ id, cwd, env = {}, program, terminal: native }) {
       args = ['-i'];
     }
     terminal = pty.spawn(file, args, { cwd, env: environment, name: environment.TERM,
-      cols: native?.cols || 100, rows: native?.rows || 25 });
+      cols: program?.workspaceScreen?.cols || native?.cols || 100, rows: program?.workspaceScreen?.rows || native?.rows || 25 });
   } catch (error) {
     if (temporary) fs.rmSync(temporary, { recursive: true, force: true });
     throw error;
@@ -82,7 +83,7 @@ function start({ id, cwd, env = {}, program, terminal: native }) {
   }
   sessions.set(id, session);
   terminal.onData(data => {
-    send({ type: 'data', id, data });
+    programEvent(program, { type: 'data', id, data });
     if (program) return;
     session.tail = (session.tail + data).slice(-32768);
     // OSC can end with BEL or ST. Never consume a second OSC as part of cwd
@@ -122,8 +123,15 @@ function start({ id, cwd, env = {}, program, terminal: native }) {
   terminal.onExit(({ exitCode, signal }) => {
     if (temporary) fs.rmSync(temporary, { recursive: true, force: true });
     sessions.delete(id);
-    send({ type: 'exit', id, code: exitCode || (signal ? 128 + signal : 0) });
+    programEvent(program, { type: 'exit', id, code: exitCode || (signal ? 128 + signal : 0) });
   });
+}
+
+function stopTerminal(session) {
+  if (session.program?.workspaceScreen && process.platform !== 'win32') {
+    try { process.kill(-session.terminal.pid, 'SIGKILL'); return; } catch {}
+  }
+  session.terminal.kill();
 }
 
 function changeDirectory(session, cwd) {
@@ -180,7 +188,7 @@ process.on('message', async message => {
     if (!session) return;
     if (message.type === 'write') { if (/[\r\n]/.test(message.data)) session.ready = false; session.terminal.write(message.data); }
     if (message.type === 'resize') session.terminal.resize(Math.max(2, Math.min(500, message.cols)), Math.max(2, Math.min(200, message.rows)));
-    if (message.type === 'close') session.terminal.kill();
+    if (message.type === 'close') stopTerminal(session);
     if (session.program) return;
     if (message.type === 'cd') changeDirectory(session, message.cwd);
     if (message.type === 'anchor') {
@@ -193,8 +201,8 @@ process.on('message', async message => {
       flush(session);
     }
   } catch (error) {
-    send({ type: 'error', id: message.id, message: error.message });
-    if (message.type === 'start' && (message.program || message.terminal)) send({ type: 'exit', id: message.id, code: 1 });
+    programEvent(message.program, { type: 'error', id: message.id, message: error.message });
+    if (message.type === 'start' && (message.program || message.terminal)) programEvent(message.program, { type: 'exit', id: message.id, code: 1 });
   }
 });
 
@@ -216,7 +224,7 @@ const timer = setInterval(() => {
 process.on('disconnect', () => {
   clearInterval(timer);
   for (const session of sessions.values()) {
-    session.terminal.kill();
+    stopTerminal(session);
     if (session.temporary) fs.rmSync(session.temporary, { recursive: true, force: true });
   }
   process.exit();

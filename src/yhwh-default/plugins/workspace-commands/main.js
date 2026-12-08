@@ -13,7 +13,7 @@ const commands = [
 ];
 const shellExamples = new Map([
   ['cd', 'Change the shell directory'], ['grep', 'Match text'], ['find', 'Find files'], ['sed', 'Transform text'], ['git', 'Work with a repository'],
-  ['gits', 'List Git repositories'], ['makes', 'Find Makefiles'], ['lord', 'Run Lord'],
+  ['gits', 'List Git repositories'], ['makes', 'Find Makefiles'], ['lord', 'Run Lord'], ['sl', 'Watch a steam locomotive'],
 ]);
 const lower = value => value.toLocaleLowerCase();
 const parts = path => path.split('/').filter(Boolean);
@@ -181,16 +181,12 @@ export default function installWorkspaceCommands(app) {
   input.setAttribute('aria-autocomplete', 'list');
   input.setAttribute('aria-controls', 'workspace-command-results');
   input.setAttribute('aria-expanded', 'false');
-  const stop = element('button', 'Stop');
-  stop.type = 'button';
-  stop.hidden = true;
-  stop.onclick = () => stopCommand();
   const prompt = element('span');
   prompt.className = 'workspace-command-prompt';
   prompt.setAttribute('aria-hidden', 'true');
   const header = element('div');
   header.className = 'workspace-command-input';
-  header.append(prompt, input, stop);
+  header.append(prompt, input);
   const palette = { ...results('workspace-command-results'), input };
   const output = element('div');
   output.className = 'workspace-command-output';
@@ -263,11 +259,10 @@ export default function installWorkspaceCommands(app) {
     .workspace-command-prompt { max-width: 58%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--purple); }
     .workspace-command-input input { width: 0; flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); padding: .45em 0; font: inherit; }
     .workspace-command-input input:focus { outline: 0; }
-    .workspace-command-input button { border: 0; background: transparent; color: var(--muted); }
     .workspace-command-surface[data-docked] .workspace-command-input { font-size: clamp(1.75rem, 4vw, 3.25rem); }
+    .workspace-command-surface[data-docked] .workspace-command-prompt { display: none; }
+    .workspace-command-surface[data-docked] input[data-cursor='block'] { caret-shape: block; }
     .workspace-command-surface[data-docked] input[role='combobox'] { padding-block: .22em; }
-    .workspace-command-surface[data-docked]:not(:has(.workspace-command-output:not([hidden]), .workspace-matches:not(:empty), .workspace-command-alias:not([hidden])))
-      .workspace-command-input:not(:hover) button:not(:focus-visible) { opacity: 0; }
     .workspace-matches { display: grid; align-content: start; gap: 2px; max-height: min(42vh, 355px); overflow-y: auto; margin-block: 6px; }
     .workspace-matches:empty { display: none; }
     .workspace-command-surface[data-docked] .workspace-matches[data-output] { max-height: none; flex: 1; }
@@ -278,8 +273,9 @@ export default function installWorkspaceCommands(app) {
     .workspace-command-hint { margin: 6px 0; min-height: 1.4em; }
     .workspace-command-hint:empty { display: none; }
     .workspace-command-output { min-height: 0; overflow: auto; max-height: 44vh; }
-    .workspace-command-output:focus-visible { outline-offset: -1px; }
+    .workspace-command-output:focus-visible { outline: none; }
     .workspace-command-surface[data-docked] .workspace-command-output { flex: 1; max-height: none; }
+    .workspace-command-screen { height: 100%; min-height: 160px; overflow: hidden; color: var(--text); }
     .workspace-command-output pre { margin: 0; padding: 8px 0; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; font: .91rem/1.5 ui-monospace, monospace; }
     .workspace-command-output .stderr { color: var(--danger); }
     .workspace-command-alias { width: min(420px, 100%); padding-block: 8px; }
@@ -393,6 +389,8 @@ export default function installWorkspaceCommands(app) {
     return aliases;
   }
 
+  function places(current) { return locationPromise ||= namedPlaces(current); }
+
   function resolveDirectory(value, cwd, aliases) {
     if (value.startsWith('/') || /^[a-z]:[\\/]/i.test(value)) return value;
     let key = value;
@@ -410,7 +408,7 @@ export default function installWorkspaceCommands(app) {
       : !/^(?:[/~@]|\.{1,2}(?:\/|$)|[a-z]:[\\/])/i.test(query);
     const cdpath = relative ? (preview?.cdpath ? preview.cdpath(current) : call('shell:prefix', current.id, 'cdpath'))
       .catch(() => host()?.workspaceCdpath?.(current)).catch(() => []) : [];
-    const namesForPath = shell ? new Map(expandHome ? [['~', host()?.initial?.home]] : []) : locationPromise;
+    const namesForPath = shell ? new Map(expandHome ? [['~', host()?.initial?.home]] : []) : places(current);
     const [aliases, configuredRoots] = await Promise.all([namesForPath, cdpath]);
     const directory = prefix ? resolveDirectory(prefix, current.cwd, aliases) : current.cwd;
     const named = prefix && [...aliases.keys()].some(key => key !== '' && prefix.startsWith(key + '/') && aliases.get(key));
@@ -537,11 +535,18 @@ export default function installWorkspaceCommands(app) {
       output.replaceChildren(job.transcript);
       output.scrollTop = job.follow ? output.scrollHeight : 0;
     }
-    stop.hidden = !job?.running || !job.shell || !streaming;
   }
 
   function appendOutput(job, stream, data) {
     if (!data) return;
+    if (job.screen) {
+      const codes = (job.screenTail || '') + data;
+      job.alternateScreen ||= codes.includes('\x1b[?1049h');
+      job.screenRestored ||= job.alternateScreen && codes.includes('\x1b[?1049l');
+      job.screenTail = codes.slice(-7);
+      job.display?.write(data);
+      return;
+    }
     const last = job.transcript.lastElementChild;
     if (last?.className === stream) last.firstChild.appendData(data);
     else {
@@ -552,7 +557,7 @@ export default function installWorkspaceCommands(app) {
     if (job.follow && job.transcript.parentNode === output) output.scrollTop = output.scrollHeight;
   }
 
-  async function runJob(source, shell, execute) {
+  async function runJob(source, shell, execute, screen = false) {
     const current = tab;
     source = source.trim();
     if (!source || !current) return;
@@ -560,28 +565,44 @@ export default function installWorkspaceCommands(app) {
     if (running?.running) { hint.textContent = `A command is running.${running.shell && streaming ? ' Use /stop to stop it.' : ''}`; return; }
     cancel(palette);
     populate(palette, []);
-    const job = { id: crypto.randomUUID(), transcript: element('pre'), running: true, shell, source, status: 'Running…' };
+    const transcript = element(screen ? 'div' : 'pre');
+    if (screen) transcript.className = 'workspace-command-screen';
+    const job = { id: crypto.randomUUID(), transcript, running: true, shell, screen, source, status: 'Running…' };
     transcripts.set(current.id, job);
     setOutput(job);
     output.focus({ preventScroll: true });
-    hint.textContent = 'Running… · PgUp/PgDn page';
+    hint.textContent = screen ? 'Ctrl+C stops' : 'Running… · PgUp/PgDn page';
     mist();
     let changedDirectory = false;
     try {
+      if (screen) job.display = app.mountWorkspaceCommandScreen(transcript);
       const startingDirectory = current.cwd;
       const result = await execute(current, job);
       if (shell && result?.directory && current.cwd === startingDirectory && host()?.tabs.includes(current)) {
         await app.navigate(result.directory, current);
         changedDirectory = current.cwd !== startingDirectory;
       }
-      job.status = result?.cancelled ? 'Stopped' : result?.code ? `Exited with status ${result.code}` : '';
-      if (!job.status && !job.transcript.firstChild) job.status = changedDirectory ? displayPath(current.cwd) : 'Completed with no output';
+      // Some sl builds return 1 after drawing and restoring the terminal normally.
+      const code = screen && job.screenRestored && result?.code === 1 ? 0 : result?.code;
+      job.status = result?.cancelled ? 'Stopped' : screen && code === 127 ? 'sl is unavailable on PATH.' : code ? `Exited with status ${code}` : '';
+      if (!screen && !job.status && !transcript.firstChild) job.status = changedDirectory ? displayPath(current.cwd) : 'Completed with no output';
     } catch (error) { job.status = error.message.replace(/^Error invoking remote method '[^']+': Error: /, ''); }
     finally {
       job.running = false;
-      if (tab === current && visible()) {
-        stop.hidden = true;
-        if (changedDirectory && !job.transcript.firstChild && input.value.trim() === source) {
+      if (screen) {
+        job.display?.dispose();
+        if (transcripts.get(current.id) === job) {
+          transcripts.delete(current.id);
+          if (tab === current && visible()) {
+            const hadFocus = output.contains(document.activeElement) || document.activeElement === input;
+            if (input.value.trim() === source) input.value = '';
+            refresh();
+            if (hadFocus) input.focus({ preventScroll: true });
+            if (!input.value) hint.textContent = job.status;
+          }
+        }
+      } else if (tab === current && visible()) {
+        if (changedDirectory && !transcript.firstChild && input.value.trim() === source) {
           transcripts.delete(current.id);
           setInput('');
           hint.textContent = job.status;
@@ -599,15 +620,21 @@ export default function installWorkspaceCommands(app) {
         if (tab === current && visible() && input.value.trim() === 'cd') setInput('');
       }).catch(error => { if (tab === current && visible()) hint.textContent = error.message; });
     }
+    const screen = !preview && streaming && Boolean(app.mountWorkspaceCommandScreen) && surface.hasAttribute('data-docked')
+      && /^sl(?:[ \t]+-[A-Za-z]+)*$/.test(source.trim());
     return runJob(source, true, async (current, job) => {
       const command = host()?.workspaceRc?.prepare(job.source) ?? job.source;
+      if (screen) {
+        const { cols, rows } = job.display;
+        return call('terminal:run', current.id, command, job.id, { cols, rows });
+      }
       if (streaming) return preview ? preview.run(current, job.id, command, (stream, data) => appendOutput(job, stream, data))
         : call('terminal:run', current.id, command, job.id);
       const result = await call('keys:shell', current.id, "eval -- '" + command.replaceAll("'", "'\\''") + "' </dev/null");
       appendOutput(job, 'stdout', result.stdout);
       appendOutput(job, 'stderr', result.stderr);
       return result;
-    });
+    }, screen);
   }
 
   function runPipeline(source) {
@@ -638,11 +665,11 @@ export default function installWorkspaceCommands(app) {
     });
   }
 
-  function stopCommand() {
-    const job = transcripts.get(tab?.id);
+  function stopCommand(current = tab) {
+    const job = transcripts.get(current?.id);
     if (!job?.running || !job.shell || !streaming) return;
     if (preview) return preview.stop(job.id);
-    call('terminal:close', tab.id, job.id).catch(error => { hint.textContent = error.message; });
+    call('terminal:close', current.id, job.id).catch(error => { if (current === tab) hint.textContent = error.message; });
   }
 
   function shellSuggestions(value, suggest) {
@@ -650,15 +677,15 @@ export default function installWorkspaceCommands(app) {
     const prefix = value.trimStart();
     setOutput(job);
     palette.list.removeAttribute('data-output');
-    prompt.textContent = surface.hasAttribute('data-docked') ? '$' : `${displayPath(current.cwd) || '~'} $`;
-    if (!prefix) {
+    prompt.textContent = surface.hasAttribute('data-docked') ? '' : `${displayPath(current.cwd) || '~'} $`;
+    if (!prefix && !suggest) {
       hint.textContent = job?.status || '';
       return;
     }
     if (job?.source === value) { hint.textContent = job.status || '/find · /grep · /cd'; return; }
-    const token = /^[\w.-]+$/.test(prefix);
+    const token = /^[\w.-]*$/.test(prefix);
     let catalog = catalogs.get(current);
-    if (token && (!catalog || catalog.cwd !== current.cwd)) {
+    if (token && suggest && (!catalog || catalog.cwd !== current.cwd)) {
       catalog = { cwd: current.cwd, names: [] };
       catalogs.set(current, catalog);
       const liveNames = call('shell:prefix', current.id, 'commands');
@@ -680,19 +707,22 @@ export default function installWorkspaceCommands(app) {
     hint.textContent = job?.running ? job.shell && streaming ? 'Running · /stop' : 'Running…' : '';
   }
 
+  async function placeChoices(current, query) {
+    const anchor = current.anchor && { label: '@', detail: displayPath(current.anchor), path: current.anchor, bookmark: true };
+    const aliases = await places(current), needle = lower(query);
+    const rows = [...aliases].filter(([name, path]) => name !== '@' && path && lower(name).startsWith(needle))
+      .map(([name, path]) => ({ label: '@' + name, detail: displayPath(path), path, bookmark: true, depth: 1 }));
+    const choices = rank(rows, '@' + query);
+    return !query && anchor ? [anchor, ...choices] : choices;
+  }
+
   function suggestPlaces(value, generation) {
     setOutput(null);
     const current = tab, query = value.slice(1).trim();
-    const anchor = current.anchor && { label: '@', detail: displayPath(current.anchor), path: current.anchor, bookmark: true };
-    if (!query && anchor) populate(palette, [anchor]);
     hint.textContent = query ? 'Finding places…' : 'Enter returns to @ · type a place name';
-    locationPromise.then(aliases => {
+    placeChoices(current, query).then(choices => {
       if (generation !== palette.generation || current !== tab || !visible()) return;
-      const needle = lower(query);
-      const rows = [...aliases].filter(([name, path]) => name !== '@' && path && lower(name).startsWith(needle))
-        .map(([name, path]) => ({ label: '@' + name, detail: displayPath(path), path, bookmark: true, depth: 1 }));
-      const choices = rank(rows, '@' + query);
-      populate(palette, !query && anchor ? [anchor, ...choices] : choices);
+      populate(palette, choices);
       if (query) hint.textContent = choices.length ? '↑ ↓ choose · Tab completes · Enter goes there and sets @' : 'No matching places';
     }).catch(error => { if (generation === palette.generation) hint.textContent = error.message; });
   }
@@ -714,11 +744,13 @@ export default function installWorkspaceCommands(app) {
     populate(palette, []);
     if (!tab) return;
     const value = input.value.trimStart();
+    input.dataset.cursor = tab.config.values.workspace_shell_cursor || 'ibeam';
     aliasForm.hidden = value !== '+';
     if (!aliasForm.hidden) { setOutput(null); hint.textContent = ''; aliasForm.elements.name.focus(); return; }
     aliasMode(false);
-    if (value.startsWith('@')) return suggestPlaces(value, generation);
-    if (/^c\s/.test(value)) return suggestDirectories(value.slice(2).trim(), generation, 'c');
+    const complete = !surface.hasAttribute('data-docked') || suggest;
+    if (value.startsWith('@') && complete) return suggestPlaces(value, generation);
+    if (/^c\s/.test(value) && complete) return suggestDirectories(value.slice(2).trim(), generation, 'c');
     if (!value.startsWith('/')) return shellSuggestions(input.value, suggest);
     if (/^\/pipe\s/.test(value)) {
       setOutput(transcripts.get(tab.id));
@@ -727,7 +759,6 @@ export default function installWorkspaceCommands(app) {
     }
     setOutput(null);
     const job = transcripts.get(tab.id), hasJob = job?.running && job.shell && streaming;
-    stop.hidden = !hasJob;
     palette.list.removeAttribute('data-output');
     const match = value.match(/^\/*([a-z0-9-]*)(\s+([\s\S]*))?$/i);
     const verb = match?.[1].toLowerCase() || '';
@@ -848,7 +879,7 @@ export default function installWorkspaceCommands(app) {
     if (document.querySelector('dialog[open]')) return;
     hideLinks();
     tab = current;
-    locationPromise = namedPlaces(tab);
+    locationPromise = undefined;
     const docked = !tab.file && !tab.initialView && tab.focusView === 'document' && tab.document.getClientRects().length > 0;
     surface.toggleAttribute('data-docked', docked);
     if (docked) {
@@ -942,11 +973,17 @@ export default function installWorkspaceCommands(app) {
 
   function completeDirectory() {
     const current = tab, value = input.value.trimStart(), query = value.slice(1).trim();
-    if (value === 'c') return setInput('c ');
+    if ((!query && !palette.items.length) || query.endsWith('/') && !palette.picked) {
+      if (value === 'c') input.value = 'c ';
+      return refresh({ suggest: true });
+    }
     const complete = item => {
       if (tab !== current || input.value.trimStart() !== value || !item?.completion) return;
       const name = item.completion;
-      setInput('c ' + (name === query && !query.endsWith('/') ? name + '/' : name));
+      if (name === query && !query.endsWith('/')) {
+        input.value = 'c ' + name + '/';
+        refresh({ suggest: true });
+      } else setInput('c ' + name);
     };
     const item = palette.items[palette.index];
     if (item?.prefixCommand === 'c') return complete(item);
@@ -1033,11 +1070,14 @@ export default function installWorkspaceCommands(app) {
     const showing = current && tab === current && visible();
     if (shownOnly && !showing) return false;
     const searchOutput = showing && palette.list.hasAttribute('data-output') && palette.items.length > 0;
-    const hadOutput = Boolean(job?.transcript.textContent || searchOutput);
+    const hadOutput = Boolean(job?.screen || job?.transcript.textContent || searchOutput);
     if (job) {
+      if (job.screen && job.running) stopCommand(current);
+      job.display?.dispose();
+      job.display = null;
       job.transcript.replaceChildren();
       job.follow = false;
-      if (!job.running) transcripts.delete(current.id);
+      if (job.screen || !job.running) transcripts.delete(current.id);
     }
     if (showing && hadOutput) {
       const refocus = output.contains(document.activeElement);
@@ -1057,6 +1097,16 @@ export default function installWorkspaceCommands(app) {
   }
 
   function keys(event) {
+    const job = transcripts.get(tab?.id);
+    const interrupt = event.ctrlKey && !event.shiftKey && event.key.toLowerCase() === 'c'
+      && window.getSelection()?.isCollapsed && (event.target !== input || input.selectionStart === input.selectionEnd);
+    if (job?.running && job.shell && streaming && surface.contains(event.target) && !event.isComposing && !event.altKey && !event.metaKey
+        && (interrupt || job.screen && event.key === 'Escape')) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      stopCommand();
+      return;
+    }
     if (!event.isComposing && event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey
         && event.key.toLowerCase() === 'l' && !event.target.closest?.('#terminals, #eternal-sessions')
         && (event.target === input || !event.target.closest?.('input, textarea, select, [contenteditable="true"]'))
@@ -1112,10 +1162,22 @@ export default function installWorkspaceCommands(app) {
         return /^\s*cd(?:[ \t]|$)/.test(input.value) ? completeShellDirectory() : completeDirectory();
       }
       if (event.key === 'Tab' && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && !event.isComposing
-          && /^[\w.-]+$/.test(input.value.trimStart()) && !palette.items.length) {
+          && (!input.value.trim() || /^[\w.-]+$/.test(input.value.trimStart()) || /^\s*@/.test(input.value)) && !palette.items.length) {
         event.preventDefault();
         event.stopImmediatePropagation();
         return refresh({ suggest: true });
+      }
+      if (submit && /^\s*@/.test(input.value) && !palette.items.length) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        const current = tab, query = input.value.trim().slice(1).trim();
+        if (!query && current.anchor) return palette.choose({ label: '@', path: current.anchor, bookmark: true });
+        void placeChoices(current, query).then(([match]) => {
+          if (current !== tab || input.value.trim().slice(1).trim() !== query) return;
+          if (match) void palette.choose(match);
+          else hint.textContent = 'No matching places';
+        }).catch(error => { if (current === tab) hint.textContent = error.message; });
+        return;
       }
       if (submit && !palette.picked && /^\s*\/(?:find(?:\s|$)|grep\s+\S)/i.test(input.value)) {
         event.preventDefault();
@@ -1204,19 +1266,22 @@ export default function installWorkspaceCommands(app) {
     app.on('shell-commands', current => {
       catalogs.delete(current);
       if (current === tab && visible() && /^(?:c\s|\/cd\s|@)/.test(input.value.trimStart())) {
-        locationPromise = namedPlaces(tab);
+        locationPromise = undefined;
         refresh();
       }
     }),
     app.on('navigate', state => {
-      if (visible() && tab.id === state.id) { locationPromise = namedPlaces(tab); refresh(); }
+      if (visible() && tab.id === state.id) { locationPromise = undefined; refresh(); }
     }),
   ];
   if (host()) register();
   else window.addEventListener('yhwh:ready', register, { once: true });
   return () => {
     closeSurface({ restore: false });
-    for (const [tabId, job] of transcripts) if (job.running && job.shell) {
+    for (const [tabId, job] of transcripts) {
+      job.display?.dispose();
+      job.display = null;
+      if (!job.running || !job.shell) continue;
       if (preview) preview.stop(job.id);
       else if (app.workspaceCommandStreams) call('terminal:close', tabId, job.id).catch(() => {});
     }

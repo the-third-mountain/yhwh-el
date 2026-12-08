@@ -413,6 +413,19 @@ function createTerminal(tab, id, container = tab.terminalElement, runtime) {
   }
   return session;
 }
+function mountWorkspaceCommandScreen(element) {
+  const terminal = new Terminal({
+    allowTransparency: true, disableStdin: true, scrollback: 0,
+    fontFamily: 'ui-monospace, monospace', fontSize: terminalFontSize(active().config),
+    theme: { background: '#00000000', foreground: getComputedStyle(element).color },
+  });
+  const fit = new FitAddon();
+  terminal.loadAddon(fit);
+  terminal.open(element);
+  const { cols, rows } = fit.proposeDimensions() || terminal;
+  terminal.resize(Math.max(20, Math.min(240, cols)), Math.max(8, Math.min(100, rows)));
+  return { cols: terminal.cols, rows: terminal.rows, write: data => terminal.write(data), dispose: () => terminal.dispose() };
+}
 async function newTerminal(tab = active()) {
   if (tab.terminals.length) return tab.terminals[0];
   if (tab.startingTerminal) return tab.startingTerminal;
@@ -2377,7 +2390,7 @@ function showDirectoryMenu(title, items, point, menu = $('#directory-menu')) {
       dialog.addEventListener('close', () => invoke(Number(button.dataset.menu)), { once: true });
       dialog.close();
     };
-    return;
+    return dialog;
   }
   if (menu.matches(':popover-open')) menu.hidePopover();
   menu.setAttribute('aria-label', title);
@@ -2405,6 +2418,7 @@ function showDirectoryMenu(title, items, point, menu = $('#directory-menu')) {
   menu.style.left = `${Math.max(8, Math.min(x, innerWidth - menu.offsetWidth - 8))}px`;
   menu.style.top = `${Math.max(8, Math.min(y, innerHeight - menu.offsetHeight - 8))}px`;
   buttons[0].focus({ preventScroll: true });
+  return menu;
 
   function invoke(index) { Promise.resolve().then(items[index][1]).catch(error => notice(error.message)); }
 }
@@ -2430,7 +2444,8 @@ function varDirectory() {
     ['/var/cups', merchCups],
   ];
   menu.onbeforetoggle = event => trigger.setAttribute('aria-expanded', String(event.newState === 'open'));
-  showDirectoryMenu('/var', items, { x, y: bottom + 4 }, menu);
+  const contents = showDirectoryMenu('/var', items, { x, y: bottom + 4 }, menu);
+  contents.querySelector('[data-menu="0"]').dataset.mailCommand = 'inbox';
 }
 async function fileMenu(filename = active()?.file?.path, { folder = false, point } = {}) {
   if (!filename) return;
@@ -2529,7 +2544,7 @@ function offerings() {
 }
 function burnt() {
   const mobile = boot.interface === 'mobile';
-  const destination = mobile ? 'paste it into Stripe Payment Link in Settings → Advanced' : "put <code>stripe_payment_link='https://buy.stripe.com/…'</code> in your user rc";
+  const destination = mobile ? 'paste it into Stripe Payment Link in Settings → rc' : "put <code>stripe_payment_link='https://buy.stripe.com/…'</code> in your user rc";
   const edit = mobile ? '' : '<button data-command="edit-config">Open user rc</button>';
   modal(words.burntTitle, ui("1-create-the-ld-stripe-account-use-the-business-", editButton('burntTitle'), word('burntBody'),
     active().config.values.stripe_payment_link ? '<button class="primary" data-command="pay">Open configured payment page ↗</button>' : '', destination, edit));
@@ -2922,6 +2937,7 @@ addFocusView({ id: 'yhwh-song-video', title: 'YHWH song video', mount(host, { tr
 function pluginAPI() {
   return { words, notice, editWords, addCommand, addPanel, movePanel, addFocusView, showFocusView, openFile, navigate, showFilesAt, showEternal, addName: options => names.add(options), address, currentLevel, getFocus: () => ({ id: active().id, cwd: active().cwd, file: active().file?.path }), getEditor: () => active()?.editor,
     interface: boot.interface, workspaceCommandStreams: boot.workspaceCommandStreams, workspaceCommandDirectory: boot.workspaceCommandDirectory, pageItem,
+    mountWorkspaceCommandScreen: boot.workspaceCommandScreen ? mountWorkspaceCommandScreen : null,
     workspaceClearMode, clearWorkspaceView,
     createCitation: verseUI.createCitation, showVerse: verseUI.browse,
     on(name, callback) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(callback); return () => listeners.get(name).delete(callback); },
