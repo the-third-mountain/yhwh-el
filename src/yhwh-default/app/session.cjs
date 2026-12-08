@@ -31,6 +31,7 @@ const { createName } = require('../../lib/names.cjs');
 const { listPrefixes, setPrefix } = require('../../lib/prefixes.cjs');
 const { terminalSettings, saveTerminalSettings, editStartup, changeLoginShell, terminalShell } = require('../../lib/terminal-settings.cjs');
 const { elevated, firstRoot } = require('./exodus.cjs');
+const { trustedSudo, unavailable: sudoUnavailable } = require('./exodus-sudo.cjs');
 const { pictures, setPicture, resetPicture } = require('./avatars.cjs');
 const { ghosttyAppearance } = require('./terminal-appearance.cjs');
 const { createModeSongs } = require('./mode-songs.cjs');
@@ -102,6 +103,30 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
   }
   const terminals = new Map();
   const externalTerminals = new Set();
+  const exodusAvailable = () => !samuel && !nativeDirectory && host?.connected === true && Boolean(trustedSudo());
+  function exodusAction(id, action) {
+    if (!['status', 'authenticate', 'revoke'].includes(action)) throw new Error('Unknown Exodus operation.');
+    if (!exodusAvailable()) return sudoUnavailable('Exodus needs a normal app terminal and the system sudo.');
+    const terminalId = focuses.get(id)?.terminalId;
+    if (!terminalId || terminals.get(terminalId) !== id) return sudoUnavailable('Open this tab’s normal terminal first.');
+    const requestId = randomUUID();
+    return new Promise(resolve => {
+      const timeout = setTimeout(() => finish(sudoUnavailable('The terminal did not finish checking sudo.')), 4000);
+      function disconnected() { finish(sudoUnavailable('The terminal host closed.')); }
+      function finish(value) {
+        clearTimeout(timeout);
+        host.off('message', receive);
+        host.off('disconnect', disconnected);
+        resolve(value);
+      }
+      function receive(message) {
+        if (message.type === 'exodus:reply' && message.id === terminalId && message.requestId === requestId) finish(message.value);
+      }
+      host.on('message', receive);
+      host.once('disconnect', disconnected);
+      host.send({ type: 'exodus', id: terminalId, requestId, action }, error => { if (error) disconnected(); });
+    });
+  }
   function sendTerminal(message) {
     if (!systemTerminals?.send(message)) host.send(message);
   }
@@ -384,6 +409,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     if (external) externalTerminals.add(id);
     else focus[slot] = id;
     const job = { type: 'start', id, cwd, env: program?.env ? { ...env, ...program.env } : env,
+      allowExodus: !external && !program && exodusAvailable(),
       program: program && { file: program.file, args: program.args, sandboxed: program.session.mode === 'samuel' } };
     try {
       if (nativeDirectory || external) await systemTerminals.start(job, () => terminals.get(id) === focus.id, Boolean(nativeDirectory && !external));
@@ -395,7 +421,10 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
   function forgetTerminal(id, focus) {
     terminals.delete(id);
     externalTerminals.delete(id);
-    if (focus?.terminalId === id) focus.terminalId = null;
+    if (focus?.terminalId === id) {
+      focus.terminalId = null;
+      if (exodusAvailable()) send('exodus:state', { id: focus.id, state: 'idle' });
+    }
     if (focus?.eternalId === id) focus.eternalId = null;
   }
 
@@ -521,8 +550,12 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     host.on('error', error => send('terminal', { type: 'error', message: error.message }));
     host.on('exit', code => { if (!quitting) send('terminal', { type: 'error', message: ui("terminal-process-exited-restart-the-app-to-start", code) }); });
     host.on('message', async message => {
-      if (message.type === 'activity' || message.workspaceScreen) return;
+      if (message.type === 'activity' || message.type === 'exodus:reply' || message.workspaceScreen) return;
       const focus = focuses.get(terminals.get(message.id));
+      if (message.type === 'exodus:state') {
+        if (focus?.terminalId === message.id) send('exodus:state', { id: focus.id, ...message.value });
+        return;
+      }
       if (systemTerminals?.receive(message)) return;
       terminalEvent(message);
       if (message.type === 'cwd' && !message.fromFiles && focus && (focus.terminalId === message.id || externalTerminals.has(message.id))) {
@@ -539,7 +572,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       loaded = true;
       const opening = reloadOpening || initial;
       reloadOpening = undefined;
-      return { root, interface: interfaceName, workspaceCommandStreams: true, workspaceCommandDirectory: true, workspaceCommandScreen: workspaceScreen.available(host), binnamon: Boolean(binnamon), nativeTerminal: Boolean(nativeDirectory), externalTerminal: Boolean(systemTerminals), samuel, uid: process.geteuid?.(), profileRole: await elevated() ? 'root' : 'user', effectsURL: three && effects ? pathToFileURL(effects).href : null, initial: opening, defaultDirectory: configured, pending: pendingOpens.splice(0), words: JSON.parse(await fs.readFile(require('../../lib/paths.cjs').etc('default', 'words.json'), 'utf8')), home: os.homedir(), platform: process.platform, terminalAppearance, song: modeSongs.state() };
+      return { root, interface: interfaceName, workspaceCommandStreams: true, workspaceCommandDirectory: true, workspaceCommandScreen: workspaceScreen.available(host), exodusSudo: exodusAvailable(), binnamon: Boolean(binnamon), nativeTerminal: Boolean(nativeDirectory), externalTerminal: Boolean(systemTerminals), samuel, uid: process.geteuid?.(), profileRole: await elevated() ? 'root' : 'user', effectsURL: three && effects ? pathToFileURL(effects).href : null, initial: opening, defaultDirectory: configured, pending: pendingOpens.splice(0), words: JSON.parse(await fs.readFile(require('../../lib/paths.cjs').etc('default', 'words.json'), 'utf8')), home: os.homedir(), platform: process.platform, terminalAppearance, song: modeSongs.state() };
     });
     handle('binnamon:sync', (layout, action) => binnamon ? binnamon.sync(layout, action) : null);
     handle('avatar:get', pictures);
@@ -552,6 +585,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       return mediaURL(paths.share('assets', 'songs', track.asset), 'video/mp4');
     });
     handle('exodus:first-root', () => !samuel && firstRoot(userDirectory(), url => shell.openExternal(url)));
+    handle('shell:exodus', exodusAction);
     handle('shell:covenant', () => require('../../lib/cvnt.cjs').open());
     handle('screen-recording:toggle', platform.record || (async () => {
       const message = await desktopRecording();

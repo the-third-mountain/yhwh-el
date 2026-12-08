@@ -7,11 +7,13 @@ const os = require('node:os');
 const { quote, quoteFish } = require('../../lib/shell.cjs');
 const { loginShell, terminalShell } = require('../../lib/terminal-settings.cjs');
 const { hasTerminalTasks } = require('../../lib/terminal-activity.cjs');
+const { trustedSudo, supportedShell, foregroundShell, unavailable, createExodusTerminal } = require('../../yhwh-default/app/exodus-sudo.cjs');
 const { root, etc, completion } = require('../../lib/paths.cjs');
 const sessions = new Map();
 const send = message => { if (process.connected) process.send(message); };
 const programEvent = (program, message) => send(program?.workspaceScreen ? { ...message, workspaceScreen: true } : message);
 const localHosts = new Set(['', 'localhost', os.hostname().toLowerCase()]);
+let disconnecting = false;
 
 function reportDirectory(session, cwd) {
   if (!path.isAbsolute(cwd) || cwd.includes('\0') || cwd === session.cwd) return;
@@ -21,7 +23,7 @@ function reportDirectory(session, cwd) {
   if (!session.pending || session.pending === cwd) send({ type: 'cwd', id: session.id, cwd, fromFiles });
 }
 
-function start({ id, cwd, env = {}, program, terminal: native }) {
+function start({ id, cwd, env = {}, program, terminal: native, allowExodus }) {
   let terminal, temporary, navigationFile;
   const login = program ? null : loginShell();
   const file = program?.file || terminalShell({ ...process.env, ...env }, login);
@@ -78,6 +80,14 @@ function start({ id, cwd, env = {}, program, terminal: native }) {
     throw error;
   }
   const session = { id, terminal, program, cwd, name, navigationFile, temporary, pending: null, ready: false, tail: '' };
+  const sudo = allowExodus && !program && !native && supportedShell(name) && trustedSudo();
+  if (sudo) session.exodus = createExodusTerminal({
+    sudo, ready: () => session.ready && foregroundShell(terminal.pid), flush: () => flush(session),
+    write(command) { session.ready = false; terminal.write(`\x15 ${command}\r`); },
+    interrupt: () => terminal.write('\x03'),
+    notify: value => send({ type: 'exodus:state', id, value }),
+    shellQuote: name === 'fish' ? quoteFish : quote,
+  });
   if (!program && process.platform === 'linux') {
     try { session.physicalCwd = fs.realpathSync(cwd); } catch {}
   }
@@ -116,14 +126,17 @@ function start({ id, cwd, env = {}, program, terminal: native }) {
       session.ready = true;
       session.tail = '';
       session.requestedDirectory = null;
+      session.exodus?.prompt();
       send({ type: 'prompt', id });
       flush(session);
     }
   });
   terminal.onExit(({ exitCode, signal }) => {
+    session.exodus?.dispose();
     if (temporary) fs.rmSync(temporary, { recursive: true, force: true });
     sessions.delete(id);
     programEvent(program, { type: 'exit', id, code: exitCode || (signal ? 128 + signal : 0) });
+    if (disconnecting && !sessions.size) process.exit();
   });
 }
 
@@ -132,6 +145,13 @@ function stopTerminal(session) {
     try { process.kill(-session.terminal.pid, 'SIGKILL'); return; } catch {}
   }
   session.terminal.kill();
+}
+
+function closeTerminal(session) {
+  if (session.closing) return;
+  session.closing = true;
+  if (session.exodus) session.exodus.close(() => stopTerminal(session));
+  else stopTerminal(session);
 }
 
 function changeDirectory(session, cwd) {
@@ -156,6 +176,8 @@ function changeDirectory(session, cwd) {
 }
 
 function flush(session) {
+  if (session.ready && session.exodus?.dispatch()) return;
+  if (session.closing) return;
   if (session.pending) changeDirectory(session, session.pending);
   if (session.ready && session.refresh) {
     session.refresh = false;
@@ -185,10 +207,14 @@ process.on('message', async message => {
       return send({ type: 'activity', requestId: message.requestId, active });
     }
     const session = sessions.get(message.id);
+    if (message.type === 'exodus') {
+      const value = session?.exodus && !session.closing ? await session.exodus.request(message.action) : unavailable('Open a normal app terminal using Bash, Zsh, Fish or sh.');
+      return send({ type: 'exodus:reply', id: message.id, requestId: message.requestId, value });
+    }
     if (!session) return;
     if (message.type === 'write') { if (/[\r\n]/.test(message.data)) session.ready = false; session.terminal.write(message.data); }
     if (message.type === 'resize') session.terminal.resize(Math.max(2, Math.min(500, message.cols)), Math.max(2, Math.min(200, message.rows)));
-    if (message.type === 'close') stopTerminal(session);
+    if (message.type === 'close') return closeTerminal(session);
     if (session.program) return;
     if (message.type === 'cd') changeDirectory(session, message.cwd);
     if (message.type === 'anchor') {
@@ -223,9 +249,14 @@ const timer = setInterval(() => {
 }, 400);
 process.on('disconnect', () => {
   clearInterval(timer);
-  for (const session of sessions.values()) {
-    stopTerminal(session);
-    if (session.temporary) fs.rmSync(session.temporary, { recursive: true, force: true });
-  }
-  process.exit();
+  disconnecting = true;
+  if (!sessions.size) return process.exit();
+  for (const session of sessions.values()) closeTerminal(session);
+  setTimeout(() => {
+    for (const session of sessions.values()) {
+      session.exodus?.dispose();
+      if (session.temporary) fs.rmSync(session.temporary, { recursive: true, force: true });
+    }
+    process.exit();
+  }, 1500).unref();
 });
