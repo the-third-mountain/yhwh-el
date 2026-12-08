@@ -277,6 +277,10 @@ body:not(.is-mobile) #file-list[data-view='icons'] .file-name { font-size: .8125
 .image-view, .binary-view { height: 100%; overflow: auto; text-align: center; padding: 40px; }
 .image-view img { max-width: 100%; max-height: 90%; object-fit: contain; }
 .welcome { display: flex; flex-direction: column; max-width: 620px; margin: auto; padding: 55px 35px 30px; overflow: auto; height: 100%; scrollbar-gutter: stable both-edges; }
+.document-content[data-welcome-dismissed] > .welcome { opacity: 0; visibility: hidden; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .document-content > .welcome { transition: opacity 180ms ease-out, visibility 180ms step-end; }
+}
 .welcome > * { flex-shrink: 0; }
 .logo-signature { display: flex; align-items: center; gap: clamp(10px, 3.5vw, 24px); --ld-size: 56px; --shan-san-width: clamp(50px, 14vw, 74px); }
 .logo-signature .edition-mark { color: var(--text); opacity: .85; }

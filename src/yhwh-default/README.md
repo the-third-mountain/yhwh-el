@@ -179,13 +179,6 @@ API: `addCommand`, `addPanel`, `movePanel`, `injectCSS`, `notice`, `editWords`, 
 
 Each module is loaded from a local source blob; bundle dependencies into that module (relative module imports are not resolved against its directory). On desktop, saving an edit to a loaded plugin's `main.js` reloads the plugins in the running window and keeps tabs and terminal sessions open. Use **Settings → Advanced → Reload** after editing the plugin list in `~/.rc`. Plugins are trusted local code with access to this app's UI and explicit disk operations; install code you are willing to run. The renderer itself has no Node integration. Existing Obsidian JavaScript plugins are not binary/API compatible: port them to this small API. This intentionally avoids recreating vault machinery to fake compatibility.
 
-**ask** in the tools ribbon opens Eternal for a hands-on feedback session.
-YHWH gives you one task, asks what you would change, and asks you to retry
-after applying a change. The [practice list](../../etc/default/ask.json) covers
-editing, navigating and searching files, panes, tabs, shell commands, settings,
-and asking about a specific control. If Eternal is already open in the current
-tab, the feedback session starts in a new tab.
-
 **Ctrl+Alt+Shift+F** enters highlight mode in El. Tab cycles through visible
 panes, arrow keys move to a neighbor, and Ctrl or Alt with arrows moves the
 Files or bottom Terminal divider. Ctrl+Enter enters a pane, Backspace goes up,

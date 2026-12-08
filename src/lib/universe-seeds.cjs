@@ -1,5 +1,5 @@
 const marker = '# un root\n';
-const lordSource = 'https://github.com/thedynamiclinker/lord';
+const lordSource = 'https://github.com/the-third-mountain/lord';
 const hostOnly = 'OCI imports and guest terminals require a Linux host.';
 const seeds = [
   { id: 'plain', label: 'Ordinary directory', description: 'An empty directory. Add bin, lib, etc, or a provider when you need them.' },

@@ -98,11 +98,9 @@ test('default aliases can be removed before rc exists; explicit /bin bypasses us
 
 test('a Logos grid round-trips empty squares and runs rows as separate pipelines', async () => {
   const { gridSource, readGrid, serializeGrid } = await import('../lib/initial-grid.mjs');
-  const { firstLogo } = await modulePromise;
   const { initial } = await fixture();
   assert.equal(initial.catalog().filter(item => item.kind === 'Initials').length, 4);
-  assert.equal(initial.catalog().filter(item => item.kind === 'Words').length, 1);
-  assert.equal(gridSource(firstLogo.cells), firstLogo.source);
+  assert.equal(initial.catalog().filter(item => item.kind === 'Words').length, 0);
   const cells = { 0: 'ls', 2: 'wc', 10: "echo 'Abe'" };
   const script = serializeGrid(cells);
   assert.equal(gridSource(cells), "ls | wc\necho 'Abe'");
@@ -110,7 +108,7 @@ test('a Logos grid round-trips empty squares and runs rows as separate pipelines
   assert.equal(readGrid(script + 'pwd'), null);
   await initial.saveWord('from-grid', script);
   assert.match((await initial.run('~/bin/from-grid', { collectOutput: true })).text, /^\d+\nAbe$/);
-  assert.match((await initial.run('~/bin/demos', { collectOutput: true })).text, /Logos Demos/);
+  await assert.rejects(initial.run('~/bin/demos'), /No command/);
 });
 
 test('live previews resolve shell state locally and gate file writes and app actions', async () => {

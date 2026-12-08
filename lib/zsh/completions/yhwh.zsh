@@ -27,4 +27,4 @@ _yhwh() {
     fi
     return $result
 }
-compdef _yhwh yhwh getat setat yhwh-default yhwh-three yhwh-sinammon yhwh-obsidian yhwh-tty yhwh-runtime
+compdef _yhwh yhwh getat setat yhwh-default yhwh-three yhwh-sinammon yhwh-obsidian yhwh-tty

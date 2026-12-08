@@ -13,8 +13,7 @@ const keys = require('../../lib/keys.cjs');
 const { listManuals, readManual } = require('./manuals.cjs');
 const { resolveCdpath } = require('../../lib/cdpath.cjs');
 const { readDefinitionPrefix, saveDefinitionPrefix } = require('../../lib/definition-prefix.cjs');
-const { mail } = require('./mail.cjs');
-const { pieceOfferingDraft } = require('../../lib/mail-message.cjs');
+const { draft, message, pieceOfferingDraft } = require('../../lib/mail-message.cjs');
 const { eternalCommand } = require('../../lib/eternal.cjs');
 const { isSamuelRuntime } = require('../../lib/runtime-mode.cjs');
 const { userPrefix, initPrefix, installPath } = require('../../lib/user-prefix.cjs');
@@ -800,7 +799,11 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     handle('words:read', async () => JSON.parse(await fs.readFile(paths.etc('default', 'words.json'), 'utf8')));
     handle('mail', async (id, action, fields) => {
       const focus = focuses.get(id); if (!focus) throw new Error('Closed tab.');
-      return mail(action, fields, { config: await configFor(focus.cwd), directory: await worlds.physical(focus), openExternal: url => shell.openExternal(url) });
+      if (action !== 'draft') throw new Error('Electronic Mail opens a draft in your mail app.');
+      const config = await configFor(focus.cwd);
+      const letter = message(fields, config.values.mail_self);
+      await shell.openExternal(draft(letter));
+      return { drafted: true, to: letter.to };
     });
     handle('keys:save', async (id, value, action, command, expected, when) => {
       const focus = focuses.get(id); if (!focus) throw new Error('Closed tab.');

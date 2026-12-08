@@ -59,10 +59,9 @@ test('Eternal defaults to Codex with the bundled persona, YOLO mode and maximum 
       '-c', 'model_reasoning_effort="max"', '--dangerously-bypass-approvals-and-sandbox',
     ],
   });
-  const { intro, workflows } = require('../../../etc/default/ask.json');
-  const prompt = [intro, '', ...workflows.map((workflow, index) => `${index + 1}. ${workflow}`)].join('\n');
-  const ask = await eternalCommand(cwd, { PATH: cwd }, { uid, prompt });
-  assert.deepEqual(ask.args, [...command.args, '--', prompt]);
+  const prompt = 'Explain this workspace pane.';
+  const prompted = await eternalCommand(cwd, { PATH: cwd }, { uid, prompt });
+  assert.deepEqual(prompted.args, [...command.args, '--', prompt]);
 
   const env = { YHWH_CODEX: './' + name };
   const workspace = await eternalCommand(cwd, env, { uid, agent: 'claude', permissions: 'workspace-write', reasoning: 'medium' });

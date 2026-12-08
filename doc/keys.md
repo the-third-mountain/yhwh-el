@@ -264,6 +264,7 @@ Reopening starts a new shell, since the closed shell process has exited.
 | Move the divider left, down, up, right | Alt+Shift+H/J/K/L |
 | Focus Editor, Files, Terminal | Ctrl+Alt+1/2/3 |
 | Cycle Files, Shell, and main pane | F6 / Shift+F6 or Ctrl+F6 / Ctrl+Shift+F6 |
+| Open the Initial quick command | Ctrl+Alt+I |
 | Maximize or restore the focused pane | Alt+Enter |
 | Edit the Files location | Alt+O |
 | Go back or forward in folder history | Alt+`[` / Alt+`]` |

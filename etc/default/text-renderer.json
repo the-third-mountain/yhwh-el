@@ -188,7 +188,7 @@
   "delete": "Delete",
   "escape": "Escape",
   "higher-help": "<div class=\"dialog-actions\"><button data-command=\"be-root\">{{0}}</button><button data-command=\"be-yhwh\">{{1}}</button></div><div class=\"menu-list\"><button data-command=\"fan-mail\">{{2}}</button><button data-command=\"send-mail\">{{3}}</button><button data-command=\"sinai\">{{4}}</button><button data-command=\"horeb\">{{5}}</button><button data-command=\"leave-world\">{{6}}</button><button data-command=\"help\">{{7}}</button><button data-command=\"palette\">{{8}}</button></div>",
-  "mail-form": "<form id=\"mail-form\"><label class=\"field\"><span>To</span><input name=\"to\" value=\"{{3}}\" required></label><label class=\"field\"><span>{{0}}</span><input name=\"subject\" required maxlength=\"200\"></label><label class=\"field\"><span>{{1}}</span><textarea name=\"body\" required maxlength=\"30000\"></textarea></label><div class=\"dialog-actions\"><button type=\"submit\" value=\"draft\">{{2}}</button>{{4}}</div></form>",
+  "mail-form": "<form id=\"mail-form\"><label class=\"field\"><span>To</span><input name=\"to\" value=\"{{3}}\" required></label><label class=\"field\"><span>{{0}}</span><input name=\"subject\" required maxlength=\"200\"></label><label class=\"field\"><span>{{1}}</span><textarea name=\"body\" required maxlength=\"30000\"></textarea></label><div class=\"dialog-actions\"><button type=\"submit\">{{2}}</button></div></form>",
   "edit-feature-copy": "Edit this interface text",
   "fan-mail": "Fan mail",
   "send-mail": "Electronic Mail",

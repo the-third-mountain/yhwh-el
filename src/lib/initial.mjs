@@ -45,7 +45,6 @@ names L 'ell'
 alias ᒧ '/bin/cat'
 names ᒧ 'mo' '⅃'
 `;
-export const firstLogo = { name: 'demos', source: 'Γ | Ꞁ\nL | ⅃', cells: { 0: 'Γ', 1: 'Ꞁ', 5: 'L', 6: '⅃' } };
 
 // Tokens preserve quotes/substitutions until argument expansion. Syntax is deliberately small.
 export function tokenize(source) {
@@ -166,7 +165,6 @@ export function createInitial(host) {
   function catalog() {
     return [...aliases.map(alias => ({ ...alias, kind: 'Initials', label: alias.names.join(' · '), detail: alias.script })),
       ...words.map(word => ({ name: word.name, kind: 'Words', label: word.path === `${bin}/${word.name}` ? '~/bin/' + word.name : word.path, detail: 'Your reusable script', path: word.path })),
-      ...(!words.some(word => word.name === firstLogo.name) ? [{ name: firstLogo.name, kind: 'Words', label: '~/bin/' + firstLogo.name, detail: 'Let there be Logos', sample: true }] : []),
       ...atomics.map(([name, label, usage, detail]) => ({ name, label, usage, detail, kind: 'Atomics' })),
       ...host.builtins().map(item => ({ name: item.id, label: item.name, detail: 'An action already in YHWH', kind: 'Builtins' }))];
   }
@@ -267,19 +265,17 @@ export function createInitial(host) {
       return resolvePath(value, context.cwd, context.home, context.root);
     };
     const matchesAlias = alias => alias.name === name || alias.names.includes(name);
-    const alias = !atomicPath && (aliases.find(matchesAlias) || context.tutorialLetters?.find(matchesAlias));
+    const alias = !atomicPath && aliases.find(matchesAlias);
     const namedWord = word => word.name === name || (word.path || `${bin}/${word.name}`) === name ||
       (!word.path || word.path === `${bin}/${word.name}`) && name === `~/bin/${word.name}`;
     const word = !atomicPath && words.find(namedWord);
-    const sample = !atomicPath && !word && namedWord(firstLogo);
-    if (alias || word || sample) {
+    if (alias || word) {
       if (context.stack.includes(name) || context.stack.length >= 16) throw new Error(`Recursive Logos or Letter: ${[...context.stack, name].join(' → ')}`);
       const file = word && !alias ? await host.read(word.path) : null;
-      const script = alias ? alias.script : sample ? firstLogo.source : file?.content;
+      const script = alias ? alias.script : file?.content;
       if (typeof script !== 'string') throw new Error('Logos must contain UTF-8 text.');
       if (/^#!(?!initial(?:\s|$))/.test(script)) throw new Error('This file names a native interpreter. Run it in the desktop terminal; Logos use #!initial or plain in-app commands.');
       const nested = { ...context, args, stack: [...context.stack,name] };
-      if (sample && !alias) nested.tutorialLetters = parseRC(defaultRC);
       const result = await execute(script + (alias && args.length ? ' ' + args.map(quote).join(' ') : ''), nested, input);
       context.cwd=nested.cwd; context.root=nested.root; return result;
     }

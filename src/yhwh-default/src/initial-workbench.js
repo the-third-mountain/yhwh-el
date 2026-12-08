@@ -49,7 +49,6 @@ export function createWorkbench({ catalog, token, run, runShell, details, save, 
         <button type="button" data-tool="unix-basics">Unix basics</button>
         <button type="button" data-tool="guide">Guide</button>
         <button type="button" data-tool="shortcuts">Shortcuts</button>
-        <button type="button" data-tool="tutorial">Let there be Logos</button>
       </footer>
       <p role="status" class="initial-shell-status"></p>
     </section>`;

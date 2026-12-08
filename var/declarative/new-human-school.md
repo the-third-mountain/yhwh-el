@@ -1,22 +1,15 @@
 # New Human School
 
-New Human School (NHS), informally “Super Advanced Kindergarten,” is an offline
-quiz in the YHWH focus area. It opens from the command palette in the desktop,
-Three, and mobile apps and in the YHWH Obsidian plugin. **Practice this folder**
-reads NHS Markdown recursively from the current directory. **Reload cards**
-rereads that directory. Returning to the workspace preserves the open document.
-
-The terminal command and graphical view use the same facts and answer
-checker. A lesson selects a track and grade, takes the first N eligible facts
-in curriculum order, then samples within that range. The graphical view
-supports typing, revealing and self-assessing, and practicing missed cards.
-Practice is local to the session. Cards can explain a mnemonic or show a
+New Human School (NHS), informally “Super Advanced Kindergarten,” has a bundled
+curriculum and a standalone terminal quiz. A lesson selects a track and grade,
+takes the first N eligible facts in curriculum order, then samples within that
+range. Practice is local to the session. Cards can explain a mnemonic or show a
 construction after the answer.
 
 `nhs` accepts ordinary Markdown from stdin, files, or directories. `nhs -i`
 reads answers from the controlling terminal when the cards are piped in.
 `nhs --el` emits one versioned JSON record per card for other tools. Markdown
-is the editable source for both views.
+is the editable source for the terminal quiz and exported cards.
 
 ## Curriculum
 

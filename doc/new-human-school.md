@@ -1,11 +1,5 @@
 # New Human School
 
-In YHWH, open the command palette and choose **New Human School** for the
-bundled lesson or **New Human School · Practice this folder** for Markdown in
-the current directory. On mobile, the palette is under **Menu → Commands**.
-Obsidian uses the current folder in the YHWH navigator. The quiz takes over
-the focus area while keeping the editor in the workspace.
-
 The checkout's `bin/nhs` is installed as `nhs` with the YHWH package.
 
 ```sh
@@ -53,8 +47,8 @@ For compact lessons use `schema: nhs.deck/v1` and a Markdown table with
 **Order**, **Glyph**, and **Answer** columns plus optional fields in their own
 columns. See the [bundled curriculum](../etc/nhs/curriculum/). Grade 0
 is kindergarten. In the RTK table, `grade: rtk` assigns cards to 100-frame
-blocks using the Order column. The CLI and folder view ignore ordinary
-Markdown notes without an NHS schema.
+blocks using the Order column. The CLI ignores ordinary Markdown notes without
+an NHS schema.
 
 ## Curriculum provenance
 

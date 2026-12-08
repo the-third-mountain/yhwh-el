@@ -409,9 +409,9 @@ process.stdin.on('data', chunk => {
     assert.equal(await card.locator('.verse-original .source-j').first().evaluate(el => getComputedStyle(el).color), 'rgb(148, 192, 145)');
     const englishBox = await card.locator('.verse-english').boundingBox(), originalBox = await card.locator('.verse-original').boundingBox();
     assert.ok(englishBox.x + englishBox.width < originalBox.x);
-    await card.locator('summary').click();
-    assert.match(await card.locator('.verse-commentary-text').innerText(), /Abe's sitting/);
     await card.locator('[data-edit-commentary]').click();
+    assert.equal(await card.locator('details').getAttribute('open'), '');
+    assert.match(await card.locator('textarea').inputValue(), /Abe's sitting/);
     await card.locator('textarea').fill(commentary); await card.locator('.primary').click();
     await page.waitForFunction(text => document.querySelector('.verse-selection .verse-commentary-text')?.textContent === text, commentary);
     assert.equal(await card.locator('.verse-commentary-text').innerText(), commentary);

@@ -254,7 +254,6 @@ export default function installWorkspaceCommands(app) {
     #workspace-commands::backdrop { background: transparent; }
     .workspace-command-surface { display: flex; min-height: 0; flex-direction: column; padding: 6px 12px; position: relative; overflow: hidden; }
     .workspace-command-surface[data-docked] { position: absolute; inset: 0; z-index: 1; background: transparent; padding: 8px clamp(12px, 3vw, 40px); }
-    .document-content:has(> .workspace-command-surface[data-docked]) > .welcome { opacity: 0; pointer-events: none; }
     .workspace-command-input { display: flex; align-items: baseline; gap: .45em; padding: 5px 0; font: 1.1rem/1.2 ui-monospace, monospace; }
     .workspace-command-prompt { max-width: 58%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--purple); }
     .workspace-command-input input { width: 0; flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); padding: .45em 0; font: inherit; }
@@ -291,7 +290,6 @@ export default function installWorkspaceCommands(app) {
     #documents .document-content[data-mode='live'][data-language='markdown'] { --write-active: transparent; }
     #documents .document-content[data-mode='live'][data-language='markdown'] .cm-activeLine { background: transparent !important; }
     @media (prefers-reduced-motion: no-preference) {
-      .document-content > .welcome { transition: opacity 180ms ease-out; }
       #workspace-commands[open] { animation: workspace-command-drop 140ms ease-out; }
       @keyframes workspace-command-drop { from { opacity: 0; transform: translateY(-7px); } }
       .workspace-command-surface[data-mist] .workspace-command-input::before,
@@ -329,7 +327,7 @@ export default function installWorkspaceCommands(app) {
   directoryButton.setAttribute('aria-label', 'Change directory');
   directoryButton.onclick = () => open('c ');
   document.querySelector('.ribbon [data-command="toggle-files"]')?.after(directoryButton);
-  let original, originalWorkspaceShell, originalNameAction, command, workspaceShell, tab, promptAgent, locationPromise, linkContext, welcomeForeground, passwordPrompt;
+  let original, originalWorkspaceShell, originalNameAction, command, workspaceShell, tab, promptAgent, locationPromise, linkContext, passwordPrompt;
   const transcripts = new Map(), catalogs = new WeakMap();
   const visible = () => !!tab && (dialog.open || (!tab.file && !tab.initialView && tab.focusView === 'document'
     && surface.parentElement === tab.document));
@@ -957,11 +955,8 @@ export default function installWorkspaceCommands(app) {
     const docked = !tab.file && !tab.initialView && tab.focusView === 'document' && tab.document.getClientRects().length > 0;
     surface.toggleAttribute('data-docked', docked);
     if (docked) {
-      const welcome = tab.document.querySelector(':scope > .welcome');
-      if (welcome && !welcome.inert) {
-        welcome.inert = true;
-        welcomeForeground = welcome;
-      }
+      tab.document.setAttribute('data-welcome-dismissed', '');
+      tab.document.querySelector(':scope > .welcome')?.setAttribute('inert', '');
       tab.document.append(surface);
     }
     else {
@@ -980,10 +975,6 @@ export default function installWorkspaceCommands(app) {
     tab = undefined;
     passwordPrompt?.cancel();
     promptAgent = undefined;
-    if (welcomeForeground) {
-      welcomeForeground.inert = false;
-      welcomeForeground = undefined;
-    }
     aliasMode(false);
     cancel(palette);
     if (dialog.open) dialog.close();

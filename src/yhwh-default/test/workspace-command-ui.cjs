@@ -52,11 +52,36 @@ sl() {
     const device = page.getByRole('button', { name: '/dev', exact: true });
     await device.waitFor();
     assert.match(await device.evaluate(button => getComputedStyle(button).fontFamily), /monospace/);
-    await page.evaluate(place => window.yhwh.call('prefix:set', window.YHWH.active().id, place, true), place);
-    await page.evaluate(() => window.YHWH.run('focus-document'));
+    const run = name => page.evaluate(name => window.YHWH.run(name), name);
     const command = page.getByRole('combobox', { name: 'Workspace command' });
     const output = page.getByRole('region', { name: 'Standard output' });
     const dock = page.locator('#documents .workspace-command-surface[data-docked]');
+    const documentPane = page.locator('#documents > .document-content:visible');
+    const welcome = documentPane.locator('.welcome');
+    const artwork = documentPane.locator('.wadi-el-hol');
+    const welcomeText = /Welcome to We\.[\s\S]*Where are you\?[\s\S]*Hey Abe, can I stay with you for a bit\?/;
+    assert.match(await welcome.innerText(), welcomeText);
+    await artwork.waitFor();
+    await run('workspace-shell');
+    await command.press('Escape');
+    await dock.waitFor({ state: 'hidden' });
+    await welcome.waitFor({ state: 'hidden', timeout: 2000 });
+    await artwork.waitFor();
+
+    await run('new-tab');
+    await welcome.waitFor();
+    assert.match(await welcome.innerText(), welcomeText);
+    await run('previous-tab');
+    assert.equal(await welcome.isVisible(), false);
+    await artwork.waitFor();
+    await run('close-tab');
+    await run('reopen-tab');
+    await welcome.waitFor();
+    assert.match(await welcome.innerText(), welcomeText);
+    await run('close-tab');
+
+    await page.evaluate(place => window.yhwh.call('prefix:set', window.YHWH.active().id, place, true), place);
+    await run('focus-document');
 
     const topLibrary = page.locator('.tab-strip').getByRole('button', { name: '/lib', exact: true });
     assert.equal(await page.locator('.ribbon [data-command="palette"]').count(), 0);
@@ -216,7 +241,7 @@ sl() {
     assert.equal(await page.locator('.ribbon [data-command="workspace-shell"]').textContent(), 'sh');
     assert.equal(await page.locator('.ribbon [data-command="toggle-files"]').textContent(), 'ls');
     const rail = page.getByRole('navigation', { name: 'Tools', exact: true });
-    assert.equal(await rail.locator(':is([data-command="ask"], [data-command="margins"], [data-command="inbox"], [data-command="focus-document"])').count(), 0);
+    assert.equal(await rail.locator(':is([data-command="margins"], [data-command="inbox"], [data-command="focus-document"])').count(), 0);
     assert.equal(await titlebar.locator('#var-button').count(), 1);
     const typeSize = button => button.evaluate(element => getComputedStyle(element).fontSize);
     const sh = rail.getByRole('button', { name: 'Open workspace shell', exact: true });

@@ -42,4 +42,4 @@ For a custom YOLO backend, set `backend_agent` to an executable launcher on PATH
 
 Android and iOS offer offline workspace help and local conversation history. **Desktop /dev/llm guide** shows how to start Codex on your computer. Use **Export or share current file** to hand off a saved file.
 
-- **Electronic Mail** uses **Settings → Advanced → Your email address** and **Outgoing mail command** for direct sends. Configure a working sendmail-compatible executable that accepts `-i -t`. “Send me an email” uses your configured address when explicitly requested. Acceptance means the local transport took the message for delivery. Drafts can still open in the system mail app.
+- **Electronic Mail** opens a draft in the system mail app. Use **Settings → Advanced → Your email address** to address a desktop draft to yourself.

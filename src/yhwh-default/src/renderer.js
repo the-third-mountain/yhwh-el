@@ -51,8 +51,6 @@ import { mountChat } from './chat.js';
 import { createMerch } from './merch.js';
 import { publicStoreUrl } from '../../lib/merch-sites.cjs';
 import { createHouseSetup } from './house-setup.js';
-import installNHS from '../plugins/new-human-school/main.js';
-import '../../lib/nhs/view.css';
 import { yhwhAddress } from '../../lib/mail-message.cjs';
 import { installInitial } from './initial.js';
 import { installLogos } from './logos.js';
@@ -72,7 +70,6 @@ import { showGrep } from './grep-panel.js';
 import { showSed } from './sed-panel.js';
 import './file-tools.css';
 import { mountWindowControls } from './window-controls.js';
-import ask from '../../../etc/default/ask.json';
 
 const bridge = window.yhwh;
 const interfaceZoomLevels = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
@@ -121,7 +118,6 @@ let activeId, boot, words, toastTimer, clipboardFiles, fileRail, pluginCleanup =
 let exodusAuthorization;
 let reloadingApp = false;
 let pluginSource, pluginLoading;
-const askPrompt = [ask.intro, '', ...ask.workflows.map((workflow, index) => `${index + 1}. ${workflow}`)].join('\n');
 const active = () => tabs.find(tab => tab.id === activeId);
 const exodusEnergy = levels.find(level => level.id === 'exodus').energy;
 const merch = createMerch({
@@ -2166,8 +2162,7 @@ function settings(category = 'appearance', recent) {
       <h4>Unix basics</h4><div data-unix-basics></div></section>
     <section data-section="eternal" hidden><h3>/dev/llm</h3>${eternalSettings}<button type="button" data-command="man-llm">Open /dev/llm manual</button></section>
     <section data-section="advanced" hidden><h3>Advanced</h3><p class="muted">Ordinary shell configuration. Bring your own tools.</p>${row('Background', 'Image path', `<input name="bg" value="${escape(values.bg || '')}">`)}${row('Stylesheet', 'CSS path', `<input name="stylesheet" value="${escape(values.stylesheet || '')}">`)}${row('Plugins', 'Directory paths as a JSON array', `<input name="plugins" value="${escape(values.plugins || '[]')}">`)}${boot.interface === 'mobile' ? '' :
-      row('Your email address', 'The sender address and where YHWH sends mail to you.', `<input type="email" name="mail_self" value="${escape(values.mail_self || '')}">`) +
-      row('Outgoing mail command', 'A configured sendmail-compatible executable, such as /usr/sbin/sendmail.', `<input name="mail_transport" value="${escape(values.mail_transport || '')}">`)}<p><button type="button" data-edit-config>Edit rc file</button><button type="button" data-reload-config>Reload</button></p><small>${escape(tab.config.userRc || '~/.rc')}</small>${tab.config.warnings.map(w => `<p class="warning">${escape(w)}</p>`).join('')}</section>
+      row('Your email address', 'Recipient for drafts addressed to yourself.', `<input type="email" name="mail_self" value="${escape(values.mail_self || '')}">`)}<p><button type="button" data-edit-config>Edit rc file</button><button type="button" data-reload-config>Reload</button></p><small>${escape(tab.config.userRc || '~/.rc')}</small>${tab.config.warnings.map(w => `<p class="warning">${escape(w)}</p>`).join('')}</section>
     <footer><label>Apply to <select name="_scope"><option value="/">Everywhere</option><option value="${escape(tab.cwd)}">This directory and children</option></select></label><button class="primary" type="submit">Save settings</button></footer></div></form>`);
   const backgrounds = Object.entries(genesisBackgrounds).map(([value, label]) =>
     `<option value="${value}" ${values.genesis_background === value ? 'selected' : ''}>${label}</option>`).join('');
@@ -2881,19 +2876,16 @@ async function fanMail() {
   modal(words.fanTitle, word('fanTitle', 'h3') + word('fanIntro') + quotes.map(item => `<blockquote><p>“${escape(item.quote)}”</p><footer>${escape(item.author)} · <a href="${escape(item.url)}">${escape(item.work)}</a></footer></blockquote>`).join('') + edit);
 }
 function sendMail() {
-  const tab = active(), direct = boot.interface !== 'mobile' && tab.config.values.mail_transport && tab.config.values.mail_self;
-  const form = ui('mail-form', escape(words.mailSubject), escape(words.mailBody), escape(words.mailPrepare), escape(yhwhAddress),
-    direct ? '<button class="primary" type="submit" value="send">Send email</button>' : '');
+  const tab = active();
+  const form = ui('mail-form', escape(words.mailSubject), escape(words.mailBody), escape(words.mailPrepare), escape(yhwhAddress));
   modal(words.mailTitle, word('mailTitle', 'h3') + word('mailIntro') + form, dialog => {
     dialog.querySelector('form').onsubmit = async event => {
       event.preventDefault();
       const form = event.target, buttons = [...form.querySelectorAll('button')];
       const fields = Object.fromEntries(new FormData(form));
-      const action = event.submitter?.value || 'draft';
       for (const button of buttons) button.disabled = true;
       try {
-        const result = await call('mail', tab.id, action, fields);
-        if (result.accepted) { dialog.close(); notice(`Electronic Mail accepted the message to ${result.to}.`); }
+        await call('mail', tab.id, 'draft', fields);
       } catch (error) { notice(error.message); }
       finally { for (const button of buttons) button.disabled = false; }
     };
@@ -4390,7 +4382,7 @@ document.addEventListener('keydown', event => {
   }
   if (!binding) return;
   const workspaceControl = isWorkspaceNavigation(binding.command) || binding.kind === 'panel' ||
-    ['cycle-terminal', 'toggle-files', 'toggle-maximized-terminal', 'toggle-focus-area', 'toggle-screen-recording'].includes(binding.command);
+    ['cycle-terminal', 'toggle-files', 'toggle-maximized-terminal', 'toggle-focus-area', 'toggle-screen-recording', 'initial-command'].includes(binding.command);
   const native = ownsNativeKey(event);
   if (!custom) {
     if (nativeEternal && !workspaceControl &&
@@ -4487,9 +4479,6 @@ for (const [selector, area] of [['#navigation-area', 'left'], ['#right-panels', 
 
 (async () => {
   boot = await call('bootstrap'); words = boot.words;
-  if (boot.interface === 'default') {
-    addCommand({ id: 'ask', name: 'ask · Try the app with YHWH', run: () => showEternal(askPrompt) });
-  }
   if (boot.interface !== 'mobile') fileRail = installFileRail({ addCommand, active,
     selection: tab => moveRoots(selectedPaths(tab)), copy: copyToDirectory, move: moveToDirectory,
     trash: trashFiles, choose, displayPath, notice,
@@ -4508,7 +4497,6 @@ for (const [selector, area] of [['#navigation-area', 'left'], ['#right-panels', 
   if (boot.terminalAppearance?.theme.background) {
     $('#terminals').style.backgroundColor = $('#terminal-eternal').style.backgroundColor = boot.terminalAppearance.theme.background;
   }
-  installNHS(pluginAPI());
   $('#merch-shortcut').innerHTML = merch.links();
   try { await openRequest(boot.initial); } catch (error) { notice(error.message); if (!tabs.length) await newTab(boot.home); }
   for (const opening of boot.pending) await openRequest(opening);

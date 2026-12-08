@@ -1,10 +1,15 @@
 # The Initial
 
-The Initial is YHWH’s tile shell on Android, iOS, and desktop. On a phone, tap
-the command button or the floating dot. On desktop, the regular terminal opens
-first. Use **Terminal ▾ → Initial** in the terminal header to switch, or open
-**Initial** from the command palette. The desktop shell keeps running while the
-tile surface is visible.
+The Initial is YHWH’s in-app shell on Android, iOS, and desktop. Tap the floating
+dot or press **Ctrl+Alt+I** for a quick command. **Save this folder** makes a
+Letter for the current directory. Name it something short, such as `nt`, then
+type `nt` and press Enter to go there. **Letters** opens saved aliases and their
+gesture settings.
+
+Choose **Tiles** in the quick prompt or tap **sh** on Android or **Shell** on
+iOS for the full tile workspace. On desktop, use **Terminal ▾ → Initial** or
+open **Initial** from the command palette. The desktop shell keeps running while
+the tile surface is visible.
 
 **Settings → Initial** opens the shell, its Letters file, gesture controls, and
 Unix basics. The lessons explain the terms to use with Eternal. **Try in Initial**
@@ -50,18 +55,14 @@ the script in `~/bin` and puts it in the launcher. Grid files contain ordinary
 commands and a comment with the tile positions. If text edits change the
 commands, the file opens in the text composer.
 
-**Let there be Logos** opens the tutorial with the exact text of
-[LOGOS.md](../src/yhwh-default/src/LOGOS.md) and loads its two pipelines onto the grid.
-Fresh setups get Γ, Ꞁ, L, ᒧ and the bundled `demos` Logos. The ᒧ tile can also
-be called by the name ⅃ used in the example. The first row sorts a directory
-listing. The second writes “Logos Demos.” Existing `~/.initialrc` files keep
-their Letters. Saving a Logos creates a real file and refuses stale edits.
+Saving a Logos creates a file in `~/bin` and refuses to overwrite changes
+made since you opened it.
 
-Draw directly from the floating dot at mid-screen. The trace stays over the
-workspace. The Initial asks you to confirm a matching Letter before running it.
-To train a gesture, open a Letter’s details, choose **Edit**, and use **Train
-gesture** under its advanced options. The Guide includes dot position and
-opacity settings.
+Draw from the floating dot at mid-screen to run a trained Letter. A gesture
+with one match runs the same alias as typing its name. The Initial shows a
+message when it cannot choose a match. To train a gesture, open a Letter’s
+details, choose **Edit**, and use **Train gesture** in its advanced options.
+The Guide includes dot position and opacity settings.
 
 This is an in-app namespace. It does not replace Bash startup files, execute
 native programs or load arbitrary JavaScript. Resolution starts with a Letter or one of its search names, then checks

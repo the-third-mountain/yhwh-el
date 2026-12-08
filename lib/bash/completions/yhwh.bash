@@ -46,4 +46,4 @@ _yhwh_complete() {
     return 0
 }
 complete -F _yhwh_complete yhwh
-complete -F _yhwh_complete getat setat yhwh-default yhwh-three yhwh-sinammon yhwh-obsidian yhwh-tty yhwh-runtime
+complete -F _yhwh_complete getat setat yhwh-default yhwh-three yhwh-sinammon yhwh-obsidian yhwh-tty

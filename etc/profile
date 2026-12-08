@@ -14,7 +14,7 @@
 # Bash tabs read ~/.bashrc and ~/.rc. Legacy ~/.bshrc is still read.
 # Example personal setting: export yhwh_autosave=true
 # yhwh_home_rc=no             # Skip the host shell startup file.
-# export YHWH_LORD_IS=https://github.com/thedynamiclinker/lord
+# export YHWH_LORD_IS=https://github.com/the-third-mountain/lord
 #
 # Commands and functions here run in the real shell.
 # yhwh_cd() { printf '. %s\n' "$1"; }  # $1 new PWD, $2 previous PWD

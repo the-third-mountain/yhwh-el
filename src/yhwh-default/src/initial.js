@@ -1,12 +1,10 @@
-import { createInitial, alphabets, transliteration, quote, asText, normalizeGesture, matchGesture, defaultRC, firstLogo } from '../../lib/initial.mjs';
+import { createInitial, alphabets, transliteration, quote, asText, normalizeGesture, matchGesture, defaultRC } from '../../lib/initial.mjs';
 import './initial.css';
 import { createWorkbench } from './initial-workbench.js';
 import { readGrid, serializeGrid } from '../../lib/initial-grid.mjs';
 import { mountUnixBasics } from '../../lib/unix-basics.mjs';
 import { inInitialPreview } from './preview-dialog.js';
-import { renderMarkdown } from './editor.js';
 import { fileIcons } from './file-icons.js';
-import logosTutorial from './LOGOS.md';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`);
 const draftKey = 'yhwh:initial:draft';
@@ -31,7 +29,7 @@ export function installInitial(app, options) {
     if (target) target.textContent = error.message;
     else app.notice(error.message);
   }
-  function modal(title, html, { back, drawing = false } = {}) {
+  function modal(title, html, { back, drawing = false, command = false } = {}) {
     if (!dialog) {
       dialog = document.createElement('dialog');
       dialog.id = 'initial-dialog';
@@ -40,10 +38,11 @@ export function installInitial(app, options) {
     }
     dialog.classList.remove('initial-shell-dialog');
     dialog.classList.toggle('initial-drawing', drawing);
+    dialog.classList.toggle('initial-command-dialog', command);
     dialog.innerHTML = `<header>
       ${back ? '<button type="button" data-initial="back" aria-label="Back">←</button>' : ''}
       <h2 id="initial-title" tabindex="-1" autofocus>${escape(title)}</h2>
-      <button type="button" data-close aria-label="${mobile ? 'Close Initial' : 'Close tile editor'}">×</button>
+      <button type="button" data-close aria-label="${command ? 'Close command prompt' : mobile ? 'Close Initial' : 'Close tile editor'}">×</button>
     </header>${html}<p role="alert" data-error></p>`;
     dialog.querySelector('[data-close]').onclick = () => dialog.close();
     if (back) bind({ back });
@@ -81,7 +80,7 @@ export function installInitial(app, options) {
       if (mobile) throw new Error('Sourcing a shell profile requires a Unix host.');
       return runShell('cwat --reload');
     },
-    builtins: () => [...app.commands.values()].filter(item => !['initial', 'ted', 'initial-draw', 'initial-new', 'initial-rc', 'terminal-interface', 'logos', 'narrative', 'pause-walk'].includes(item.id)),
+    builtins: () => [...app.commands.values()].filter(item => !['initial', 'ted', 'initial-command', 'initial-draw', 'initial-new', 'initial-rc', 'terminal-interface', 'logos', 'narrative', 'pause-walk'].includes(item.id)),
     chroot: async path => {
       const tab = app.active();
       await folderRoot(tab, path);
@@ -96,8 +95,9 @@ export function installInitial(app, options) {
     const name = !first || first.kind === item.kind || item.kind === 'Initials' || item.kind === 'PATH' ? item.name : locations[item.kind] + '/' + item.name;
     return /^[\p{L}\p{N}_.\/~\-]+$/u.test(name) ? name : quote(name);
   }
-  async function execute(source, back = shelf) {
+  async function execute(source, back = shelf, { command = false } = {}) {
     if (!source.trim()) return;
+    const startDirectory = app.active()?.cwd;
     if (dialog?.open) dialog.close();
     let result;
     try {
@@ -108,6 +108,11 @@ export function installInitial(app, options) {
       throw error;
     }
     if (result.kind === 'text' && result.text) {
+      if (command) {
+        const directory = app.active()?.cwd;
+        if (directory === startDirectory || result.text !== directory) openCommand({ output: result.text });
+        return;
+      }
       modal('Output', `<pre class="initial-output">${escape(result.text)}</pre>
         <div class="initial-tools">${buttons([['View in a tab', 'view'], ['Copy', 'copy']])}</div>`, { back });
       bind({
@@ -119,12 +124,47 @@ export function installInitial(app, options) {
     }
   }
 
+  function openCommand({ source = '', output = '' } = {}) {
+    clearTrace();
+    modal('Initial command', `<form class="initial-command-line">
+      <span aria-hidden="true">$</span>
+      <input data-quick-input aria-label="Command" placeholder="Alias or command" value="${escape(source)}"
+        autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="go" required>
+      <button class="primary">Run</button>
+    </form>
+    ${output ? `<pre class="initial-output" aria-label="Command output" role="status">${escape(output)}</pre>` : ''}
+    <div class="initial-tools initial-command-actions">${buttons([['Letters', 'letters'], ['Save this folder', 'save-folder'], ['Tiles', 'tiles']])}</div>`, { command: true });
+    const form = dialog.querySelector('form');
+    const input = form.querySelector('input'), submit = form.querySelector('button');
+    const back = () => openCommand({ source: input.value });
+    if (!output || !mobile) input.focus();
+    form.onsubmit = guarded(async event => {
+      event.preventDefault();
+      const command = input.value.trim();
+      if (!command || submit.disabled) return;
+      submit.disabled = true;
+      try {
+        await library.reload();
+        if (form.isConnected && dialog.open) await execute(command, back, { command: true });
+      } finally { submit.disabled = false; }
+    });
+    bind({
+      letters: showLetters,
+      'save-folder': async () => {
+        const script = `cd ${quote(app.active().cwd)}`;
+        await library.reload();
+        if (form.isConnected && dialog.open) aliasEditor({ script }, back, back);
+      },
+      tiles: shelf,
+    });
+  }
+
   const workbench = createWorkbench({
     catalog: () => [...library.catalog(), ...shellCommands.map(name => ({ name, kind: 'PATH', label: 'Shell · PATH, alias or function', detail: 'Run in the tab shell' }))],
     token: commandToken, run: runInWorkbench, runShell, details: manual, save: saveGrid, mobile, hostPath: !mobile && platform !== 'win32',
     navigationKey,
     actions: {
-      compose: () => compose(scratch), draw: () => draw(), guide, tutorial, 'unix-basics': unixBasics,
+      compose: () => compose(scratch), draw: () => draw(), guide, 'unix-basics': unixBasics,
       settings: () => launchFull(() => options.settings('initial')),
       shortcuts: () => launchFull(() => app.run('shortcut-guide')),
       'add-name': () => launchFull(() => app.run('add-name')),
@@ -330,16 +370,6 @@ export function installInitial(app, options) {
     panel.append(control);
   }
 
-  function tutorial() {
-    modal('Let there be Logos', `<div class="initial-guide markdown-rendered">${renderMarkdown(logosTutorial)}</div>
-      <div class="initial-tools initial-footer">${button('Try the four tiles', 'load', true)}</div>`, { back: shelf });
-    bind({ load: async () => {
-      await shelf();
-      workbench.select('Initials');
-      workbench.editGrid(firstLogo.cells, { name: firstLogo.name });
-    } });
-  }
-
   function saveGrid(cells, editing) {
     saveWord({ source: serializeGrid(cells), originalName: editing?.name, version: editing?.version, grid: cells }, shelf);
   }
@@ -350,7 +380,7 @@ export function installInitial(app, options) {
 
   async function manual(item) {
     const editable = item.kind === 'Initials' || item.kind === 'Words';
-    const file = item.kind === 'Words' ? item.sample ? { content: firstLogo.source } : await library.readWord(item.name) : null;
+    const file = item.kind === 'Words' ? await library.readWord(item.name) : null;
     const instruction = item.usage || item.script || file?.content || item.name;
     modal(item.name, `<p class="initial-intro">${escape(item.kind === 'Initials' ? item.label : item.detail)}</p>
       <pre class="initial-output">${escape(instruction)}</pre>
@@ -364,7 +394,7 @@ export function installInitial(app, options) {
       edit: () => {
         if (!file) return aliasEditor(item, () => manual(item));
         if (typeof file.content !== 'string') throw new Error('Logos must contain UTF-8 text.');
-        const cells = item.sample ? firstLogo.cells : readGrid(file.content);
+        const cells = readGrid(file.content);
         if (cells) return shelf().then(() => workbench.editGrid(cells, { name: item.name, version: file.modified }));
         compose({ originalName: item.name, version: file.modified, source: file.content });
       },
@@ -375,13 +405,13 @@ export function installInitial(app, options) {
     modal(app.address('Start here, Abe', 2), `<div class="initial-guide">
       <p>${mobile ? 'Use the Initial to run commands with tiles.' : 'Open ted from lost+found to edit command tiles.'}</p>
       <ul>
-        <li><strong>Letters</strong> are aliases in <code>~/.initialrc</code>, the Initial’s equivalent of <code>~/.rc</code>. Draw from the dot to use a trained mark.</li>
+        <li><strong>Letters</strong> are aliases in <code>~/.initialrc</code>. Tap the dot to type a Letter, or draw a mark you trained.</li>
         <li><strong>Logos</strong> are saved commands in <code>~/bin</code>. Run a tile below and read <code>/dev/stdout</code> above. Drag tiles up to make a script. Tiles across a row pipe output. Rows run in order. Use <strong>＋</strong> to place tiles by tapping, or type a command.</li>
         <li><strong>Atomics</strong> (<code>/bin</code>) work with files and text. <strong>Builtins</strong> (<code>/usr/bin</code>) are actions already in YHWH. Tap <strong>⋯</strong> on a command for help and options.</li>
       </ul>
       <p><code>ls | view</code> keeps a fixed list. <code>fm .</code> follows a folder as it changes. <code>chroot</code> makes a folder appear as <code>/</code> in this tab.</p>
-      </div><div class="initial-tools">${buttons([['Unix basics', 'unix-basics'], ['NSH guide', 'nsh-guide'], ['Edit ~/.initialrc', 'rc'], ['Gesture dot settings', 'dot'], ['Let there be Logos', 'tutorial']])}</div>`, { back: shelf });
-    bind({ 'unix-basics': unixBasics, 'nsh-guide': () => launchFull(() => app.run('nsh-guide')), rc: openRC, dot: dotSettings, tutorial });
+      </div><div class="initial-tools">${buttons([['Unix basics', 'unix-basics'], ['NSH guide', 'nsh-guide'], ['Edit ~/.initialrc', 'rc'], ['Gesture dot settings', 'dot']])}</div>`, { back: shelf });
+    bind({ 'unix-basics': unixBasics, 'nsh-guide': () => launchFull(() => app.run('nsh-guide')), rc: openRC, dot: dotSettings });
   }
   async function practice(source) {
     await shelf();
@@ -407,7 +437,7 @@ export function installInitial(app, options) {
     await app.openFile(library.rcPath, await app.newTab(host.shellHome || host.home));
   }
   function dotSettings() {
-    modal('Your little dot', `<p>Press near the dot to reveal it. Tap for commands or drag to draw.</p>
+    modal('Your little dot', `<p>Tap the dot to type a command or drag from it to draw a Letter.</p>
       <label>Position<select data-position><option value="center">Center</option><option value="left">Left</option><option value="right">Right</option></select></label>
       <label>Visibility<input type="range" min="0.25" max="1" step="0.05" data-opacity value="${dotOpacity}"></label>
       ${button('Save', 'save', true)}`, { back: guide });
@@ -435,7 +465,12 @@ export function installInitial(app, options) {
     for (const tab of dialog.querySelectorAll('[data-alphabet]')) tab.onclick = () => render(tab.dataset.alphabet);
     render('Latin');
   }
-  function aliasEditor(item = {}, back = shelf) {
+  async function showLetters() {
+    await shelf();
+    workbench.select('Initials');
+  }
+
+  function aliasEditor(item = {}, back = shelf, saved = showLetters) {
     const used = new Set(library.catalog().filter(entry => entry.kind === 'Initials').flatMap(entry => [entry.name, ...entry.names]));
     const name = item.name || alphabets.Latin.find(([glyph, label]) => !used.has(glyph) && !used.has(label))?.[0] || 'A';
     const alias = { name, script: item.script || 'fm .', names: item.names || [transliteration(name)], gesture: item.gesture };
@@ -480,8 +515,7 @@ export function installInitial(app, options) {
           throw new Error('Choose an action or enter a script.');
         }
         await library.saveAlias(alias, item.name);
-        await shelf();
-        workbench.select('Initials');
+        await saved();
       });
       const pickLetter = () => {
         collect();
@@ -764,15 +798,15 @@ export function installInitial(app, options) {
   const dot = document.createElement('button');
   dot.id = 'initial-dot';
   dot.type = 'button';
-  dot.title = 'Initial · tap for commands or draw from here';
-  dot.setAttribute('aria-label', 'Open Initial');
+  dot.title = 'Initial · tap to type or drag to draw';
+  dot.setAttribute('aria-label', 'Open Initial command');
   document.body.append(dot);
 
   let dotOpacity;
   function applyDot(settings = {}) {
     dot.dataset.position = ['center', 'left', 'right'].includes(settings.position) ? settings.position : 'center';
-    dotOpacity = Math.max(0.25, Math.min(1, Number(settings.opacity) || 0.6));
-    dot.style.setProperty('--initial-dot-opacity', dotOpacity * 0.55);
+    dotOpacity = Math.max(0.25, Math.min(1, Number(settings.opacity) || 0.33));
+    dot.style.setProperty('--initial-dot-opacity', dotOpacity);
   }
   try { applyDot(JSON.parse(localStorage.getItem('yhwh:initial:dot') || '{}')); }
   catch { applyDot(); }
@@ -814,17 +848,19 @@ export function installInitial(app, options) {
     const label = document.createElement('span');
     gestureResult.append(label);
     appendAction(gestureResult, 'Dismiss', clearTrace);
+    let match;
     try {
       await library.reload();
       if (!label.isConnected) return;
-      const match = matchGesture(points, library.catalog().filter(item => item.kind === 'Initials'));
-      if (!match || match.ambiguous) {
-        label.textContent = match ? 'Two Letters match. Try again.' : 'No Letter matches that mark.';
-        return;
-      }
-      label.textContent = match.alias.name + ' · ' + match.alias.label;
-      appendAction(gestureResult, 'Run', async () => { clearTrace(); await shelf(); await workbench.execute(quote(match.alias.name)); });
-    } catch (error) { label.textContent = error.message; }
+      match = matchGesture(points, library.catalog().filter(item => item.kind === 'Initials'));
+    } catch (error) { label.textContent = error.message; return; }
+    if (!match || match.ambiguous) {
+      label.textContent = match ? 'Two Letters match. Try again.' : 'No Letter matches that mark.';
+      return;
+    }
+    clearTrace();
+    const source = quote(match.alias.name);
+    await execute(source, () => openCommand({ source }), { command: true });
   });
   dot.onpointercancel = dot.onlostpointercapture = event => {
     if (stroke?.pointer !== event.pointerId) return;
@@ -832,7 +868,7 @@ export function installInitial(app, options) {
     dot.classList.remove('pressing');
     clearTrace();
   };
-  dot.onclick = guarded(event => (event.detail && drew) ? undefined : shelf());
+  dot.onclick = guarded(event => (event.detail && drew) ? undefined : openCommand());
   document.addEventListener('pointerdown', event => { if (!event.target.closest('#initial-dot, #initial-gesture-result')) clearTrace(); });
   document.addEventListener('keydown', event => { if (event.key === 'Escape') clearTrace(); });
 
@@ -896,6 +932,7 @@ export function installInitial(app, options) {
   }
 
   app.addCommand({ id: 'initial', name: 'Initial', run: shelf, inPalette: mobile });
+  app.addCommand({ id: 'initial-command', name: 'Initial · quick command', run: () => openCommand() });
   if (!mobile) {
     app.addCommand({ id: 'ted', name: shelfTitle, run: shelf });
     app.addCommand({ id: 'terminal-interface', name: 'Choose /dev/tty or /dev/llm', run: async () => {
@@ -911,5 +948,5 @@ export function installInitial(app, options) {
   app.addCommand({ id: 'initial-new', name: 'New Letter', inPalette: false, run: async () => { await library.reload(); aliasEditor(); } });
   app.addCommand({ id: 'initial-rc', name: 'Initial · edit aliases file', run: openRC });
   app.addCommand({ id: 'initial-dot-settings', name: 'Initial · gesture dot settings', inPalette: false, run: dotSettings });
-  return { ...library, open: shelf, practice, runShell, draw: () => draw(), switchToUnix };
+  return { ...library, open: shelf, openCommand, practice, runShell, draw: () => draw(), switchToUnix };
 }

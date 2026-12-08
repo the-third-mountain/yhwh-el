@@ -1,6 +1,5 @@
 Workspace commands
   --help | --version
-  --unix [arguments]  Run the installed yhwh-unix command
   open [INTERFACE] [PATH]  Open an interface (default: el)
   inbox [MESSAGE-ID [--sources]]  List or read bundled YHWH emails
   name               Create places and things, or manage enabled prefixes.

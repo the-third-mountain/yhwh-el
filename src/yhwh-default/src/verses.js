@@ -20,27 +20,30 @@ export function createVerseUI({ call, modal, notice }) {
     return escape(key === 'original' ? verse.original.replace(hebrewMarks, '') : verse[key]);
   }
 
-  function block(initial, { commentary = false, compact = false, sourceOnly = false, embedded = false, editable = !sourceOnly } = {}) {
+  function block(initial, { commentary = false, compact = false, sourceOnly = false, embedded = false, editable = true, showEditControls = false } = {}) {
     const element = document.createElement('article');
     element.className = `verse-block${compact ? ' verse-compact' : ''}`;
     if (/^[12] Samuel$/.test(initial.book)) element.classList.add('verse-samuel');
     function render(verse, expanded = commentary) {
-      const editButtons = editable ? `<button type="button" data-edit-commentary>${escape(ui(verse.commentary ? 'edit-commentary' : 'add-commentary'))}</button>${verse.commentaryEdited ? `<button type="button" data-reset-commentary>${escape(ui('restore'))}</button>` : ''}` : '';
+      const editButtons = editable && !sourceOnly ? `<button type="button" data-edit-commentary>${escape(ui(verse.commentary ? 'edit-commentary' : 'add-commentary'))}</button>${verse.commentaryEdited ? `<button type="button" data-reset-commentary>${escape(ui('restore'))}</button>` : ''}` : '';
       const edited = !sourceOnly && verse.commentaryEdited ? `<small>${escape(ui('edited'))}</small>` : '';
       const commentaryText = sourceOnly ? verse.sourceCommentary : verse.commentary || ui('no-commentary');
       const passage = commentaryText ? `<p class="verse-commentary-text">${escape(commentaryText)}</p>` : '';
-      const commentaryBody = `<div class="verse-commentary-body">${passage}${editButtons}</div>`;
+      const commentaryBody = `<div class="verse-commentary-body">${passage}${showEditControls ? '' : editButtons}</div>`;
       const commentaryMarkup = sourceOnly
         ? (passage ? `<div class="verse-commentary">${commentaryBody}</div>` : '')
         : `<details class="verse-commentary" ${expanded ? 'open' : ''}><summary>${escape(ui('commentary'))}${edited ? ` · ${edited}` : ''}</summary>${commentaryBody}</details>`;
       element.dataset.verseId = verse.id;
       element.innerHTML = `<header class="verse-heading">${embedded ? `<span>${escape(verse.reference)}</span>` : `<button type="button" data-open-verse title="${escape(ui('browse'))}">${escape(verse.reference)}</button>`}</header>
         <div class="verse-columns"><div class="verse-english" lang="en">${styled(verse, 'english')}</div><div class="verse-original" lang="he" dir="rtl">${styled(verse, 'original')}</div></div>
-        ${commentaryMarkup}`;
+        ${commentaryMarkup}
+        ${showEditControls && editButtons ? `<div class="verse-edit-actions">${editButtons}</div>` : ''}`;
       const browseButton = element.querySelector('[data-open-verse]');
       if (browseButton) browseButton.onclick = () => browse(verse.id).catch(error => notice(error.message));
       const edit = element.querySelector('[data-edit-commentary]');
       if (edit) edit.onclick = () => {
+        element.querySelector('details.verse-commentary').open = true;
+        if (showEditControls) edit.parentElement.hidden = true;
         const body = element.querySelector('.verse-commentary-body');
         body.innerHTML = `<form class="verse-commentary-form"><label>${escape(ui('commentary'))}<textarea rows="6" maxlength="200000" aria-label="${escape(ui('edit-commentary'))}">${escape(verse.commentary)}</textarea></label><div class="verse-edit-actions"><button type="button" data-cancel-commentary>${escape(ui('cancel'))}</button><button class="primary">${escape(ui('save'))}</button></div><p role="alert" hidden></p></form>`;
         body.querySelector('[data-cancel-commentary]').onclick = () => render(verse, true);
@@ -104,7 +107,7 @@ export function createVerseUI({ call, modal, notice }) {
         book.value = first.book; chapters(); chapter.value = first.chapter; entries = options;
         verse.innerHTML = entries.map(item => `<option value="${escape(item.id)}">${escape(item.verse)}</option>`).join(''); verse.value = first.id;
         browser.querySelector('[name=reference]').value = first.reference;
-        browser.querySelector('.verse-selection').replaceChildren(...verses.map(item => block(item)));
+        browser.querySelector('.verse-selection').replaceChildren(...verses.map(item => block(item, { showEditControls: true })));
         const chapterList = books.find(item => item.book === first.book).chapters;
         previous.disabled = entries[0].id === first.id && first.chapter === chapterList[0];
         next.disabled = entries.at(-1).id === first.id && first.chapter === chapterList.at(-1);

@@ -13,6 +13,30 @@
   overscroll-behavior: contain;
 }
 #initial-dialog::backdrop { background: #09080fa8; backdrop-filter: blur(4px); }
+#initial-dialog.initial-command-dialog {
+  width: min(520px, calc(100vw - 24px));
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--sidebar) 89%, transparent);
+  backdrop-filter: blur(6px);
+}
+#initial-dialog.initial-command-dialog::backdrop { background: #09080f32; backdrop-filter: none; }
+#initial-dialog.initial-command-dialog > header { margin-bottom: 6px; }
+#initial-dialog.initial-command-dialog h2 { font-size: 16px; }
+.initial-command-line { display: flex; align-items: center; gap: 8px; }
+.initial-command-line > span { color: var(--purple); font: 1.1rem var(--mono, monospace); }
+#initial-dialog .initial-command-line input {
+  flex: 1;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--panel) 82%, transparent);
+  font: 16px var(--mono, monospace);
+}
+#initial-dialog .initial-command-actions { margin: 8px 0 0; }
+#initial-dialog.initial-command-dialog .initial-output { max-height: 26dvh; }
+.is-mobile.keyboard-open #initial-dialog.initial-command-dialog {
+  inset: max(8px, env(safe-area-inset-top)) 0 auto;
+  margin: 0 auto;
+}
 #initial-dialog > header { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 #initial-dialog > header button { min-width: 44px; font-size: 20px; }
 #initial-dialog h2 { flex: 1; min-width: 0; margin: 0; font-size: 24px; font-weight: 600; overflow-wrap: anywhere; }
@@ -90,10 +114,10 @@
 #initial-dot::after {
   content: ''; display: block; width: 17px; height: 17px; margin: auto; border-radius: 50%;
   background: var(--purple-bg); border: 1px solid var(--purple);
-  opacity: 0; transition: opacity 240ms ease-out 120ms;
+  opacity: var(--initial-dot-opacity, .33); transition: opacity 240ms ease-out 120ms;
 }
 #initial-dot:is(.pressing, :focus-visible)::after {
-  opacity: var(--initial-dot-opacity, .33); transition: opacity 120ms ease-out;
+  opacity: 1; transition: opacity 120ms ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
   #initial-dot::after, #initial-dot:is(.pressing, :focus-visible)::after { transition: none; }
@@ -103,8 +127,13 @@
 .is-mobile #initial-dot { display: block; }
 /* Keep the command button above the drawer while letting the drawer receive file taps. */
 .is-mobile #initial-dot { z-index: 23; }
+.is-mobile:has(#document:not([hidden]) .document-content[data-filename]:not([hidden])) #initial-dot[data-position='center'] {
+  top: auto;
+  left: auto;
+  right: calc(6px + var(--android-safe-right, env(safe-area-inset-right)));
+  bottom: calc(6px + var(--mobile-nav-height, 0px) + var(--android-safe-bottom, env(safe-area-inset-bottom)));
+}
 .is-mobile.keyboard-open #initial-dot { display: none; }
-.is-mobile:has(#documents > .document-content:not([hidden]) > .file-viewer) #initial-dot { display: none; }
 @media (max-width: 799px) {
   .is-mobile:has(#mobile-drawer-backdrop:not([hidden])) #initial-dot { display: none; }
 }

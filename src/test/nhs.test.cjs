@@ -4,7 +4,7 @@ const { readFile } = require('node:fs/promises');
 const path = require('node:path');
 const shapes = require('../../etc/nhs/shapes.json');
 
-test('NHS shares versioned facts and Paleo answer aliases between CLI and GUI', async () => {
+test('NHS reads versioned facts and matches Paleo answer aliases', async () => {
   const { parseMarkdown, matches } = await import('../lib/nhs/cards.mjs');
   const markdown = `---
 schema: "nhs.card/v1"
