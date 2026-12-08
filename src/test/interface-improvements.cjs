@@ -196,13 +196,17 @@ module.exports = async function ({ app, page, run, open, directory, artifacts })
   await page.waitForFunction(() => document.querySelector('.viewer-image:focus img')?.naturalWidth === 20);
   await require('./interface-improvements-2.cjs').moves({ page, directory, artifacts });
   await page.evaluate(directory => window.YHWH.navigate(directory), directory);
-  const pdfRow = page.locator('#file-list [data-path$="/preview.pdf"]');
+  const pdfRow = page.locator('#file-list [data-path$="/preview.pdf"]'), menu = page.locator('#directory-menu');
   await pdfRow.click({ modifiers: ['Control'] });
   assert.equal(await pdfRow.getAttribute('aria-selected'), 'true');
   assert.notEqual(await app.evaluate(() => globalThis.openedFiles.at(-1)), path.join(directory, 'preview.pdf'));
   await pdfRow.dblclick(); await page.waitForFunction(() => window.YHWH.active().file.name === 'preview.pdf');
   await pdfRow.click({ button: 'right' });
-  await page.locator('#directory-menu').getByRole('menuitem', { name: 'Open in desktop application', exact: true }).click();
+  await menu.waitFor();
+  assert.deepEqual(await menu.locator('button').allTextContents(), ['cp', 'mv', 'rm']);
+  await page.keyboard.press('Escape');
+  await menu.waitFor({ state: 'hidden' });
+  await page.locator('.viewer-pdf:visible').getByRole('button', { name: 'Open in system app', exact: true }).click();
   assert.equal(await app.evaluate(() => globalThis.openedFiles.at(-1)), path.join(directory, 'preview.pdf'));
   await page.evaluate(async () => { await window.yhwh.call('settings:save', { pdf_open: 'external' }, '/'); await window.YHWH.refresh(); });
   const previewedFile = await page.evaluate(() => window.YHWH.active().file.path);
@@ -221,7 +225,7 @@ module.exports = async function ({ app, page, run, open, directory, artifacts })
   // Copy paths through the desktop clipboard bridge.
   const nested = path.join(directory, 'nested', 'child.txt');
   await page.evaluate(async filename => { const app = window.YHWH; app.active().selected = new Set([filename]); }, nested);
-  const folder = page.locator('#file-list [data-path$="/nested"]'), menu = page.locator('#directory-menu');
+  const folder = page.locator('#file-list [data-path$="/nested"]');
   await folder.click({ button: 'right' });
   await menu.waitFor();
   assert.deepEqual(await menu.locator('button').allTextContents(), ['cp', 'mv', 'rm']);
