@@ -10,12 +10,13 @@
   --text-muted: #93919f; --text-accent: #b7a1ef; --interactive-accent: #332b45;
   --background-modifier-border: #303037; --active-line: #ffffff03;
   --editor-size: 18px; --editor-font: 'Noto Sans', 'Noto Sans Hebrew', 'Noto Sans Phoenician', system-ui, sans-serif; --line-width: 820px;
-  --sidebar-width: 258px; --terminal-height: 240px; --ribbon-width: 58px;
+  --sidebar-width: 258px; --terminal-height: 240px; --ribbon-width: 44px;
   font: var(--ui-size, 16px)/1.5 Inter, 'Segoe UI', system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { --bg: var(--background-primary); --sidebar: var(--background-secondary); --text: var(--text-normal); --muted: var(--text-muted); --purple: var(--text-accent); --line: var(--background-modifier-border); margin: 0; height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--text); overflow: hidden; }
+body:has(.ribbon-file-flags [data-command="toggle-hidden"]:not([hidden])) { --ribbon-width: 74px; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: transparent; border-radius: 5px; padding: 5px 9px; }
 button:hover { background: #ffffff09; color: var(--text); }
@@ -135,9 +136,10 @@ kbd { font: .8125rem monospace; padding: 2px 5px; background: var(--sidebar); bo
 .location-dot { left: 7px; color: var(--purple); }
 #location-label { left: 19px; right: 7px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text); }
 #location-form:focus-within #location-label { display: none; }
-.file-filter { display: flex; margin: 2px 8px 6px; gap: 3px; }
-#file-filter { background: transparent; width: 100%; min-width: 0; padding: 4px 7px; font-size: .8125rem; }
-#file-filter::placeholder { color: var(--muted); }
+.file-filter { display: flex; flex-wrap: wrap; margin: 2px 8px 6px; gap: 3px; }
+.file-filter-command { flex: 1 0 100px; min-width: 0; display: flex; align-items: center; gap: 6px; }
+.file-filter-command code { white-space: nowrap; color: var(--muted); font: .75rem ui-monospace, monospace; }
+#file-filter { background: transparent; flex: 1; min-width: 0; padding: 4px 7px; font-size: .8125rem; }
 .file-filter button { flex-shrink: 0; }
 .file-views { display: flex; }
 .file-views [data-file-icon] { width: 28px; }

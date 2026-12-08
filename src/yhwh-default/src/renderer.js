@@ -1050,8 +1050,13 @@ function update() {
     element.hidden = item !== tab || view !== id;
     if (element.hidden) element.querySelector('.song-video-view video')?.pause();
   }
-  for (const button of document.querySelectorAll('.ribbon [data-command]')) button.setAttribute('aria-pressed', String(button.dataset.command === ({ document: 'focus-document', margins: 'margins', inbox: 'inbox', grep: 'grep', sed: 'sed' })[view]));
+  for (const button of document.querySelectorAll('.ribbon [data-command]:not(.ribbon-file-flags button)')) {
+    button.setAttribute('aria-pressed', String(button.dataset.command === ({ document: 'focus-document', margins: 'margins', inbox: 'inbox', grep: 'grep', sed: 'sed' })[view]));
+  }
   $('#navigation-area').hidden = !layout.showFiles;
+  const filesOpen = layout.showFiles && layout.expanded !== 'document';
+  $('.ribbon [data-command="toggle-files"]').setAttribute('aria-expanded', String(filesOpen));
+  $('.ribbon [data-command="toggle-hidden"]').hidden = !filesOpen;
   const terminalPanel = $('#terminal-panel');
   const terminalWasHidden = terminalPanel.hidden;
   terminalPanel.hidden = !layout.showTerminal;
@@ -1173,7 +1178,6 @@ function applyConfig(config) {
   }
   $('#divine-footnote').textContent = level.id === 'exodus' && level.asides?.[0] ? level.asides[0] : addressCopy(words[footerKey(level)], level, 1);
   $('.window-title').textContent = isDawkins ? '' : (level.tagline || 'Toward a pro-human AI apocalypse.');
-  $('#file-filter').placeholder = level.filter || 'Filter files…';
   if (tab && !tab.file && (tab.welcomeLevel !== level.id ||
       (level.id === 'genesis' && tab.welcomeGenesisBackground !== values.genesis_background))) welcome(tab, level);
   if (levelChanged && tab?.focusView === 'chat') renderChat();
