@@ -310,7 +310,9 @@ process.stdin.on('data', chunk => {
       await picker.getByRole('button', { name: extra.label, exact: true }).click();
       await page.getByRole('button', { name: `Pause ${extra.label}`, exact: true }).waitFor();
       await page.keyboard.press('End');
-      await page.keyboard.press('Enter');
+      assert.equal(await picker.getByRole('button', { name: /The Lion from the North/ })
+        .evaluate(button => document.activeElement === button), true);
+      await picker.getByRole('button', { name: 'Astounding', exact: true }).click();
       const clip = page.locator('#center-panels video[aria-label=Astounding]');
       await clip.waitFor();
       await page.waitForFunction(() => document.querySelector('video[aria-label=Astounding]')?.duration > 120);
