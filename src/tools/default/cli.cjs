@@ -52,8 +52,11 @@ async function execute(executable, args, env = process.env) {
   process.exitCode = await sharedCLI.execute(executable,args,{env});
 }
 async function start(args) {
-  const env = { ...process.env, YHWH_NODE: process.execPath }; delete env.ELECTRON_RUN_AS_NODE;
-  const flags = [...args];
+  const three = args.includes('--three');
+  const env = { ...process.env, YHWH_NODE: process.execPath, YHWH_INTERFACE: three ? 'three' : 'default' };
+  delete env.ELECTRON_RUN_AS_NODE;
+  if (!three) delete env.YHWH_THREE_EFFECTS;
+  const flags = args.filter(arg => arg !== '--three');
   if (process.env.YHWH_TAB && !flags.includes('--tab')) flags.push('--tab', process.env.YHWH_TAB);
   // Chromium can reorder switches on a second-instance launch. Keep each
   // value attached to its switch instead of relying on adjacent argv items.
@@ -64,7 +67,7 @@ async function start(args) {
   }
   // Electron's Chromium host will not start its sandbox as root on Linux.
   // Sinammon provides the same workspace and launch account through WebKitGTK.
-  if (process.platform === 'linux' && process.geteuid?.() === 0 && env.YHWH_INTERFACE !== 'three')
+  if (process.platform === 'linux' && process.geteuid?.() === 0 && !three)
     return execute('yhwh-sinammon', attached).catch(error => {
       if (error.code !== 'ENOENT') throw error;
       throw new Error('Install yhwh-sinammon to launch the desktop as root on Linux.');
@@ -147,7 +150,7 @@ async function main(argv = process.argv.slice(2), bin = process.env.YHWH_BIN || 
     desktopArgs.splice(0, 1, '--open', path.resolve(command));
   }
   const hasPath = desktopArgs.some(arg => /^--(?:open|cwd|root)(?:=|$)/.test(arg));
-  if (!hasPath && !desktopArgs.includes('--desktop-launch') && !process.env.YHWH_THREE_OPEN) {
+  if (!hasPath && !desktopArgs.includes('--desktop-launch') && !(desktopArgs.includes('--three') && process.env.YHWH_THREE_OPEN)) {
     if (option(desktopArgs, 'settings') === 'profiles') desktopArgs.push('--desktop-launch');
     else desktopArgs.push('--cwd', process.cwd());
   }

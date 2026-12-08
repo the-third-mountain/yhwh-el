@@ -7,7 +7,7 @@ const anchor = require('./tab-anchor.cjs');
 const prompts = require('./prompt-cli.cjs');
 const workflows = ['begin','review','run','add','commit'];
 const files = ['create','read','append','prepend','list','search','move','rename','config'];
-const aliases = new Map([['default', 'el'], ['desktop', 'el'], ['tty', 'shaddai'], ['shdi', 'shaddai']]);
+const aliases = new Map([['default', 'el'], ['desktop', 'el'], ['tty', 'baal'], ['shdi', 'shaddai']]);
 const interfaces = ['el', 'three', 'obsidian', 'sinammon', 'shaddai', 'baal', 'benammon', 'qde', 'os', 'adam', 'health', 'alarm', 'eve', ...aliases.keys()];
 const builtins = ['open', 'inbox', 'keys', 'un', 'nu', 'cd', 'go', 'cvnt', 'rc', 'prefix', 'name', 'get', 'set', 'ps', 'internals',
   'commands', 'completion', ...workflows, ...prompts.commands, ...files];

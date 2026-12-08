@@ -59,6 +59,7 @@ async function executableNames(directory) {
 module.exports = function createSession(platform, { profile, interfaceName, mediaURL = filename => pathToFileURL(filename).href }) {
   const three = interfaceName === 'three';
   const effects = process.env.YHWH_THREE_EFFECTS;
+  const shellPath = value => [value || process.env.PATH, path.join(paths.root, 'bin')].filter(Boolean).join(path.delimiter);
   const { handle, send, shell, clipboard } = platform;
   const binnamonDirectory = !three && process.env.YHWH_BINNAMON_BRIDGE_DIR;
   const binnamon = binnamonDirectory && platform.setFocusShape
@@ -307,7 +308,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       YHWH_CWAT: await tabAnchor.read(focus.anchor.filename), YHWH_ROOT: path.parse(cwd).root,
       YHWH_INTERFACE: interfaceName, YHWH_THREE_DATA_DIR: three ? profile : '',
       YHWH_EXTERNAL_TAB_ANCHOR: external ? focus.anchor.filename : '',
-      PATH: [path.join(paths.root, 'bin'), config.environment.PATH || process.env.PATH].join(path.delimiter),
+      PATH: shellPath(config.environment.PATH),
     };
     const { backend_agent: agent, backend_permissions: permissions, backend_reasoning: reasoning } = config.values;
     const program = eternal ? await eternalCommand(cwd, env, {
@@ -516,7 +517,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       if (worlds.directory(focus, directory) !== path.resolve(directory)) throw new Error('That folder is outside the current view.');
       const cwd = await worlds.physical(focus, path.resolve(directory));
       const { environment } = await configFor(focus.cwd);
-      return folderMenu.run(name, cwd, { ...environment, YHWH_TAB: id, YHWH_TAB_ANCHOR: focus.anchor.filename, PATH: [path.join(paths.root, 'bin'), environment.PATH || process.env.PATH].join(path.delimiter) });
+      return folderMenu.run(name, cwd, { ...environment, YHWH_TAB: id, YHWH_TAB_ANCHOR: focus.anchor.filename, PATH: shellPath(environment.PATH) });
     });
     handle('name:create', async (id, request) => {
       const focus = focuses.get(id);
@@ -685,7 +686,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
         : require('../../lib/key-names.cjs').match(config.keys.bindings, combo, pane);
       if (!binding) throw new Error('Key binding no longer exists. Reload keys.');
       if (binding.kind !== 'exec') return binding;
-      return keys.program(binding.filename, help === true ? ['--help'] : [], { cwd: await worlds.physical(focus), env: { ...config.environment, PATH: [path.join(paths.root, 'bin'), config.environment.PATH || process.env.PATH].join(path.delimiter), YHWH_KEY: combo, YHWH_PREFIX: binding.prefix, YHWH_TAB: id, YHWH_TAB_ANCHOR: focus.anchor.filename }, input: String(context) });
+      return keys.program(binding.filename, help === true ? ['--help'] : [], { cwd: await worlds.physical(focus), env: { ...config.environment, PATH: shellPath(config.environment.PATH), YHWH_KEY: combo, YHWH_PREFIX: binding.prefix, YHWH_TAB: id, YHWH_TAB_ANCHOR: focus.anchor.filename }, input: String(context) });
     });
     handle('keys:shell', async (id, command, directory = '') => {
       const focus = focuses.get(id); if (!focus) throw new Error('Closed tab.');
