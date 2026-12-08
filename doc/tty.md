@@ -1,9 +1,8 @@
-# Shaddai
+# Shdi and Shaddai
 
-From the repository root, `make tty` opens Shaddai’s native C workspace.
-Use `make tty OPEN=PATH` to open a directory or file, `make tty-build` to build
-the native runtime, and `make tty-check` to test both terminal interfaces.
-`make shdi` opens the same runtime with the graphical YHWH layout.
+Run `yhwh shdi [PATH]` for the graphical YHWH layout in the terminal, or
+`yhwh shaddai [PATH]` for the framed workspace. Both use the same native
+runtime. Run `make check` in the `yhwh-shaddai` checkout to test both layouts.
 
 **F1 Help** opens the scrollable key guide from any pane. In Files, `:help`
 and `:keys` open the same guide. F12 opens the searchable Hotkeys list. Esc returns
@@ -103,7 +102,7 @@ arrows. Ctrl+Up/Down adjusts volume. Set custom shortcuts in the `yhwh_keys` arr
 
 ## Graphical console
 
-From an active Linux virtual console, `yhwh tty` draws the workspace directly
+From an active Linux virtual console, either terminal launcher draws the workspace directly
 through DRM/KMS at the display's current resolution, with antialiased text
 and a smooth cursor. Files, editing, shell tabs, mouse input, and the usual
 shortcuts work in this mode. The cursor moves in pixels and clicks use its
@@ -186,16 +185,15 @@ YOLO and Exodus is root YOLO. Samuel runs Codex under the selected sandbox.
 OS confinement forces read-only Samuel.
 **Saved conversations** opens older Shaddai transcripts from the current folder.
 
-Shaddai has its own [package and install guide](../lib/shaddai/README.md).
-The package also provides the `el-shaddai` launcher.
-The prefix includes `yhwh-tty`. Use `yhwh tty [PATH]`, `yhwh shaddai [PATH]`,
-or `YHWH_INTERFACE=tty yhwh open [PATH]`.
+Both layouts are in [the terminal package and install guide](https://github.com/the-third-mountain/yhwh-shaddai).
+Use `YHWH_INTERFACE=shdi` or `YHWH_INTERFACE=shaddai` to pick the layout for
+`yhwh open [PATH]`.
 
 Both native clients source `~/.bashrc`, `~/.rc`, and Bash rc files
 in YHWH prefixes. Put workspace preferences and keybindings in those files
 with your ordinary shell aliases, functions, and exports. Use `YHWH_RC`
 or `--rc FILE` to source one more shared file. Use F5 to reload workspace
-settings. See [shared shell startup](../lib/shdi/README.md#shared-shell-startup)
+settings. See [shared shell startup](https://github.com/the-third-mountain/yhwh-shaddai/blob/master/src/yhwh_shaddai/runtime/lib/shdi/README.md#shared-shell-startup)
 for sources, precedence, and examples.
 
 From a Shaddai shell, `shaddai PATH` sends the path back
