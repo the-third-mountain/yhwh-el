@@ -215,7 +215,7 @@ const focusedPane = (tab, target) => panePath(tab, target).find(pane => pane.roo
 function bindingFor(config, combo, context) {
   return workspaceBinding(config, combo, context, {
     markdown: active().file?.language === 'markdown', terminal: boot.capabilities?.terminal !== false,
-    commandsOnly: boot.interface === 'mobile', terminalInput: context === 'terminal' && active().terminalMode !== 'initial',
+    commandsOnly: boot.interface === 'mobile', terminalInput: context === 'terminal',
   });
 }
 function navigationKey(event, context = 'document') {
@@ -420,12 +420,12 @@ function paneSession(tab) {
 }
 function renderTerminalPane(tab) {
   const mode = tab.terminalMode;
-  $('#terminal-interface').value = mode;
+  const selector = $('#terminal-interface');
+  selector.value = mode;
+  $('#terminal-panel').setAttribute('aria-label', selector.selectedOptions[0].textContent);
   $('#terminals').hidden = mode !== 'terminal';
-  $('#terminal-initial').hidden = mode !== 'initial';
   $('#terminal-eternal').hidden = mode !== 'eternal';
   $('#shell-state').hidden = mode === 'eternal';
-  window.YHWH?.initial?.setDocked(mode === 'initial');
   const controls = $('.eternal-controls');
   controls.hidden = Boolean(tab.eternalSession && !tab.eternalSession.exited && !tab.eternalStart);
   controls.querySelector('button').hidden = Boolean(tab.eternalStart);
@@ -450,8 +450,7 @@ $('#terminal-interface').onchange = async event => {
   const tab = active(), mode = event.currentTarget.value, revision = tab.focusRevision;
   setTerminalMode(mode, tab);
   try {
-    if (mode === 'initial') await window.YHWH.initial.open('dock');
-    else if (mode === 'eternal' && !tab.eternalSession && !tab.eternalError) await openEternal(tab);
+    if (mode === 'eternal' && !tab.eternalSession && !tab.eternalError) await openEternal(tab);
     else if (mode === 'terminal' && !tab.terminals.length) await newTerminal(tab);
     if (tab.terminalMode === mode && tab.focusRevision === revision) focusTerminal(tab);
   } catch (error) { notice(error.message); }
@@ -511,10 +510,6 @@ function focusTerminal(tab = active()) {
   const revision = tab.focusRevision;
   requestAnimationFrame(() => {
     if (active() !== tab || tab.focusRevision !== revision || !visible($('#terminal-panel')) || document.querySelector('dialog[open]')) return;
-    if (window.YHWH?.initial?.focusTerminal()) {
-      if (!document.hasFocus()) desktopAction('focus-home');
-      return;
-    }
     fitTerminal();
     const session = paneSession(tab);
     if (session && !session.exited) {
@@ -1195,7 +1190,7 @@ let nativeTerminalFocus = 0;
 let nativeTerminalLayout = '';
 function syncNativeTerminal() {
   const tab = active();
-  const session = tab && tab.terminalMode !== 'initial' && paneSession(tab);
+  const session = tab && paneSession(tab);
   const box = session && !session.exited && !document.querySelector('dialog[open], :popover-open') && session.element.getBoundingClientRect();
   const bounds = box && box.width >= 40 && box.height >= 30 && box.x >= 0 && box.y >= 0
     ? { x: box.x, y: box.y, width: box.width, height: box.height, viewportWidth: innerWidth, viewportHeight: innerHeight } : null;
@@ -1207,7 +1202,7 @@ function syncNativeTerminal() {
 }
 
 function fitTerminal() {
-  const tab = active(); if (!tab || $('#terminal-panel').hidden || tab.terminalMode === 'initial') return;
+  const tab = active(); if (!tab || $('#terminal-panel').hidden) return;
   if (boot.nativeTerminal) {
     if (tab.terminalMode === 'terminal' && !tab.terminals.length && !tab.startingTerminal && visible($('#terminal-panel'))) {
       const revision = tab.focusRevision, layout = paneLayout(tab);
@@ -1815,6 +1810,9 @@ async function trashFiles(paths = selectedPaths()) {
 function settings(category = 'appearance', recent) {
   const tab = active(), values = tab.config.values;
   const mobile = boot.interface === 'mobile';
+  const shellLabel = mobile ? 'Terminal' : '/dev/tty';
+  const tileLabel = mobile ? 'Initial' : 'ted';
+  const agentLabel = mobile ? 'Eternal' : '/dev/llm';
   const keyControls = Object.entries(panelKeys).filter(([, spec]) => !mobile || spec.panel === 'files');
   const row = (label, description, control) => `<label class="setting-row"><span><strong>${label}</strong><small>${description}</small></span>${control}</label>`;
   const number = (key, min, max) => `<input type="number" name="${key}" min="${min}" max="${max}" value="${escape(values[key])}">`;
@@ -1832,7 +1830,7 @@ function settings(category = 'appearance', recent) {
   const eternalSettings = mobile
     ? '<p>Use Eternal for local workspace help. Live agent sessions run on a Unix host.</p><div class="shell-settings-actions"><button type="button" data-command="eternal">Open Eternal</button><button type="button" data-command="mobile-connect">Desktop Eternal guide</button></div>'
     : `${fields('eternal')}<p class="muted">Changes apply to new Eternal sessions. Samuel uses Codex.${boot.samuel ? ' This host enforces read-only tools.' : ''}</p>`;
-  const dialog = modal('Settings', `<form id="settings-form" class="settings-layout"><nav aria-label="Settings categories"><button type="button" data-category="appearance" aria-pressed="true">Appearance</button><button type="button" data-category="profiles" aria-pressed="false">Profiles</button><button type="button" data-category="files" aria-pressed="false">Files & editor</button><button type="button" data-category="hotkeys" aria-pressed="false">Hotkeys</button><button type="button" data-category="keys" aria-pressed="false">Pane sizing</button><button type="button" data-category="presence" aria-pressed="false">Presence</button><button type="button" data-category="terminal" aria-pressed="false">Terminal</button><button type="button" data-category="initial" aria-pressed="false">Initial</button><button type="button" data-category="eternal" aria-pressed="false">Eternal</button><button type="button" data-category="advanced" aria-pressed="false">Advanced</button></nav><div class="settings-content">
+  const dialog = modal('Settings', `<form id="settings-form" class="settings-layout"><nav aria-label="Settings categories"><button type="button" data-category="appearance" aria-pressed="true">Appearance</button><button type="button" data-category="profiles" aria-pressed="false">Profiles</button><button type="button" data-category="files" aria-pressed="false">Files & editor</button><button type="button" data-category="hotkeys" aria-pressed="false">Hotkeys</button><button type="button" data-category="keys" aria-pressed="false">Pane sizing</button><button type="button" data-category="presence" aria-pressed="false">Presence</button><button type="button" data-category="terminal" aria-pressed="false">${shellLabel}</button><button type="button" data-category="initial" aria-pressed="false">${tileLabel}</button><button type="button" data-category="eternal" aria-pressed="false">${agentLabel}</button><button type="button" data-category="advanced" aria-pressed="false">Advanced</button></nav><div class="settings-content">
     <section data-section="appearance"><h3>Appearance</h3>${row('Interface size', 'Text throughout the app, in pixels.', number('ui_font_size',14,24))}${row('Editor size', 'Give your words some room.', number('font_size',12,36))}${boot.nativeTerminal ? '' : row('Terminal size', 'Shell text, in pixels.', number('terminal_font_size',12,28))}${boot.capabilities?.terminal === false ? '' : fields('terminal')}${window.YHWH?.three ? row('Impossible surfaces', 'Brief melting type and elastic windows. Paused while typing; respects reduced motion.', `<input type="checkbox" role="switch" name="spatial_effects" ${values.spatial_effects !== 'false' && !['0','false'].includes(values.motion) ? 'checked' : ''}>`) : ''}</section>
     <section data-section="profiles" hidden></section>
     <section data-section="files" hidden><h3>Files & editor</h3>${fields('files')}<p class="muted">Other attachments open with your system’s preferred app.</p><p class="muted">Markdown opens in Live Preview. Use Ctrl+E for Source, Ctrl+R for Reading, or choose a view from the toolbar. The language picker controls automatic syntax highlighting.</p><p class="muted">${mobile ? 'Tap a folder to unfold it, then tap it again to enter.' : 'Click to select. Double-click or press Enter to open. Use the chevron to unfold a folder.'} Switch between icons and the list in the Files toolbar.</p></section>
@@ -1842,11 +1840,11 @@ function settings(category = 'appearance', recent) {
       ${fields('keys')}
       ${keyControls.map(([id, spec]) => row(spec.label, spec.incremental ? 'Adjust the split a little.' : 'Step between hidden, split and maximized.', `<input name="key_${id}" value="${escape((values['key_' + id] || spec.key).replaceAll('/', '+'))}" autocomplete="off" spellcheck="false">`)).join('')}
     </section>
-    <section data-section="terminal" hidden><h3>Terminal</h3><div data-shell-settings></div></section>
-    <section data-section="initial" hidden><h3>Initial</h3>${fields('initial')}
-      <div class="shell-settings-actions"><button type="button" data-command="initial">Open Initial</button><button type="button" data-command="initial-rc">Edit Letters file</button><button type="button" data-command="initial-dot-settings">Gesture dot</button></div>
+    <section data-section="terminal" hidden><h3>${shellLabel}</h3><div data-shell-settings></div></section>
+    <section data-section="initial" hidden><h3>${tileLabel}</h3>${fields('initial')}
+      <div class="shell-settings-actions"><button type="button" data-command="${mobile ? 'initial' : 'ted'}">Open ${tileLabel}</button><button type="button" data-command="initial-rc">Edit Letters file</button><button type="button" data-command="initial-dot-settings">Gesture dot</button></div>
       <h4>Unix basics</h4><div data-unix-basics></div></section>
-    <section data-section="eternal" hidden><h3>Eternal</h3>${eternalSettings}</section>
+    <section data-section="eternal" hidden><h3>${agentLabel}</h3>${eternalSettings}</section>
     <section data-section="advanced" hidden><h3>Advanced</h3><p class="muted">Ordinary shell configuration. Bring your own tools.</p>${row('Background', 'Image path', `<input name="bg" value="${escape(values.bg || '')}">`)}${row('Stylesheet', 'CSS path', `<input name="stylesheet" value="${escape(values.stylesheet || '')}">`)}${row('Plugins', 'Directory paths as a JSON array', `<input name="plugins" value="${escape(values.plugins || '[]')}">`)}${boot.interface === 'mobile' ? '' :
       row('Your email address', 'The sender address and where YHWH sends mail to you.', `<input type="email" name="mail_self" value="${escape(values.mail_self || '')}">`) +
       row('Outgoing mail command', 'A configured sendmail-compatible executable, such as /usr/sbin/sendmail.', `<input name="mail_transport" value="${escape(values.mail_transport || '')}">`)}<p><button type="button" data-edit-config>Edit rc file</button><button type="button" data-reload-config>Reload</button></p><small>${escape(tab.config.userDirectory)}/rc</small>${tab.config.warnings.map(w => `<p class="warning">${escape(w)}</p>`).join('')}</section>
@@ -3955,8 +3953,9 @@ for (const [selector, area] of [['#navigation-area', 'left'], ['#right-panels', 
     get home() { return boot.home; }, mobile, platform: boot.platform, call, promptPath, displayPath,
     switchToUnix: () => setTerminalMode('terminal'),
     settings,
-    navigationKey: event => navigationKey(event, boot.capabilities?.terminal === false || active().terminalMode !== 'initial' ? 'document' : 'terminal'),
+    navigationKey: event => navigationKey(event, 'document'),
   });
+  if (!mobile) $('.ribbon [data-command="ted"]').hidden = false;
   installLogos(window.YHWH, { mobile: boot.interface === 'mobile', call, modal, openBin: (tab, directory) => showFilesAt(directory, { tab }) });
   window.dispatchEvent(new Event('yhwh:ready'));
   if (boot.interface === 'three') {

@@ -15,7 +15,8 @@ const gridDraftKey = 'yhwh:initial:grid';
 
 export function installInitial(app, options) {
   const { mobile, platform, call, promptPath, displayPath, switchToUnix, navigationKey } = options;
-  let dialog, liveTimer, docked = false;
+  let dialog, liveTimer;
+  const shelfTitle = mobile ? 'The Initial' : 'ted · Tile editor';
   const scratch = { source: '' };
   try { scratch.source = localStorage.getItem(draftKey) || ''; } catch {}
 
@@ -42,7 +43,7 @@ export function installInitial(app, options) {
     dialog.innerHTML = `<header>
       ${back ? '<button type="button" data-initial="back" aria-label="Back">←</button>' : ''}
       <h2 id="initial-title" tabindex="-1" autofocus>${escape(title)}</h2>
-      <button type="button" data-close aria-label="Close Initial">×</button>
+      <button type="button" data-close aria-label="${mobile ? 'Close Initial' : 'Close tile editor'}">×</button>
     </header>${html}<p role="alert" data-error></p>`;
     dialog.querySelector('[data-close]').onclick = () => dialog.close();
     if (back) bind({ back });
@@ -80,7 +81,7 @@ export function installInitial(app, options) {
       if (mobile) throw new Error('Sourcing a shell profile requires a Unix host.');
       return runShell('cwat --reload');
     },
-    builtins: () => [...app.commands.values()].filter(item => !['initial', 'initial-draw', 'initial-new', 'initial-rc', 'terminal-interface', 'logos', 'narrative', 'pause-walk'].includes(item.id)),
+    builtins: () => [...app.commands.values()].filter(item => !['initial', 'ted', 'initial-draw', 'initial-new', 'initial-rc', 'terminal-interface', 'logos', 'narrative', 'pause-walk'].includes(item.id)),
     chroot: async path => {
       const tab = app.active();
       await folderRoot(tab, path);
@@ -144,24 +145,16 @@ export function installInitial(app, options) {
       try { localStorage.setItem(gridDraftKey, JSON.stringify({ source: serializeGrid(cells), file })); } catch {}
     },
   });
-  const embedded = document.querySelector('#terminal-initial');
   const selector = document.querySelector('#terminal-interface');
   const showHints = () => { workbench.shell.querySelector('[data-tool="unix-basics"]').hidden = app.active()?.config.values.initial_hints === 'false'; };
   app.on('config', showHints);
   showHints();
 
-  async function shelf(mode) {
+  async function shelf() {
     await library.reload();
-    if (mode === 'dock' && !docked) return;
     workbench.renderCatalog();
     if (!mobile) refreshShellCommands().catch(showError);
-    if (docked) {
-      if (document.querySelector('#terminal-panel').hidden) await app.run('focus-terminal');
-      embedded.append(workbench.shell);
-      if (dialog?.open) dialog.close();
-      return;
-    }
-    modal('The Initial', '');
+    modal(shelfTitle, '');
     dialog.classList.add('initial-shell-dialog');
     dialog.insertBefore(workbench.shell, dialog.querySelector('[data-error]'));
   }
@@ -184,7 +177,7 @@ export function installInitial(app, options) {
   workbench.shell.querySelector('[data-search]').addEventListener('input', scheduleShellCommands);
   for (const event of ['navigate', 'focus', 'anchor']) app.on(event, () => {
     shellCommands = [];
-    if (docked && !mobile) refreshShellCommands().catch(showError);
+    scheduleShellCommands();
   });
   async function runShell(source) {
     if (!source.trim()) throw new Error('Enter a command to run in the tab shell.');
@@ -252,15 +245,6 @@ export function installInitial(app, options) {
       if (errors.length) throw new Error(errors.join('\n'));
       app.notice(`${displayPath(bin)} is on PATH in new host shells.`);
     } });
-  }
-
-  function setDocked(value) {
-    if (docked === value) return;
-    docked = value;
-    if (docked) {
-      embedded.append(workbench.shell);
-      if (dialog?.open) dialog.close();
-    }
   }
 
   function launchFull(action) {
@@ -391,7 +375,7 @@ export function installInitial(app, options) {
 
   function guide() {
     modal(app.address('Start here, Abe', 2), `<div class="initial-guide">
-      <p>Terminal → Initial. Same joy, different fingers.</p>
+      <p>${mobile ? 'Use the Initial to run commands with tiles.' : 'Open ted from the left panel to edit command tiles.'}</p>
       <ul>
         <li><strong>Letters</strong> are aliases in <code>~/.initialrc</code>, the Initial’s equivalent of <code>~/.bshrc</code>. Draw from the dot to use a trained mark.</li>
         <li><strong>Logos</strong> are saved commands in <code>~/bin</code>. Run a tile below and read <code>/dev/stdout</code> above. Drag tiles up to make a script. Tiles across a row pipe output. Rows run in order. Use <strong>＋</strong> to place tiles by tapping, or type a command.</li>
@@ -914,21 +898,21 @@ export function installInitial(app, options) {
     } });
   }
 
-  app.addCommand({ id: 'initial', name: 'Initial', run: shelf });
-  if (!mobile) app.addCommand({ id: 'terminal-interface', name: 'Choose Terminal, Initial, or Eternal', run: async () => {
-    await app.run('focus-terminal');
-    requestAnimationFrame(() => {
-      selector.focus();
-      try { selector.showPicker?.(); } catch {} // Keyboard selection also works without a picker API.
-    });
-  } });
+  app.addCommand({ id: 'initial', name: 'Initial', run: shelf, inPalette: mobile });
+  if (!mobile) {
+    app.addCommand({ id: 'ted', name: shelfTitle, run: shelf });
+    app.addCommand({ id: 'terminal-interface', name: 'Choose /dev/tty or /dev/llm', run: async () => {
+      await app.run('focus-terminal');
+      requestAnimationFrame(() => {
+        selector.focus();
+        try { selector.showPicker?.(); } catch {} // Keyboard selection also works without a picker API.
+      });
+    } });
+  }
   if (!mobile && platform !== 'win32') app.addCommand({ id: 'manage-bshrc', name: 'Manage ~/.bshrc', run: showBshrc });
   app.addCommand({ id: 'initial-draw', name: 'Draw a Letter', run: () => draw() });
   app.addCommand({ id: 'initial-new', name: 'New Letter', inPalette: false, run: async () => { await library.reload(); aliasEditor(); } });
   app.addCommand({ id: 'initial-rc', name: 'Initial · edit aliases file', run: openRC });
   app.addCommand({ id: 'initial-dot-settings', name: 'Initial · gesture dot settings', inPalette: false, run: dotSettings });
-  return { ...library, open: shelf, practice, runShell, draw: () => draw(), switchToUnix, setDocked, focusTerminal() {
-    if (!docked || !embedded?.contains(workbench.shell)) return false;
-    workbench.focus(); return true;
-  } };
+  return { ...library, open: shelf, practice, runShell, draw: () => draw(), switchToUnix };
 }

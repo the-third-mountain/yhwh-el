@@ -462,6 +462,5 @@ export function createWorkbench({ catalog, token, run, runShell, details, save, 
       setStatus('Press Enter to run this command.');
       search.focus();
     },
-    focus: () => $('[data-screen="output"]').focus(),
   };
 }

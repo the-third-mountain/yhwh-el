@@ -964,7 +964,7 @@ process.stdin.on('data', chunk => {
       return { id: tab.id, cwd: tab.cwd, shell: tab.terminalId };
     });
     const selector = page.getByRole('combobox', { name: 'Choose terminal interface' });
-    assert.deepEqual(await selector.locator('option').allTextContents(), ['Terminal', 'Initial', 'Eternal']);
+    assert.deepEqual(await selector.locator('option').allTextContents(), ['/dev/tty', '/dev/llm']);
     const terminalHeight = () => page.locator('#terminal-panel').evaluate(element => element.getBoundingClientRect().height);
     const originalHeight = await terminalHeight();
     const eternalInput = page.locator('#terminal-eternal .xterm-helper-textarea');
@@ -1030,9 +1030,12 @@ process.stdin.on('data', chunk => {
     await page.keyboard.press('Alt+Shift+k');
     const resizedHeight = await terminalHeight();
     assert.ok(resizedHeight > originalHeight);
-    await selector.selectOption('initial');
-    await page.locator('#terminal-initial .initial-workbench').waitFor();
+    await page.getByRole('button', { name: 'ted · Tile editor' }).click();
+    const tileEditor = page.getByRole('dialog', { name: 'ted · Tile editor' });
+    await tileEditor.locator('.initial-workbench').waitFor();
     assert.equal(await terminalHeight(), resizedHeight);
+    assert.equal(await selector.inputValue(), 'eternal');
+    await tileEditor.getByRole('button', { name: 'Close tile editor' }).click();
     await selector.selectOption('terminal');
     await page.locator('#terminals').waitFor();
     assert.equal(await terminalHeight(), resizedHeight);

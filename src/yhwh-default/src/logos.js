@@ -25,7 +25,7 @@ export function installLogos(app, { mobile, call, modal, openBin }) {
       </nav>
       <div class="logos-directory" hidden><code></code><button type="button" data-browse>Open in Files</button></div>
       <div class="logos-commands" aria-label="Commands"></div>
-      <footer><span data-location></span><button type="button" data-initial>Open Initial</button></footer>
+      <footer><span data-location></span><button type="button" data-initial>${mobile ? 'Open Initial' : 'Open ted'}</button></footer>
       <p role="alert" hidden></p>
     </section>`);
     const panel = dialog.querySelector('.logos');
@@ -104,7 +104,7 @@ export function installLogos(app, { mobile, call, modal, openBin }) {
     filter.oninput = render;
     panel.querySelector('[data-location]').textContent = mobile
       ? 'App workspace · Initial commands' : 'Current tab shell';
-    panel.querySelector('[data-initial]').onclick = () => { dialog.close(); app.run('initial'); };
+    panel.querySelector('[data-initial]').onclick = () => { dialog.close(); app.run(mobile ? 'initial' : 'ted'); };
     panel.querySelector('[data-browse]').onclick = async () => {
       try {
         const bin = await call('shell:prefix', tab.id, 'bin');

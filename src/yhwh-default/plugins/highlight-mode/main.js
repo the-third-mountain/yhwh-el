@@ -1,8 +1,8 @@
 const panes = '#files, #document, #terminal-panel, #inbox-view, #margin-box, .workspace-focus-view, .plugin-panel';
-const sections = 'header, footer, nav, section, form, button, input, select, textarea, a[href], [aria-label], #documents, #terminals, #terminal-initial, #terminal-eternal, #eternal-sessions, .file-filter, .chat-layout, .chat-thread';
+const sections = 'header, footer, nav, section, form, button, input, select, textarea, a[href], [aria-label], #documents, #terminals, #terminal-eternal, #eternal-sessions, .file-filter, .chat-layout, .chat-thread';
 const names = {
   header: 'Toolbar', footer: 'Footer', documents: 'Document content', terminals: 'Shell',
-  'terminal-initial': 'Initial', 'terminal-eternal': 'Eternal', 'eternal-sessions': 'Conversation',
+  'terminal-eternal': '/dev/llm', 'eternal-sessions': 'Conversation',
   'file-filter': 'File filter', 'chat-layout': 'Conversation layout', 'chat-thread': 'Conversation',
 };
 const optionalPanes = [
@@ -28,7 +28,7 @@ const guide = 'Tab or arrows move · Ctrl/Alt+arrows resize · Ctrl+Enter enters
 
 function label(element) {
   if (element.id === 'files') return 'Files';
-  if (element.id === 'terminal-panel') return element.querySelector('select')?.selectedOptions[0]?.textContent || 'Terminal';
+  if (element.id === 'terminal-panel') return element.querySelector('select')?.selectedOptions[0]?.textContent || '/dev/tty';
   return element.getAttribute('aria-label') || element.dataset.panel || names[element.id]
     || names[element.classList[0]] || names[element.localName] || 'Workspace section';
 }
