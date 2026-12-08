@@ -84,6 +84,7 @@ exports.moves = async function ({ page, directory, artifacts, touch = false }) {
     if (!window.YHWH.active().showFiles) await window.YHWH.run('toggle-files');
   }, { root, source, destination });
   const row = filename => page.locator('#file-list [data-path]').filter({ has: page.locator('.file-name', { hasText: new RegExp('^' + filename.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$') }) });
+  const rowAt = filename => page.locator(`#file-list [data-path=${JSON.stringify(filename)}]`);
   async function expand(name) {
     const button = row(name).locator('[data-expand-folder]');
     if (await button.getAttribute('aria-expanded') === 'true') return;
@@ -113,7 +114,7 @@ exports.moves = async function ({ page, directory, artifacts, touch = false }) {
   assert.equal(await page.evaluate(() => window.YHWH.active().editor.state.selection.main.head), 3);
   await page.evaluate(() => window.YHWH.run('save'));
   assert.equal(await page.evaluate(async filename => (await window.yhwh.call('file:read', filename)).content, destination + '/note.md'), 'Original\nUnsaved edit');
-  await drag(row('two.txt').first(), row('destination'));
+  await drag(rowAt(source + '/two.txt'), rowAt(destination));
   await page.waitForFunction(() => document.querySelector('#toast').textContent.includes('already exists'));
   assert.equal(await exists(source + '/two.txt'), true);
   assert.equal(await page.evaluate(async filename => (await window.yhwh.call('file:read', filename)).content, destination + '/two.txt'), 'Do not overwrite');
@@ -122,7 +123,7 @@ exports.moves = async function ({ page, directory, artifacts, touch = false }) {
   assert.equal(await exists(source + '/child/nested.txt'), true);
   await drag(row('source'), row('destination'));
   await page.waitForFunction(async filename => { try { await window.yhwh.call('path:stat', filename); return true; } catch { return false; } }, destination + '/source/child/nested.txt');
-  await row('source').waitFor({ state: 'detached' });
+  await rowAt(source).waitFor({ state: 'detached' });
   // Follow a folder move from another tab whose cwd and dirty buffer are inside
   // it. Selecting both that folder and its child must move the folder once.
   const originalId = await page.evaluate(() => window.YHWH.active().id);

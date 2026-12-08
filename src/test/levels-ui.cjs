@@ -84,6 +84,11 @@ module.exports = async function checkLevels(page, screenshot) {
   await background.selectOption('wadi-el-hol');
   await dialog.getByRole('button', { name: 'Save settings' }).click();
   await inscriptions.waitFor();
+  await inscriptions.evaluate(async layer => {
+    const image = new Image();
+    image.src = getComputedStyle(layer, '::before').backgroundImage.slice(5, -2);
+    await image.decode();
+  });
   await run('settings');
   await dialog.getByRole('button', { name: 'Presence', exact: true }).click();
   const translation = dialog.locator('.genesis-inscription > p');
@@ -171,12 +176,7 @@ module.exports = async function checkLevels(page, screenshot) {
     image.src = /url\("([^"]+)"\)/.exec(getComputedStyle(element).backgroundImage)[1];
     return image.decode();
   });
-  assert.equal(await inscriptions.isVisible(), true);
-  await inscriptions.evaluate(async layer => {
-    const image = new Image();
-    image.src = getComputedStyle(layer, '::before').backgroundImage.slice(5, -2);
-    await image.decode();
-  });
+  assert.equal(await inscriptions.count(), 0);
   assert.deepEqual(await layout(), originalLayout);
   assert.match(await welcome.innerText(), /Mo.*b\*sh is burning/i);
   assert.equal(await welcome.locator('pre').count(), 0);
