@@ -14,13 +14,13 @@ function readDeclaration(text) {
   catch { return null; }
 }
 
-function* bindingLines(text) {
+function* bindingLines(text, { arrays = true } = {}) {
   let inArray = false;
   for (const line of text.split(/(?<=\n)/)) {
     const part = line.trim();
     const comment = directive.exec(part);
     let fields = comment ? readDeclaration(comment[1]) : null;
-    if (!comment) {
+    if (!comment && arrays) {
       if (inArray) {
         if (part.startsWith(')')) inArray = false;
         else {
@@ -33,17 +33,28 @@ function* bindingLines(text) {
   }
 }
 
-function parseBindings(text, filename) {
+function binding([combo, command, when], filename) {
+  const disabled = command === 'off';
+  return { combo, filename, kind: disabled ? 'disabled' : 'js',
+    source: disabled ? '' : commandSource(command, when), command: disabled ? '' : command, when,
+    prefix: filename.replace(/[/\\][^/\\]+$/, '') || '/', bshrc: true };
+}
+
+function parseBindings(text, filename, options) {
   const bindings = new Map();
-  for (const [, fields] of bindingLines(text)) {
+  for (const [, fields] of bindingLines(text, options)) {
     if (!fields) continue;
-    const [combo, command, when] = fields;
-    const disabled = command === 'off';
-    bindings.set(combo, { combo, filename, kind: disabled ? 'disabled' : 'js',
-      source: disabled ? '' : commandSource(command, when), command: disabled ? '' : command, when,
-      prefix: filename.replace(/[/\\][^/\\]+$/, '') || '/', bshrc: true });
+    const entry = binding(fields, filename);
+    bindings.set(entry.combo, entry);
   }
   return [...bindings.values()];
+}
+
+function parseShellBindings(rows, filename) {
+  return rows.flatMap(row => {
+    const fields = readDeclaration(row);
+    return fields ? [binding(fields, filename)] : [];
+  });
 }
 
 function updateBinding(text, value, action, command, when = '') {
@@ -75,4 +86,4 @@ function updateAlias(text, name, source) {
   return `${updated}alias ${name}=$'${script}' # yhwh-alias${newline}`;
 }
 
-module.exports = { bindingScopes, commandSource, parseBindings, updateBinding, aliasNames, updateAlias };
+module.exports = { bindingScopes, commandSource, parseBindings, parseShellBindings, updateBinding, aliasNames, updateAlias };

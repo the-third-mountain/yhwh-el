@@ -54,18 +54,19 @@ async function verify(interfaceName) {
       === getComputedStyle(button.parentElement.querySelector('.tab-namespace')).fontFamily), true);
     await page.locator('.statusbar').getByRole('button', { name: '~/.global', exact: true }).waitFor();
     assert.equal(await page.getByRole('navigation', { name: 'Prefix directories' }).count(), 0);
-    const etc = page.locator('.ribbon').getByRole('button', { name: 'etc · Settings', exact: true });
-    assert.equal(await etc.textContent(), 'etc');
+    const etc = page.locator('.ribbon').getByRole('button', { name: '/etc · Settings', exact: true });
+    assert.equal(await etc.textContent(), '/etc');
     await etc.click();
     await page.getByRole('heading', { name: '/etc', exact: true }).waitFor();
     await page.keyboard.press('Escape');
     const titlebar = page.locator('.titlebar');
-    assert.equal(await titlebar.getByRole('slider', { name: '/root', exact: true }).count(), 0);
+    assert.equal(await titlebar.getByRole('slider', { name: 'YHWH-ness', exact: true }).count(), 0);
     const levelButton = page.locator('.statusbar #energy-button');
     assert.equal(await levelButton.textContent(), '𐤉');
     await levelButton.click();
-    const levelSlider = page.getByRole('slider', { name: '/root', exact: true });
+    const levelSlider = page.getByRole('slider', { name: 'YHWH-ness', exact: true });
     await levelSlider.waitFor();
+    assert.equal(await page.locator('#energy-level').textContent(), await levelSlider.getAttribute('aria-valuetext'));
     assert.equal(await levelButton.getAttribute('aria-expanded'), 'true');
     await levelSlider.press('Escape');
     await levelSlider.waitFor({ state: 'hidden' });
@@ -120,13 +121,21 @@ async function verify(interfaceName) {
     assert.match(await fs.readFile(executable, 'utf8'), /#!\/usr\/bin\/env bash\necho hello/);
     assert.match(await fs.readFile(path.join(installed, 'lib/python/pipe_hello.py'), 'utf8'), /message = "hello"/);
     assert.match(await fs.readFile(path.join(installed, 'etc/pipe-demo.conf'), 'utf8'), /theme=quiet/);
-    assert.equal(await page.locator('.ribbon [data-command="toggle-terminal"]').textContent(), 'sh');
+    assert.equal(await page.locator('.ribbon [data-command="workspace-shell"]').textContent(), 'sh');
     assert.equal(await page.locator('.ribbon [data-command="toggle-files"]').textContent(), 'ls');
     const rail = page.getByRole('navigation', { name: 'Tools', exact: true });
     assert.equal(await rail.locator(':is([data-command="ask"], [data-command="margins"], [data-command="inbox"], [data-command="focus-document"])').count(), 0);
     assert.equal(await page.locator('.titlebar [data-command="inbox"]').count(), 1);
     const typeSize = button => button.evaluate(element => getComputedStyle(element).fontSize);
-    assert.equal(await typeSize(rail.locator('[data-command="toggle-terminal"]')), await typeSize(rail.locator('[data-command="toggle-files"]')));
+    const sh = rail.getByRole('button', { name: 'Open workspace shell', exact: true });
+    assert.equal(await typeSize(sh), await typeSize(rail.locator('[data-command="toggle-files"]')));
+    await sh.click();
+    await dock.waitFor();
+    assert.equal(await dock.locator('.workspace-command-prompt').textContent(), '~/work $');
+    assert.equal(await command.getAttribute('placeholder'), null);
+    assert.equal(await dock.getByRole('button', { name: 'Close shell prompt' }).count(), 0);
+    assert.equal(await page.locator('#terminal-panel').isVisible(), false);
+    await command.press('Escape');
 
     await rail.getByRole('button', { name: 'Manuals' }).click();
     const manualDialog = page.getByRole('dialog', { name: 'Manuals' });
@@ -171,6 +180,17 @@ async function verify(interfaceName) {
     assert.equal(await page.locator('#location-form').isVisible(), false);
     assert.equal(await page.getByRole('navigation', { name: 'File transfers' }).count(), 0);
     const fileList = page.getByRole('listbox', { name: 'Directory contents' });
+    assert.equal(await fileList.getByRole('option', { name: '..', exact: true }).count(), 0);
+    assert.deepEqual(await page.locator('#files .file-parent-row button:not([hidden])').allTextContents(), ['..', '~', '/', '-', '@']);
+    assert.deepEqual(await page.locator('#files .directory-footer button').allTextContents(), ['Set @']);
+    const view = page.getByRole('combobox', { name: 'Files view' });
+    assert.equal(await view.evaluate(control => {
+      const list = document.querySelector('#file-list');
+      const styles = getComputedStyle(control);
+      return control.getBoundingClientRect().top >= list.getBoundingClientRect().bottom
+        && styles.borderTopWidth === '0px' && styles.fontFamily.includes('monospace')
+        && control.previousElementSibling.textContent === '|';
+    }), true);
     const height = await fileList.evaluate(list => list.clientHeight);
     await fileList.click({ button: 'right', position: { x: 12, y: height - 12 } });
     const transfers = page.getByRole('menu', { name: 'File transfers' });
@@ -370,6 +390,10 @@ async function verify(interfaceName) {
     await command.press('Escape');
     await dropdown.waitFor({ state: 'hidden' });
     assert.equal(await page.evaluate(() => window.YHWH.active().file.name), 'command-fixture.txt');
+    await sh.click();
+    await dock.waitFor();
+    assert.equal(await page.evaluate(() => window.YHWH.active().file), null);
+    assert.equal(await page.evaluate(note => window.YHWH.tabs.some(tab => tab.file?.path === note), note), true);
     console.log(`✓ ${interfaceName}: app actions, c completion and shell cwd, paging, /find defaults, @ places, aliases, and streaming output`);
   } finally {
     if (app) await app.evaluate(({ app }) => app.exit()).catch(() => {});

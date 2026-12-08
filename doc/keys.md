@@ -111,10 +111,9 @@ you can enter in a text editor.
 # yhwh-key ctrl/shift/b off
 ```
 
-Electron, Binnamon, and `shdi` also read a Bash array from the same
-`~/.rc` file. Put one quoted binding per line. Literal rows work when
-an interface reads the file directly, and the same array is available to
-shell functions after sourcing the file.
+El, Three, Shdi, Shaddai, and the shared GTK workspace evaluate the
+`yhwh_keys` Bash array from the same `~/.rc` file. The array can use ordinary
+shell variables, conditionals, and appends.
 
 ```bash
 yhwh_keys=(
@@ -122,6 +121,10 @@ yhwh_keys=(
   'alt/d location files'
   'ctrl/shift/b off'
 )
+
+files_key=ctrl/alt/f
+yhwh_keys+=("$files_key focus-files")
+export yhwh_desktop_keys="ctrl/1 ctrl/2 $files_key ctrl/shift/e"
 ```
 
 The optional last word limits a shortcut to `files`, `editor`, `terminal`, or
@@ -129,6 +132,17 @@ The optional last word limits a shortcut to `files`, `editor`, `terminal`, or
 `off` removes the app binding for the chord in that scope. Delete the directive or choose
 **Restore inherited** to reveal the lower layers. Each interface can run
 the commands it provides. On Android and iOS, edit `/.bshrc` at the workspace root.
+
+Cinnamon and QDE read the effective desktop shortcuts when the session starts.
+With no `yhwh_desktop_keys` setting they use Ctrl/Alt+1–9 and Ctrl+Shift+B/E/F.
+Set it to an empty string to release all of those shortcuts to hosted apps.
+The desktop accepts modified chords for workspace tab and pane actions.
+Ctrl+L, Ctrl+Y, and Ctrl+Z stay with the hosted app. Use
+`yhwh-el --workspace-cli desktop-keys` to see the active registrations.
+
+`export yhwh_workspace_shell=false` keeps bare typing out of the idle workspace
+shell. The **sh** control can still open it. El and Three use
+`export yhwh_files_focus_pulse=false` to turn off the Files cue after `ls`.
 
 Advanced mode searches text, wildcards, or regular expressions. `ctrl`,
 `ctrl/*/k`, and `/ctrl.*shift/` are examples. Invalid expressions produce a

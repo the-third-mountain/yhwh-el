@@ -19,7 +19,8 @@ const stat = filename => fs.lstat(filename).catch(error => { if (error.code !== 
 
 function legacyScopes(source) {
   const first = source.split(/\r?\n/).find(line => line.trim() && !line.trimStart().startsWith('#')) || '';
-  return /^(?:\/|~(?:\/|$)|\$(?:[a-zA-Z_][\w]*|\{[^}]+\})(?:\/|$))/.test(first);
+  return /^(?:\/|~(?:\/|$)|\$(?:[a-zA-Z_][\w]*|\{[^}]+\})(?:\/|$))/.test(first)
+    || originHeader.test(source) && Boolean(first) && first !== scopeStart && !/[=;()]/.test(first) && !/^(?:alias|export|source|\.)\s/.test(first);
 }
 
 function scopedBlock(source) {

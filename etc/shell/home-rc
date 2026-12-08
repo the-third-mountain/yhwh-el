@@ -2,14 +2,18 @@
 if [ "${__yhwh_home_rc_loaded:-}" != 1 ] && [ -f "$HOME/.rc" ] && [ -r "$HOME/.rc" ]; then
     __yhwh_home_rc_loaded=1
     __yhwh_legacy_rc=
+    __yhwh_rc_origin=
     while IFS= read -r __yhwh_rc_line || [ -n "$__yhwh_rc_line" ]; do
         __yhwh_rc_line=${__yhwh_rc_line#"${__yhwh_rc_line%%[![:space:]]*}"}
         case $__yhwh_rc_line in
+            '# yhwh-origin: '/*) __yhwh_rc_origin=1; continue ;;
             ''|'#'*) continue ;;
-            /*|'~'|'~/'*|'$HOME/'*|'${HOME}/'*) __yhwh_legacy_rc=1 ;;
+            /*|'~'|'~/'*|'$'*/*) __yhwh_legacy_rc=1 ;;
+            ': <<'*|*'='*|*';'*|*'('*|*')'*|'alias '*|'export '*|'source '*|'. '*) ;;
+            *) __yhwh_legacy_rc=$__yhwh_rc_origin ;;
         esac
         break
     done < "$HOME/.rc"
     if [ -z "$__yhwh_legacy_rc" ]; then . "$HOME/.rc"; fi
-    unset __yhwh_legacy_rc __yhwh_rc_line
+    unset __yhwh_legacy_rc __yhwh_rc_line __yhwh_rc_origin
 fi

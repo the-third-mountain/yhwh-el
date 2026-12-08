@@ -176,27 +176,21 @@ export default function installWorkspaceCommands(app) {
   input.type = 'text';
   input.spellcheck = false;
   input.autocomplete = 'off';
-  input.placeholder = 'Type a shell command';
   input.setAttribute('aria-label', 'Workspace command');
   input.setAttribute('role', 'combobox');
   input.setAttribute('aria-autocomplete', 'list');
   input.setAttribute('aria-controls', 'workspace-command-results');
   input.setAttribute('aria-expanded', 'false');
-  const close = element('button', '×');
-  close.type = 'button';
-  close.setAttribute('aria-label', 'Close shell prompt');
-  close.title = 'Close (Esc)';
-  close.onclick = () => closeSurface();
   const stop = element('button', 'Stop');
   stop.type = 'button';
   stop.hidden = true;
   stop.onclick = () => stopCommand();
-  const prompt = element('span', '›');
+  const prompt = element('span');
   prompt.className = 'workspace-command-prompt';
   prompt.setAttribute('aria-hidden', 'true');
   const header = element('div');
   header.className = 'workspace-command-input';
-  header.append(prompt, input, stop, close);
+  header.append(prompt, input, stop);
   const palette = { ...results('workspace-command-results'), input };
   const output = element('div');
   output.className = 'workspace-command-output';
@@ -265,15 +259,13 @@ export default function installWorkspaceCommands(app) {
     .workspace-command-surface { display: flex; min-height: 0; flex-direction: column; padding: 6px 12px; position: relative; overflow: hidden; }
     .workspace-command-surface[data-docked] { position: absolute; inset: 0; z-index: 1; background: transparent; padding: 8px clamp(12px, 3vw, 40px); }
     .document-content:has(> .workspace-command-surface[data-docked]) > .welcome { opacity: 0; pointer-events: none; }
-    .workspace-command-input { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); }
-    .workspace-command-prompt { font: 1.35rem ui-monospace, monospace; color: var(--purple); }
+    .workspace-command-input { display: flex; align-items: baseline; gap: .45em; padding: 5px 0; font: 1.1rem/1.2 ui-monospace, monospace; }
+    .workspace-command-prompt { max-width: 58%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--purple); }
     .workspace-command-input input { width: 0; flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); padding: .45em 0; font: inherit; }
     .workspace-command-input input:focus { outline: 0; }
-    .workspace-command-input:focus-within { border-bottom-color: var(--focus-ring, var(--purple)); }
     .workspace-command-input button { border: 0; background: transparent; color: var(--muted); }
-    .workspace-command-surface[data-docked] .workspace-command-input { position: relative; border-color: transparent; gap: clamp(8px, 2vw, 20px); }
-    .workspace-command-surface[data-docked] input[role='combobox'] { font-size: clamp(1.75rem, 4vw, 3.25rem); line-height: 1.2; padding-block: .22em; }
-    .workspace-command-surface[data-docked] .workspace-command-prompt { font-size: clamp(1.15rem, 2vw, 1.8rem); }
+    .workspace-command-surface[data-docked] .workspace-command-input { font-size: clamp(1.75rem, 4vw, 3.25rem); }
+    .workspace-command-surface[data-docked] input[role='combobox'] { padding-block: .22em; }
     .workspace-command-surface[data-docked]:not(:has(.workspace-command-output:not([hidden]), .workspace-matches:not(:empty), .workspace-command-alias:not([hidden])))
       .workspace-command-input:not(:hover) button:not(:focus-visible) { opacity: 0; }
     .workspace-matches { display: grid; align-content: start; gap: 2px; max-height: min(42vh, 355px); overflow-y: auto; margin-block: 6px; }
@@ -339,7 +331,7 @@ export default function installWorkspaceCommands(app) {
   directoryButton.setAttribute('aria-label', 'Change directory');
   directoryButton.onclick = () => open('c ');
   document.querySelector('.ribbon [data-command="toggle-files"]')?.after(directoryButton);
-  let original, originalNameAction, command, tab, locationPromise, linkContext, welcomeForeground;
+  let original, originalNameAction, command, removeWorkspaceShell, tab, locationPromise, linkContext, welcomeForeground;
   const transcripts = new Map(), catalogs = new WeakMap();
   const visible = () => !!tab && (dialog.open || (!tab.file && !tab.initialView && tab.focusView === 'document'
     && surface.parentElement === tab.document));
@@ -375,6 +367,7 @@ export default function installWorkspaceCommands(app) {
     host().nameWorkspaceAction = nameWorkspaceAction;
     command = { id: 'slash-commands', name: 'Shell prompt', run: open };
     app.addCommand(command);
+    removeWorkspaceShell = app.addCommand({ id: 'workspace-shell', name: 'Open workspace shell', run: openWorkspaceShell });
     const badge = document.querySelector('.eternal-actions [data-command="slash-commands"] kbd');
     if (badge?.textContent === '/') badge.textContent = 'Ctrl+/';
   }
@@ -655,8 +648,9 @@ export default function installWorkspaceCommands(app) {
     const prefix = value.trimStart();
     setOutput(job);
     palette.list.removeAttribute('data-output');
+    prompt.textContent = `${displayPath(current.cwd) || '~'} $`;
     if (!prefix) {
-      hint.textContent = job?.status || 'c directories · / shell tools · @ places · + alias';
+      hint.textContent = job?.status || '';
       return;
     }
     if (job?.source === value) { hint.textContent = job.status || '/find · /grep · /cd'; return; }
@@ -681,8 +675,7 @@ export default function installWorkspaceCommands(app) {
       const rows = hits.slice(0, 16).map(label => ({ label, detail: shellExamples.get(label) || 'Shell command', shell: true }));
       populate(palette, rows);
     }
-    const instruction = surface.hasAttribute('data-docked') ? '' : 'Enter runs · Tab completes';
-    hint.textContent = job?.running ? job.shell && streaming ? 'Running · /stop' : 'Running…' : instruction;
+    hint.textContent = job?.running ? job.shell && streaming ? 'Running · /stop' : 'Running…' : '';
   }
 
   function suggestPlaces(value, generation) {
@@ -820,6 +813,30 @@ export default function installWorkspaceCommands(app) {
   }
 
   function setInput(value) { input.value = value; input.focus(); refresh(); }
+
+  async function openWorkspaceShell() {
+    const workspace = host(), current = workspace?.active();
+    if (!current) return;
+    if (visible() && current === tab && surface.hasAttribute('data-docked')) { input.focus(); return; }
+    if (current.file || current.initialView || current.focusView !== 'document'
+        || workspace.workspaceClearMode?.(current) === 'app') await workspace.newTab(current.cwd);
+    await workspace.run('focus-editor');
+    open('');
+  }
+
+  async function focusFilesFromShell() {
+    closeSurface();
+    const workspace = host();
+    await workspace.run('focus-files');
+    const files = document.querySelector('#files');
+    if (!files?.getClientRects().length || workspace.active()?.config.values.files_focus_pulse === 'false'
+        || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    files.animate([
+      { outline: '1px solid transparent', outlineOffset: '-1px' },
+      { outline: '2px solid var(--purple)', outlineOffset: '-2px', offset: .22 },
+      { outline: '2px solid transparent', outlineOffset: '-2px' },
+    ], { duration: 450, easing: 'ease-out' });
+  }
 
   function open(value = '/') {
     if (typeof value !== 'string') value = '/';
@@ -1125,10 +1142,7 @@ export default function installWorkspaceCommands(app) {
           clearOutput(tab);
           return setInput('');
         }
-        if (input.value.trim() === 'ls' && surface.hasAttribute('data-docked')) {
-          closeSurface();
-          return host().run('focus-files');
-        }
+        if (input.value.trim() === 'ls' && surface.hasAttribute('data-docked')) return focusFilesFromShell();
         const selected = palette.items[palette.index];
         if (selected && !input.value.includes(' ') && input.value !== selected.label) setInput(selected.label + ' ');
         else {
@@ -1152,7 +1166,7 @@ export default function installWorkspaceCommands(app) {
     const target = event.target;
     const files = document.querySelector('#file-list');
     const emptyDocument = current && !current.file && !current.initialView && current.focusView === 'document';
-    const welcome = emptyDocument && current.document.getClientRects().length > 0
+    const welcome = emptyDocument && current.config.values.workspace_shell !== 'false' && current.document.getClientRects().length > 0
       && !target.closest?.('input, textarea, select, [contenteditable], #terminal-panel, #file-list, .workspace-command-surface');
     if (event.key === 'ArrowDown') {
       if (event.shiftKey || !welcome || !files?.getClientRects().length) return;
@@ -1171,6 +1185,7 @@ export default function installWorkspaceCommands(app) {
   }
 
   input.addEventListener('input', refresh);
+  dialog.addEventListener('click', event => { if (event.target === dialog) closeSurface(); });
   dialog.addEventListener('close', () => { if (!dialog.open && surface.parentElement === dialog) closeSurface(); });
   const outsideLinks = event => { if (!popup.hidden && !popup.contains(event.target)) hideLinks(); };
   window.addEventListener('keydown', keys, true);
@@ -1205,6 +1220,7 @@ export default function installWorkspaceCommands(app) {
     }
     hideLinks();
     for (const stop of stops) stop();
+    removeWorkspaceShell?.();
     if (host()?.commands.get('slash-commands') === command && original) host().commands.set('slash-commands', original);
     if (host()?.nameWorkspaceAction === nameWorkspaceAction) {
       if (originalNameAction) host().nameWorkspaceAction = originalNameAction;

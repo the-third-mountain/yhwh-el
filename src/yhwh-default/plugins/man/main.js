@@ -64,7 +64,7 @@ export default function installMan(app) {
   button.setAttribute('aria-label', 'Manuals');
   button.title = 'Manuals';
   button.onclick = open;
-  document.querySelector('.ribbon [data-command="toggle-terminal"]')?.before(button);
+  document.querySelector('.ribbon :is([data-command="workspace-shell"], [data-command="toggle-terminal"])')?.after(button);
   const remove = app.addCommand({ id: 'man', name: 'Manuals', run: open });
 
   function select(next, scroll = true) {

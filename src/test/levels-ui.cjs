@@ -111,7 +111,7 @@ module.exports = async function checkLevels(page, screenshot) {
   assert.equal(await welcome.locator('.level-copy > :last-child').innerText(), 'The old testament god is the most unpleasant character in all fiction.');
   assert.equal(await welcome.getByRole('link', { name: 'Help poor children in Uganda', exact: true }).getAttribute('href'), 'https://www.kuwasha.net/');
   assert.equal(await logo.isVisible(), true);
-  assert.equal(await slider.getAttribute('aria-label'), '/root');
+  assert.equal(await slider.evaluate(input => input.labels[0].textContent), 'YHWH-ness');
   assert.equal(await levelButton.textContent(), '𐤉');
   assert.equal(await slider.isVisible(), false);
   assert.equal(await page.locator('.titlebar .separate-mark').isVisible(), true);

@@ -21,10 +21,9 @@
 
 ## Directory shortcuts and folder actions
 
-The toolbar shows the working directory. Expand Files to edit the location,
-or use the **…** menu to visit home or the file view's root. The footer shows
-and opens the tab’s `@` bookmark. **Set @ here** saves the current working
-directory. Path labels and tooltips use `~` for home. A guest’s `~` uses
+The Files directory row has `..`, `~`, `/`, `-`, and `@` for the parent,
+home, root, previous directory, and bookmark. **Set @** at the bottom saves
+the current directory as the bookmark. Path labels and tooltips use `~` for home. A guest’s `~` uses
 `/root` inside the guest. The God view uses
 YHWH’s `/home/yhwh`. A folder view whose home is outside its root uses the
 view’s root as home. The Obsidian navigator uses the vault root as home.

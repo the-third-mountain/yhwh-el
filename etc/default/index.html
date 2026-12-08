@@ -45,9 +45,9 @@
   <div class="workspace workspace-split mod-root" id="workspace">
     <nav class="ribbon side-dock-ribbon" aria-label="Tools">
       <button type="button" class="ribbon-file-tool" data-command="toggle-files" data-shortcut-label="File manager" aria-label="Toggle file manager" aria-controls="navigation-area" aria-expanded="false">ls</button>
-      <button class="ribbon-file-tool" data-command="toggle-terminal" data-shortcut-label="Toggle terminal" aria-label="Toggle terminal">sh</button>
+      <button type="button" class="ribbon-file-tool" data-command="workspace-shell" title="Open workspace shell" aria-label="Open workspace shell">sh</button>
       <div class="ribbon-spacer"></div>
-      <button type="button" class="ribbon-file-tool" data-command="settings" data-shortcut-label="etc" aria-label="etc · Settings">etc</button>
+      <button type="button" class="ribbon-file-tool" data-command="settings" data-shortcut-label="/etc" aria-label="/etc · Settings">/etc</button>
     </nav>
     <div id="navigation-area" class="navigation-area">
       <section id="files" class="file-manager workspace-leaf" aria-label="File manager">
@@ -56,18 +56,23 @@
           <form id="location-form" hidden><span class="location-dot" aria-hidden="true">.</span><input id="location" dir="auto" aria-label="Current directory" spellcheck="false"></form>
           <button type="button" data-command="expand-files" title="Expand or restore file manager (Ctrl+D)" aria-label="Expand file manager" aria-pressed="false">-l</button>
         </header>
-        <div class="file-filter">
+        <div class="file-parent-row" role="group" aria-label="Change directory">
           <button type="button" class="files-parent" data-command="parent" title="Parent directory" aria-label="Parent directory">..</button>
-          <label class="file-filter-command"><code>find | grep</code><input id="file-filter" type="text" spellcheck="false" autocomplete="off"></label>
-          <label class="file-view-picker"><code aria-hidden="true">|</code><select id="file-view" aria-label="Files view"><option value="list">list</option><option value="icons">icon</option></select></label>
+          <button type="button" data-command="home" title="Home directory" aria-label="Home directory">~</button>
+          <button type="button" data-command="root-directory" title="Root directory" aria-label="Root directory">/</button>
+          <button type="button" data-command="previous-directory" title="Previous directory" aria-label="Previous directory" disabled>-</button>
+          <button type="button" data-command="anchor-directory" title="Go to working bookmark" aria-label="Go to working bookmark">@</button>
           <button type="button" data-command="files-select-mode" data-file-icon="select" title="Select files" aria-label="Select files" aria-pressed="false" hidden></button>
         </div>
         <div id="file-list" role="listbox" tabindex="0" aria-label="Directory contents" aria-multiselectable="true"></div>
         <p id="file-count" role="status" hidden></p>
         <footer class="directory-footer" aria-label="Working bookmark">
-          <button type="button" data-command="anchor-directory" aria-label="Go to working bookmark"><span aria-hidden="true">@</span><small dir="auto"></small></button>
-          <button type="button" data-command="anchor-here">Set @ here</button>
+          <button type="button" data-command="anchor-here">Set @</button>
         </footer>
+        <div class="file-filter">
+          <label class="file-filter-command"><code>find | grep</code><input id="file-filter" type="text" spellcheck="false" autocomplete="off"></label>
+          <label class="file-view-picker"><code aria-hidden="true">|</code><select id="file-view" aria-label="Files view"><option value="list">list</option><option value="icons">icon</option></select></label>
+        </div>
         <div id="directory-menu" class="directory-menu" popover="auto" role="menu" aria-label="File actions"></div>
       </section>
       <div class="resize-handle sidebar-resize" role="separator" aria-label="Resize file manager"></div>
@@ -127,7 +132,13 @@
     <button type="button" id="global-directory" data-command="global-directory" title="Open ~/.global in Files">~/.global</button>
     <div class="status-end">
       <button type="button" data-command="focus-editor" id="cursor-position">Ready</button><span id="file-encoding"></span><div id="language-controls" hidden><select id="language-picker" aria-label="Syntax highlighting language"><option value="auto">Auto</option></select><button id="language-why" data-command="language-why" hidden>Why?</button></div>
-      <div class="energy-control"><button type="button" id="energy-button" popovertarget="energy-popover" aria-label="Adjust /root level" aria-expanded="false" title="/root">𐤉</button><div id="energy-popover" popover><input id="energy" type="range" min="0" max="3" value="2" aria-label="/root"></div></div>
+      <div class="energy-control">
+        <button type="button" id="energy-button" popovertarget="energy-popover" aria-label="Adjust YHWH-ness" aria-expanded="false" title="YHWH-ness">𐤉</button>
+        <div id="energy-popover" popover>
+          <div class="energy-heading"><label for="energy">YHWH-ness</label><output id="energy-level" for="energy">Genesis</output></div>
+          <input id="energy" type="range" min="0" max="3" value="2">
+        </div>
+      </div>
       <button type="button" id="lost-found-button" data-command="lost-found" aria-haspopup="menu" aria-controls="lost-found-menu" aria-expanded="false">lost+found</button>
     </div>
   </footer>

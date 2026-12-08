@@ -1,5 +1,5 @@
-# YHWH prefixes contain ordinary shell configuration and files.
-# Copy settings to ~/.yhwh/etc/profile, or an ancestor .yhwh/etc/profile.
+# YHWH prefixes can provide ordinary startup configuration and files.
+# Personal workspace settings go in ~/.rc, linked to ~/.global/etc/rc.
 # export yhwh_keys_directory=etc/keys
 # export yhwh_bashrc_file=etc/bashrc
 # yhwh_bashrc_file="$HOME/src/exec/etc/bashrc"
@@ -11,9 +11,9 @@
 # @ is the Files bookmark.
 # yhwh_cd_rc=.yhwh/etc/cd
 #
-# Bash tabs source ~/.bashrc, then ~/.bshrc for tab-specific settings.
-# Put shared assignments such as yhwh_autosave=true in ~/.bshrc or this profile.
-# yhwh_home_rc=no             # Skip the host rc while keeping ~/.bshrc.
+# Bash tabs read ~/.bashrc and ~/.rc. Legacy ~/.bshrc is still read.
+# Example personal setting: export yhwh_autosave=true
+# yhwh_home_rc=no             # Skip the host shell startup file.
 # export YHWH_LORD_IS=https://github.com/thedynamiclinker/lord
 #
 # Commands and functions here run in the real shell.
@@ -21,4 +21,4 @@
 # yhwh_cd_rc is sourced on cd, with those same arguments. Enable it for directories you trust.
 #
 # Source this profile again with: cwat --reload
-# Shell-first Shaddai startup: yhwh_shell_first=true
+# Shell-first terminal workspace: yhwh_shell_first=true

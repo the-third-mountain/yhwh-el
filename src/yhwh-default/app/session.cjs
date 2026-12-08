@@ -64,6 +64,7 @@ async function executableNames(directory) {
 
 module.exports = function createSession(platform, { profile, interfaceName, mediaURL = filename => pathToFileURL(filename).href }) {
   const three = interfaceName === 'three';
+  const desktop = ['default', 'sinammon'].includes(interfaceName);
   const effects = process.env.YHWH_THREE_EFFECTS;
   const shellPath = value => [value || process.env.PATH, path.join(paths.root, 'bin')].filter(Boolean).join(path.delimiter);
   const { handle, send, shell, clipboard } = platform;
@@ -268,7 +269,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       watchDirectory(focus, physical);
       if (!fromShell && focus.terminalId) sendTerminal({ type: 'cd', id: focus.terminalId, cwd: physical });
       return { worldRoot: view.worldRoot || null, worldName: view.worldName || null,
-        samuel, systemRoot: path.parse(directory).root, cwd: directory, entries, config };
+        samuel, systemRoot: path.parse(directory).root, cwd: directory, previousCwd: focus.previousCwd || null, entries, config };
     } catch (error) {
       if (current()) throw error;
       return null;
@@ -496,7 +497,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     await Promise.all(['bin', 'lib', 'etc'].map(name => fs.mkdir(path.join(userDirectory(), name), { recursive: true })));
     const reportPrefixError = error => process.stderr.write(`yhwh: ${error.message}\n`);
     if (process.platform !== 'win32') await initPrefix(userPrefix()).catch(reportPrefixError);
-    if (interfaceName === 'default' || three) {
+    if (desktop || three) {
       if (process.platform !== 'win32') await ensureUserRc().catch(reportPrefixError);
       await readDefinitionPrefix().then(prefix => process.platform === 'win32' || prefix !== userPrefix() ? initPrefix(prefix) : undefined)
         .catch(reportPrefixError);
@@ -783,8 +784,8 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     });
     handle('plugins', async (configuration, origins = {}) => {
       const directories = [path.join(root, 'plugins', 'hello-world')];
-      if (interfaceName === 'default') directories.push(path.join(root, 'plugins', 'highlight-mode'));
-      if (interfaceName === 'default' || three) {
+      if (desktop) directories.push(path.join(root, 'plugins', 'highlight-mode'));
+      if (desktop || three) {
         for (const name of ['workspace-commands', 'definitions', 'man']) directories.push(path.join(root, 'plugins', name));
       }
       let extra = [];

@@ -38,6 +38,7 @@ import { installFileDrag } from './file-drag.js';
 import { installTabDrag, tabDestination } from './tab-drag.js';
 import { fileIcons } from './file-icons.js';
 import { lsColors } from '../../lib/ls-colors.mjs';
+import { desktopKeys } from '../../lib/desktop-keys.cjs';
 import { createInterfaceHistory } from './interface-history.js';
 import { installFileRail } from './file-rail.js';
 import { namesUI } from './names.js';
@@ -735,8 +736,7 @@ function renderFiles() {
   const tab = active(); if (!tab) return;
   if (fileRename && fileRename.tab !== tab) finishFileRename(fileRename);
   const filter = $('#file-filter').value.toLocaleLowerCase();
-  const root = tab.worldRoot || tab.systemRoot;
-  const rows = [{ name: '..', path: tab.cwd === root ? tab.cwd : parent(tab.cwd), directory: true, parent: true }, ...tab.entries.filter(entry => entry.name.toLocaleLowerCase().includes(filter))];
+  const rows = tab.entries.filter(entry => entry.name.toLocaleLowerCase().includes(filter));
   const list = $('#file-list');
   list.dataset.view = tab.filesView;
   $('#file-view').value = tab.filesView;
@@ -1213,6 +1213,7 @@ function applyConfig(config) {
   slider.max = String(stops.length - 1);
   slider.value = String(stops.indexOf(levelAt(currentEnergy(config))));
   slider.setAttribute('aria-valuetext', levelLabel(level));
+  $('#energy-level').textContent = levelLabel(level);
   $('#mode-name').textContent = level.glyph || level.label;
   $('#mode-name').setAttribute('aria-label', `${levelLabel(level)}. ${samuel ? 'Sandboxed session' : 'Choose level'}`);
   const upgrade = samuel ? undefined : nextUpgrade(edition.unlocked), upgradeButton = $('#upgrade-button');
@@ -1390,14 +1391,20 @@ function homeDirectory(tab) {
   return tab.worldRoot && !withinPath(boot.home, root) ? root : boot.home;
 }
 function renderBookmark(tab) {
-  const button = $('.directory-footer [data-command="anchor-directory"]');
-  const spelling = pathSpelling(tab.anchor, tab);
-  button.querySelector('small').textContent = paneLayout(tab).filesExpanded ? spelling : clipPath(spelling);
-  button.title = spelling;
+  const button = $('#files [data-command="anchor-directory"]');
+  button.title = pathSpelling(tab.anchor, tab);
   button.setAttribute('aria-description', button.title);
+  const previous = $('#files [data-command="previous-directory"]');
+  const destination = previousDirectory(tab);
+  previous.disabled = !destination;
+  previous.title = destination ? pathSpelling(destination, tab) : 'Previous directory';
   const set = $('.directory-footer [data-command="anchor-here"]');
   set.disabled = tab.anchor === tab.cwd;
   set.title = `Set @ to ${pathSpelling(tab.cwd, tab)}`;
+}
+function previousDirectory(tab) {
+  const target = tab.previousCwd;
+  return target && (!tab.worldRoot || withinPath(target, tab.worldRoot)) ? target : null;
 }
 async function confirmAnchor(tab, directory) {
   return tab.config.values.ask_at !== 'true' || directory === tab.anchor ||
@@ -1761,7 +1768,7 @@ function shellDirectoryHelp() {
   const directories = [
     ['.', 'Current directory. Change it with cd or the Edit Files location action.', tab.cwd],
     ['~', 'Home directory. Use the Home directory action to open it.', homeDirectory(tab)],
-    ['@', 'Working bookmark for this tab. Choose Set @ here in Files to update it.', tab.anchor],
+    ['@', 'Working bookmark for this tab. Choose Set @ in Files to update it.', tab.anchor],
     ['/', 'Root of this view. Use Open folder as / to open a folder view in a new tab.', tab.worldRoot || tab.systemRoot],
   ];
   const mobile = boot.interface === 'mobile';
@@ -3055,10 +3062,14 @@ const definitions = [
   ...Object.entries(panelKeys).map(([id, spec]) => [id.replaceAll('_', '-'), spec.label, '', () => moveSplit(spec)]),
   ['parent', ui("parent-directory"), '', () => navigateFiles(parent(active().cwd))],
   ['home', ui("home-directory"), '', () => navigateFiles(homeDirectory(active()))],
+  ['previous-directory', 'Previous directory', '', () => {
+    const tab = active(), target = previousDirectory(tab);
+    if (target) return navigateFiles(target, tab);
+  }],
   ['shell-directory-help', 'Shell directories (~ . @ /)', '', shellDirectoryHelp],
   ['cwd-directory', '. · Current directory', '', () => navigateFiles(active().cwd)],
   ['anchor-directory', 'Go to working bookmark', '', () => goToAnchor(active())],
-  ['anchor-here', 'Set @ here', '', () => setAnchor(active(), active().cwd)],
+  ['anchor-here', 'Set @', '', () => setAnchor(active(), active().cwd)],
   ['cwd-set', 'cd · Enter selected directory', '', () => navigateFiles(selectedDirectory(active()))],
   ['anchor-set', 'Set @ to selected directory', '', () => setAnchor(active(), selectedDirectory(active()))],
   ['root-set', 'Open folder as /', '', () => openFolderView(selectedDirectory(active()))],
@@ -3710,16 +3721,17 @@ tabStrip.addEventListener('yhwh:desktop-tab-state', event => {
   }
 });
 tabStrip.addEventListener('yhwh:desktop-tab-key', event => {
-  const chord = /^(?:(ctrl|alt)\/([1-9])|ctrl\/shift\/([bef]))$/.exec(event.detail);
-  if (!chord) return;
-  const [, modifier, digit, letter] = chord;
-  const target = document.hasFocus() ? document.activeElement : event.currentTarget;
-  const forwarded = new KeyboardEvent('keydown', {
-    key: digit || letter.toUpperCase(), code: digit ? `Digit${digit}` : `Key${letter.toUpperCase()}`,
-    ctrlKey: modifier !== 'alt', altKey: modifier === 'alt', shiftKey: Boolean(letter), bubbles: true, cancelable: true,
-  });
-  forwardedMailKeys.add(forwarded);
-  target.dispatchEvent(forwarded);
+  const tab = active(), combo = event.detail;
+  const overlay = document.querySelector('dialog[open]');
+  const initial = overlay?.matches('.initial-shell-dialog');
+  if (keysBlocked(event, initial ? null : overlay)) return;
+  const shortcut = desktopKeys(tab.config).find(key => key.combo === combo);
+  if (!shortcut || initial && !isTabCommand(shortcut.action)) return;
+  forwardedMailKeys.add(event);
+  recordMailShortcut(event, shortcut.action);
+  shortcutHistory.push({ combo, context: '', action: shortcut.action,
+    label: commands.get(shortcut.action)?.name || shortcut.action, time: Date.now() });
+  run(shortcut.action);
 });
 function renderFileSelection(tab) {
   const list = $('#file-list');
@@ -3884,7 +3896,7 @@ installFileDrag({
   },
 });
 function iconRowStep(rows, current, direction) {
-  if (current < 0) return rows[1] || rows[0];
+  if (current < 0) return rows[0];
   const origin = rows[current].getBoundingClientRect();
   const center = origin.left + origin.width / 2;
   let best, height = Infinity, distance = Infinity;
@@ -3924,7 +3936,7 @@ function handleFilesKey(event, target) {
   else if (vertical && icons) selection = iconRowStep(rows, current, event.key === 'ArrowDown' ? 1 : -1);
   else if (vertical || (icons && ['ArrowLeft', 'ArrowRight'].includes(event.key))) {
     const step = ['ArrowDown', 'ArrowRight'].includes(event.key) ? 1 : -1;
-    selection = current < 0 && step > 0 ? rows[1] || rows[0]
+    selection = current < 0 && step > 0 ? rows[0]
       : rows[Math.max(0, Math.min(rows.length - 1, current + step))];
   } else if (event.key === 'Backspace' || (event.key === 'ArrowLeft' && !event.repeat)) action = () => navigateFiles(parent(tab.cwd));
   else if (event.key === 'Enter') {

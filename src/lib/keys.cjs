@@ -5,7 +5,7 @@ const { canonical, listing, modifiers, inheritScoped } = require('./key-names.cj
 const { root } = require('./paths.cjs');
 const { userRc, legacyShellRc, readUserRc, changeUserRc, keySource, adoptLegacyKeys } = require('./user-rc.cjs');
 const { readShellFile } = require('./shell-file.cjs');
-const { bindingScopes, commandSource, parseBindings, updateBinding } = require('./bshrc-format.cjs');
+const { bindingScopes, commandSource, parseBindings, parseShellBindings, updateBinding } = require('./bshrc-format.cjs');
 const defaults = path.join(root, 'etc/keys');
 // Upgrade only byte-for-byte copies of retired defaults.
 // Custom modules, masks, executable programs and symlinks remain user-owned.
@@ -107,10 +107,17 @@ async function load(config) {
       effective.set(binding.combo, inheritScoped({ ...binding, prefix }, inherited.get(binding.combo)));
     }
   }
-  const home = userRc();
+  const home = config.userRc || userRc(), homeDirectory = path.dirname(home);
   try {
-    const [source, legacy] = await Promise.all([readUserRc(), readShellFile(legacyShellRc()).catch(() => null)]);
-    for (const binding of parseBindings(keySource(source || '', legacy), home))
+    const [source, legacy] = await Promise.all([readUserRc(homeDirectory), readShellFile(legacyShellRc(homeDirectory)).catch(() => null)]);
+    const text = keySource(source || '', legacy), literal = parseBindings(text, home);
+    const overrides = config.shellKeys === undefined ? literal : parseBindings(text, home, { arrays: false });
+    for (const binding of parseShellBindings(config.shellKeys || [], home)) {
+      const direct = literal.find(item => item.combo === binding.combo && item.source === binding.source && item.when === binding.when);
+      const entry = direct || { ...binding, bshrc: false };
+      effective.set(entry.combo, inheritScoped(entry, effective.get(entry.combo)));
+    }
+    for (const binding of overrides)
       effective.set(binding.combo, inheritScoped(binding, effective.get(binding.combo)));
   } catch (error) { warnings.push(`${home}: ${error.message}`); }
   return { bindings: [...effective.values()].sort((a, b) => a.combo.localeCompare(b.combo)), directories, warnings };
