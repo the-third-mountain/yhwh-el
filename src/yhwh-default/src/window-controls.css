@@ -1,0 +1,32 @@
+.custom-window-frame .titlebar {
+  -webkit-app-region: drag;
+  min-height: 42px;
+  height: 42px;
+  padding-inline-end: 0;
+  gap: 8px;
+}
+.custom-window-frame .titlebar :is(button, input, label, select, [role='separator'], .window-controls) {
+  -webkit-app-region: no-drag;
+}
+.window-controls {
+  display: flex;
+  align-self: stretch;
+  flex: none;
+}
+.window-controls button {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  padding: 0;
+  border-radius: 0;
+  font: 18px/1 system-ui, sans-serif;
+}
+.window-controls .window-close:is(:hover, :focus-visible) {
+  background: var(--danger);
+  color: var(--bg);
+}
+@media (max-width: 900px) {
+  .custom-window-frame .titlebar { gap: 5px; }
+  .custom-window-frame .window-title { padding-inline: 0; }
+  .custom-window-frame .energy-meter input { width: clamp(70px, 12vw, 112px); }
+}

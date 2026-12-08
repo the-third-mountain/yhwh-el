@@ -59,6 +59,7 @@ import { createProfiles } from './profiles.js';
 import { showGrep } from './grep-panel.js';
 import { showSed } from './sed-panel.js';
 import './file-tools.css';
+import { mountWindowControls } from './window-controls.js';
 import ask from '../../../etc/default/ask.json';
 
 const bridge = window.yhwh;
@@ -105,6 +106,7 @@ const songPlayer = createModeSongPlayer($('#mode-song-player'), {
 });
 bridge.on('song:state', songPlayer.update);
 let activeId, boot, words, toastTimer, clipboardFiles, pluginCleanup = [], pluginKey = '', pluginGeneration = 0;
+let reloadingApp = false;
 const askPrompt = [ask.intro, '', ...ask.workflows.map((workflow, index) => `${index + 1}. ${workflow}`)].join('\n');
 const active = () => tabs.find(tab => tab.id === activeId);
 const merch = createMerch({
@@ -1446,7 +1448,7 @@ function beginFileOpen(tab) {
 }
 function scheduleAutosave(tab) {
   clearTimeout(tab.autosaveTimer);
-  if (!tab.dirty || tab.movingFile || tab.config.values.autosave === 'false' || tab.autosaveError) return;
+  if (reloadingApp || !tab.dirty || tab.movingFile || tab.config.values.autosave === 'false' || tab.autosaveError) return;
   tab.autosaveTimer = setTimeout(() => save(tab).catch(error => {
     tab.autosaveError = error.message;
     if (active() === tab) update();
@@ -1454,7 +1456,7 @@ function scheduleAutosave(tab) {
   }), 700);
 }
 async function flushAutosave(tab) {
-  if (!tab.dirty || tab.config.values.autosave === 'false' || tab.autosaveError) return;
+  if (reloadingApp || !tab.dirty || tab.config.values.autosave === 'false' || tab.autosaveError) return;
   try { await save(tab); }
   catch (error) { tab.autosaveError = error.message; if (active() === tab) update(); notice(`Autosave paused: ${error.message}`); }
 }
@@ -2622,6 +2624,26 @@ async function reloadPlugins(config) {
 }
 
 let quitPending = false;
+async function reloadApp() {
+  if (reloadingApp || quitPending) return;
+  reloadingApp = true;
+  for (const tab of tabs) clearTimeout(tab.autosaveTimer);
+  let confirmed = false;
+  try {
+    const choice = await choose('Reload app without saving', 'Discard unsaved edits and reload the workspace? Open shells and Eternal sessions will end.', ['Cancel', 'Reload']);
+    if (choice !== 1) return;
+    await Promise.allSettled(tabs.map(tab => tab.saveQueue));
+    const tab = active();
+    await bridge.desktopWindow('reload', tab?.id, tab?.file?.path);
+    confirmed = true;
+  } finally {
+    if (!confirmed) {
+      reloadingApp = false;
+      for (const tab of tabs) scheduleAutosave(tab);
+    }
+  }
+}
+
 async function quit() {
   if (quitPending) return;
   quitPending = true;
@@ -3837,6 +3859,11 @@ for (const [selector, area] of [['#navigation-area', 'left'], ['#right-panels', 
   if (boot.interface === 'default') {
     addCommand({ id: 'ask', name: 'ask · Try the app with YHWH', run: () => showEternal(askPrompt) });
     $('.ribbon [data-command="ask"]').hidden = false;
+  }
+  if (bridge.desktopWindow) {
+    const { controls, reload, maximized } = await bridge.desktopWindow('state');
+    if (controls) mountWindowControls(bridge, maximized, () => run('quit'), notice);
+    if (reload) addCommand({ id: 'reload-app', name: 'Reload app without saving', run: reloadApp });
   }
   if (boot.nativeTerminal) setInterval(syncNativeTerminal, 100);
   if (boot.externalTerminal) addCommand({ id: 'terminal-external', name: 'Open external terminal', run: () => call('terminal:external', active().id) });

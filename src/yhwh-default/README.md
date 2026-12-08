@@ -14,6 +14,11 @@ On a Unix host, use `yhwh-el avatar get user`, `yhwh-el avatar set root /path/to
 
 The app opens in a normal window. Each **app tab** owns a current directory, zero or one document, and one shell. Moving around the filesystem leaves the document open. New app tabs inherit the directory and start a fresh shell.
 
+El's title bar includes its own minimize, maximize, restore, and close buttons.
+Drag the title bar to move the window. **Reload app without saving** in
+**Ctrl+P** asks before discarding unsaved text and ending open shell sessions.
+The reload returns to the active file on disk or its directory.
+
 | Operation | Default shortcuts |
 | --- | --- |
 | Show/hide files | Ctrl+Shift+E |

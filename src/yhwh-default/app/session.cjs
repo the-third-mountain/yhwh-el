@@ -133,6 +133,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
   }
   const pendingOpens = [];
   const configCache = new Map();
+  let reloadOpening;
   function flag(argv, name) { const inline = argv.find(arg => arg.startsWith(`${name}=`)); if (inline) return inline.slice(name.length + 1); const index = argv.indexOf(name); return index < 0 ? null : argv[index + 1]; }
   const defaultDirectory = async () => (await resolveConfig(path.parse(os.homedir()).root, { ...configOptions, globalOnly: true })).values.default_directory;
   async function request(argv, cwd = process.cwd(), configured) {
@@ -467,7 +468,9 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     catch (error) { process.stderr.write(`yhwh: ${error.message}\n`); }
     handle('bootstrap', async () => {
       loaded = true;
-      return { root, interface: interfaceName, binnamon: Boolean(binnamon), nativeTerminal: Boolean(nativeDirectory), externalTerminal: Boolean(systemTerminals), samuel, uid: process.geteuid?.(), profileRole: await elevated() ? 'root' : 'user', effectsURL: three && effects ? pathToFileURL(effects).href : null, initial, defaultDirectory: configured, pending: pendingOpens.splice(0), words: JSON.parse(await fs.readFile(require('../../lib/paths.cjs').etc('default', 'words.json'), 'utf8')), home: os.homedir(), platform: process.platform, terminalAppearance, song: modeSongs.state() };
+      const opening = reloadOpening || initial;
+      reloadOpening = undefined;
+      return { root, interface: interfaceName, binnamon: Boolean(binnamon), nativeTerminal: Boolean(nativeDirectory), externalTerminal: Boolean(systemTerminals), samuel, uid: process.geteuid?.(), profileRole: await elevated() ? 'root' : 'user', effectsURL: three && effects ? pathToFileURL(effects).href : null, initial: opening, defaultDirectory: configured, pending: pendingOpens.splice(0), words: JSON.parse(await fs.readFile(require('../../lib/paths.cjs').etc('default', 'words.json'), 'utf8')), home: os.homedir(), platform: process.platform, terminalAppearance, song: modeSongs.state() };
     });
     handle('binnamon:sync', (layout, action) => binnamon ? binnamon.sync(layout, action) : null);
     handle('avatar:get', pictures);
@@ -541,16 +544,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       for (const terminalId of terminals.keys()) sendTerminal({ type: 'anchor', id: terminalId });
       return prefixes;
     });
-    handle('focus:close', id => {
-      grepJobs.cancelTab(id);
-      const focus = focuses.get(id); focus?.watcher?.close(); clearTimeout(focus?.watchTimer); focuses.delete(id);
-      focus?.anchor?.close();
-      publishTabs();
-      for (const [terminalId, owner] of terminals) if (owner === id) {
-        forgetTerminal(terminalId, focus);
-        sendTerminal({ type: 'close', id: terminalId });
-      }
-    });
+    handle('focus:close', closeFocus);
     handle('terminal:open', async (id, terminalId) => {
       const focus = focuses.get(id); if (!focus) throw new Error('Closed tab.');
       await startTerminal(focus, terminalId);
@@ -744,6 +738,30 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     handle('window:close', confirmAndQuit);
   }
 
+  function closeFocus(id) {
+    grepJobs.cancelTab(id);
+    const focus = focuses.get(id); focus?.watcher?.close(); clearTimeout(focus?.watchTimer); focuses.delete(id);
+    focus?.anchor?.close();
+    publishTabs();
+    for (const [terminalId, owner] of terminals) if (owner === id) {
+      forgetTerminal(terminalId, focus);
+      sendTerminal({ type: 'close', id: terminalId });
+    }
+  }
+
+  async function prepareReload(id, filename) {
+    const focus = focuses.get(id);
+    if (focus) {
+      const directory = await worlds.physical(focus);
+      const candidate = typeof filename === 'string' && path.isAbsolute(filename) ? await sourcePath(filename) : directory;
+      const opening = await fs.stat(candidate).then(() => candidate, () => directory);
+      reloadOpening = { path: opening };
+    }
+    loaded = false;
+    for (const id of focuses.keys()) closeFocus(id);
+    configCache.clear();
+  }
+
   function open(opening) {
     if (loaded) send('open', opening);
     else pendingOpens.push(opening);
@@ -774,7 +792,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     if (host?.connected) host.disconnect();
   }
 
-  return { start, open, request, terminal, quit, stop, resetBinnamon() {
+  return { start, open, request, terminal, quit, stop, prepareReload, resetBinnamon() {
     grepJobs.cancelAll();
     systemTerminals?.layout();
     return binnamon?.reset();

@@ -3,6 +3,12 @@ const { callChannels, eventChannels } = require('../../lib/bridge-contract.cjs')
 const channels = new Set(callChannels);
 contextBridge.exposeInMainWorld('yhwh', {
   call(channel, ...args) { if (!channels.has(channel)) throw new Error('Unknown operation.'); return ipcRenderer.invoke(channel, ...args); },
+  desktopWindow(action, ...args) { return ipcRenderer.invoke('window:desktop', action, ...args); },
+  onWindowMaximized(callback) {
+    const listener = (_event, maximized) => callback(maximized);
+    ipcRenderer.on('window:maximized', listener);
+    return () => ipcRenderer.removeListener('window:maximized', listener);
+  },
   setInterfaceZoom(factor) {
     if (typeof factor === 'number' && factor >= 0.5 && factor <= 2) webFrame.setZoomFactor(factor);
   },

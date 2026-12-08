@@ -15,6 +15,8 @@ const three = process.env.YHWH_INTERFACE === 'three';
 const development = process.env.YHWH_DESKTOP_FLAVOR === 'development';
 const binnamon = !three && process.env.BINNAMON_SESSION === '1';
 const qde = !three && process.env.QDE_MINIMAL === '1';
+const customFrame = !three && !binnamon && !qde;
+const canReload = !binnamon && !qde;
 const dataDirectory = three ? process.env.YHWH_THREE_DATA_DIR : process.env.YHWH_DATA_DIR;
 const profile = dataDirectory || path.join(userDirectory(), three ? 'state-three' : development ? 'state-development' : 'state');
 const entry = pathToFileURL(paths.etc('default', 'index.html')).href;
@@ -28,13 +30,15 @@ function restoreWindow() {
   window.focus();
 }
 
+function handle(name, callback) {
+  ipcMain.handle(name, (event, ...args) => {
+    if (event.sender !== window?.webContents || event.senderFrame?.url !== entry || event.senderFrame !== window.webContents.mainFrame) throw new Error(ui("untrusted-window-"));
+    return callback(...args);
+  });
+}
+
 const session = createSession({
-  handle(name, callback) {
-    ipcMain.handle(name, (event, ...args) => {
-      if (event.sender !== window?.webContents || event.senderFrame?.url !== entry || event.senderFrame !== window.webContents.mainFrame) throw new Error(ui("untrusted-window-"));
-      return callback(...args);
-    });
-  },
+  handle,
   send(channel, message) { if (window && !window.isDestroyed()) window.webContents.send(channel, message); },
   shell, clipboard, merch: merch.call,
   houseCredentials: createHouseCredentials(profile, safeStorage),
@@ -104,6 +108,21 @@ async function launch() {
     if (window && !window.isDestroyed()) window.webContents.send('screen-recording:status', message);
   });
   await session.start(process.argv, process.cwd());
+  handle('window:desktop', async (action, tab, filename) => {
+    if (action === 'state') return { controls: customFrame, reload: canReload, maximized: window.isMaximized() };
+    if (action === 'reload' && canReload) {
+      await session.prepareReload(tab, filename);
+      window.webContents.reloadIgnoringCache();
+      return;
+    }
+    if (customFrame && action === 'minimize') return window.minimize();
+    if (customFrame && action === 'maximize') {
+      if (window.isMaximized()) window.unmaximize();
+      else window.maximize();
+      return;
+    }
+    throw new Error('Window action is unavailable.');
+  });
   for (const type of ['write', 'resize']) {
     ipcMain.on(`terminal:${type}`, (event, message) => { if (event.senderFrame.url === entry) session.terminal(type, message); });
   }
@@ -114,10 +133,15 @@ async function launch() {
   const { maximized, ...geometry } = require('../../../etc/default/window.json');
   window = new BrowserWindow({
     ...geometry,
-    ...(qde && { frame: false }),
+    ...((customFrame || qde) && { frame: false }),
     title: ui("yhwh"), icon, autoHideMenuBar: true,
     webPreferences: { preload: paths.output('default/ui/preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
+  if (customFrame) {
+    const sendMaximized = () => window.webContents.send('window:maximized', window.isMaximized());
+    window.on('maximize', sendMaximized);
+    window.on('unmaximize', sendMaximized);
+  }
   if (maximized) window.maximize();
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', event => event.preventDefault());
