@@ -726,9 +726,7 @@ function renderFiles() {
   const rows = [{ name: '..', path: tab.cwd === root ? tab.cwd : parent(tab.cwd), directory: true, parent: true }, ...tab.entries.filter(entry => entry.name.toLocaleLowerCase().includes(filter))];
   const list = $('#file-list');
   list.dataset.view = tab.filesView;
-  for (const view of ['icons', 'list']) {
-    $(`#files [data-command="files-view-${view}"]`).setAttribute('aria-pressed', String(tab.filesView === view));
-  }
+  $('#file-view').value = tab.filesView;
   const oldControl = list.contains(document.activeElement) && document.activeElement !== list ? document.activeElement : null;
   const html = rows.map(entry => fileRow(tab, entry)).join('');
   if (renderedFileRows !== html) {
@@ -740,7 +738,7 @@ function renderFiles() {
   }
   renderFileSelection(tab);
   const hiddenFiles = tab.config.values.show_hidden === 'true';
-  $('.ribbon [data-command="toggle-hidden"]').setAttribute('aria-pressed', String(hiddenFiles));
+  $('#files [data-command="toggle-hidden"]').setAttribute('aria-pressed', String(hiddenFiles));
   renderBookmark(tab);
   renderLocation(tab);
   $('#shell-state').textContent = ui("-files");
@@ -804,11 +802,11 @@ async function toggleFolder(row, expand) {
   }
   renderFileSelection(tab);
 }
-function setFilesView(view) {
+function setFilesView(view, focusList = true) {
   active().filesView = view;
   renderFiles();
   const list = $('#file-list');
-  list.focus({ preventScroll: true });
+  if (focusList) list.focus({ preventScroll: true });
   list.querySelector('.selected')?.scrollIntoView({ block: 'nearest' });
 }
 function restoreFocus(tab) {
@@ -1050,13 +1048,12 @@ function update() {
     element.hidden = item !== tab || view !== id;
     if (element.hidden) element.querySelector('.song-video-view video')?.pause();
   }
-  for (const button of document.querySelectorAll('.ribbon [data-command]:not(.ribbon-file-flags button)')) {
+  for (const button of document.querySelectorAll('.ribbon [data-command]:not([data-command="toggle-files"])')) {
     button.setAttribute('aria-pressed', String(button.dataset.command === ({ document: 'focus-document', margins: 'margins', inbox: 'inbox', grep: 'grep', sed: 'sed' })[view]));
   }
   $('#navigation-area').hidden = !layout.showFiles;
   const filesOpen = layout.showFiles && layout.expanded !== 'document';
   $('.ribbon [data-command="toggle-files"]').setAttribute('aria-expanded', String(filesOpen));
-  $('.ribbon [data-command="toggle-hidden"]').hidden = !filesOpen;
   const terminalPanel = $('#terminal-panel');
   const terminalWasHidden = terminalPanel.hidden;
   terminalPanel.hidden = !layout.showTerminal;
@@ -3716,6 +3713,7 @@ $('#location-form').onsubmit = event => {
 };
 $('#location').onblur = event => { event.target.value = event.target.dataset.current; };
 $('#file-filter').oninput = () => { active().clickedDirectory = null; renderFiles(); };
+$('#file-view').onchange = event => setFilesView(event.currentTarget.value, false);
 $('#file-title').onkeydown = event => { if (event.key === ui("enter")) { event.preventDefault(); event.target.blur(); } if (event.key === ui("escape")) { event.target.value = active().file.name; event.target.blur(); } };
 $('#file-title').onblur = async event => { const tab = active(); if (!tab.file || tab.file.viewer === 'video' || tab.file.name === event.target.value) return; try { await renameTo(tab.file.path, event.target.value); } catch (error) { event.target.value = tab.file.name; notice(error.message); } };
 $('#energy').oninput = event => {
