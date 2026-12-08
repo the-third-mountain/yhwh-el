@@ -697,7 +697,11 @@ process.stdin.on('data', chunk => {
     assert.deepEqual(await app.evaluate(() => globalThis.openedLinks), []);
     await liveWeb.click({ modifiers: ['Control'] });
     await page.waitForFunction(() => document.activeElement.classList.contains('cm-content'));
+    const beforeMiddleClick = await page.evaluate(() => window.YHWH.active().editor.state.doc.toString());
+    if (process.platform === 'linux')
+      await app.evaluate(({ clipboard }) => clipboard.writeText('Primary selection fixture', 'selection'));
     await liveWeb.click({ button: 'middle' });
+    assert.equal(await page.evaluate(() => window.YHWH.active().editor.state.doc.toString()), beforeMiddleClick);
     const web = 'https://thedynamiclinker.com/';
     assert.deepEqual(await app.evaluate(() => globalThis.openedLinks), [web, web]);
     await run('view-mode');

@@ -3282,16 +3282,18 @@ function followLinkElement(link, newTab) {
     wiki: link.classList.contains('internal-link') || !!link.closest('.conversation-log'),
   });
 }
-// WebKit versions without auxclick use mouseup.
+// Prevent the primary selection paste before the browser creates mouse events.
 const supportsAuxclick = 'onauxclick' in document;
+const pointerEvents = 'PointerEvent' in window;
 let pressedLink;
-document.addEventListener('mousedown', event => {
+document.addEventListener(pointerEvents ? 'pointerdown' : 'mousedown', event => {
   if (event.button !== 1) return;
   const link = event.target.closest(middleLinkSelector);
   if (!supportsAuxclick) pressedLink = link;
   if (link) event.preventDefault();
-});
-document.addEventListener(supportsAuxclick ? 'auxclick' : 'mouseup', event => {
+}, true);
+// Older WebKit versions open on release when auxclick is unavailable.
+document.addEventListener(supportsAuxclick ? 'auxclick' : pointerEvents ? 'pointerup' : 'mouseup', event => {
   if (event.button !== 1) return;
   const link = event.target.closest(middleLinkSelector);
   const matchesPress = supportsAuxclick || link === pressedLink;
@@ -3300,6 +3302,12 @@ document.addEventListener(supportsAuxclick ? 'auxclick' : 'mouseup', event => {
   event.preventDefault();
   if (link.matches('.mail-message [data-mail-video]')) link.click();
   else if (link.matches('.cm-content [data-live-link]')) {
+    // Chromium can send an X11 primary selection paste after auxclick even
+    // when the mouse event was canceled.
+    const editor = link.closest('.cm-content');
+    const stopPaste = paste => { paste.preventDefault(); paste.stopImmediatePropagation(); };
+    editor.addEventListener('paste', stopPaste, { capture: true, once: true });
+    setTimeout(() => editor.removeEventListener('paste', stopPaste, true), 0);
     followLink({ href: link.dataset.liveLink, wiki: link.dataset.wiki === 'true', newTab: true });
   } else followLinkElement(link, true);
 });
