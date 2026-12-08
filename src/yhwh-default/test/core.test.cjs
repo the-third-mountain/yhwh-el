@@ -218,6 +218,12 @@ test('Media opens read-only without buffering images or video, and PDF detection
   child.send({ type: 'start', id: 'one', cwd: base, env: { YHWH_TAB_ANCHOR: anchorFile } });
   await until(() => messages.some(message => message.type === 'prompt'));
   assert.ok((await require('../../lib/tab-anchor.cjs').readShell(anchorFile)).includes('alias=abealias'));
+  child.send({ type: 'run', id: 'one', transcript: 'live', source: 'typed="raw  shell"\nprintf "<%s>\\n" "$typed"' });
+  await until(() => messages.some(message => message.type === 'workspace-live-done' && message.transcript === 'live'));
+  const glass = messages.filter(message => message.type === 'workspace-live-output' && message.transcript === 'live');
+  assert.equal(glass.map(message => message.data).join(''), '<raw  shell>\n');
+  child.send({ type: 'write', id: 'one', data: 'printf "<%s>\\n" "tty:$typed"\r' });
+  await until(() => messages.some(message => message.type === 'data' && message.data.includes('<tty:raw  shell>')));
   const { publish } = require('../../lib/prompt-cli.cjs');
   const command = await publish('Use my shell', { env, cwd: base });
   child.send({ type: 'run', id: 'one', source: command.name });

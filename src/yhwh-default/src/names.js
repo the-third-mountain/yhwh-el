@@ -186,8 +186,12 @@ export function namesUI({ modal, call, active, escape, open, resolveDirectory, d
   async function browse(type) {
     const tab = active();
     const places = await call('prefix:list', tab.id);
+    const definitions = type === 'bin' && !mobile()
+      ? await call('shell:prefix', tab.id, 'definitions-prefix').catch(() => null)
+      : null;
     if (active() !== tab) return;
-    const folders = places.map(path => resolveDirectory(path.replace(/[/\\]$/, '') + '/' + type, tab))
+    const folders = [...new Set([definitions, ...places].filter(Boolean))]
+      .map(path => resolveDirectory(path.replace(/[/\\]$/, '') + '/' + type, tab))
       .filter(path => !tab.worldRoot || within(path, tab.worldRoot));
     const dialog = modal(`Find names in ${type}`, `<form class="names-form">
       <label class="field"><span>Find by name</span><input type="search" autocomplete="off" autofocus></label>

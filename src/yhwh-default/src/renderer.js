@@ -613,7 +613,7 @@ function activate(id) {
   if (!tab) return;
   const previous = active();
   if (previous && previous !== tab) {
-    $('.initial-shell-dialog[open]')?.close();
+    $('#initial-dialog[open]')?.close();
     previous.filesScroll = $('#file-list').scrollTop;
     previous.clickedDirectory = null;
     if (document.activeElement === $('#file-title')) $('#file-title').blur();
@@ -1046,7 +1046,7 @@ async function focusWorkspacePane(pane) {
     update();
     focusFileManager();
   } else if (pane === 'terminal') {
-    return boot.capabilities?.terminal === false ? run('initial') : revealTerminal(tab);
+    return boot.capabilities?.terminal === false ? run('workspace-shell') : revealTerminal(tab);
   } else { update(); focusCurrent(tab); }
   requestAnimationFrame(fitTerminal);
 }
@@ -1066,7 +1066,7 @@ function focusDirection(direction) {
 
 function cycleFocus(step) {
   const tab = active();
-  const sheet = document.querySelector('.initial-shell-dialog[open]');
+  const sheet = $('#initial-dialog.initial-command-dialog[open]');
   const pane = sheet ? 'terminal' : panePath(tab, document.activeElement)[0]?.name;
   const panes = ['files', 'terminal', tab.focusView];
   const next = panes[(Math.max(0, panes.indexOf(pane)) + step + panes.length) % panes.length];
@@ -1879,14 +1879,14 @@ function shellDirectoryHelp() {
     ['/', 'Root of this view. Use Open folder as / to open a folder view in a new tab.', tab.worldRoot || tab.systemRoot],
   ];
   const mobile = boot.interface === 'mobile';
-  const note = mobile ? 'The Initial runs pipes, commands, and scripts in the folders you can access in Files.'
-    : '/dev/tty runs under your operating-system account. Open ted for command tiles.';
+  const note = mobile ? 'sh runs pipes, commands, and scripts in the folders you can access in Files.'
+    : 'sh and /dev/tty share the same shell.';
   const dialog = modal('Shell directories', `<dl class="shell-directory-help">${directories.map(([symbol, label, directory]) =>
     `<dt><code>${symbol}</code> ${escape(label)}</dt><dd><code>${escape(pathSpelling(directory, tab))}</code></dd>`).join('')}</dl>
     <p>${escape(note)}</p><button type="button" data-open-shell>Open shell</button>`);
   dialog.querySelector('[data-open-shell]').onclick = () => {
     dialog.close();
-    run(mobile ? 'initial' : 'focus-terminal');
+    run('workspace-shell');
   };
 }
 async function renameFile(filename = active()?.file?.path) {
@@ -2120,7 +2120,6 @@ function settings(category = 'appearance', recent) {
   const tab = active(), values = tab.config.values;
   const mobile = boot.interface === 'mobile';
   const shellLabel = mobile ? 'Terminal' : '/dev/tty';
-  const tileLabel = mobile ? 'Initial' : 'ted';
   const keyControls = Object.entries(panelKeys).filter(([, spec]) => !mobile || spec.panel === 'files');
   const row = (label, description, control) => `<label class="setting-row"><span><strong>${label}</strong><small>${description}</small></span>${control}</label>`;
   const number = (key, min, max) => `<input type="number" name="${key}" min="${min}" max="${max}" value="${escape(values[key])}">`;
@@ -2144,7 +2143,7 @@ function settings(category = 'appearance', recent) {
     ? '<p>Use /dev/llm for local workspace help. Live agents run on a Unix host.</p><div class="shell-settings-actions"><button type="button" data-command="eternal">Open /dev/llm</button><button type="button" data-command="mobile-connect">Desktop /dev/llm guide</button></div>'
     : `${fields('eternal')}<p class="muted">${confined ? 'Host confinement limits /dev/llm to read-only tools.' : 'Changes apply to new /dev/llm sessions.'}</p>`;
   const directory = Object.entries({ appearance: 'appearance', profiles: 'profiles', files: 'files', hotkeys: 'alias',
-    keys: 'panes', presence: 'presence', terminal: 'tty', initial: 'ted', eternal: 'llm', advanced: 'rc' });
+    keys: 'panes', presence: 'presence', terminal: 'tty', initial: 'sh', eternal: 'llm', advanced: 'rc' });
   const dialog = modal('/etc', `<form id="settings-form" class="settings-layout"><nav class="settings-directory" aria-label="Settings categories">${directory.map(([name, path]) =>
     `<button type="button" data-category="${name}" aria-controls="settings-section-${name}" aria-pressed="false">${path}</button>`).join('')}</nav><div class="settings-content">
     <section data-section="appearance"><h3>Appearance</h3>${row('Interface size', 'Text throughout the app, in pixels.', number('ui_font_size',14,24))}${row('Editor size', 'Give your words some room.', number('font_size',12,36))}${boot.nativeTerminal ? '' : row('Terminal size', 'Shell text, in pixels.', number('terminal_font_size',12,28))}${boot.capabilities?.terminal === false ? '' : fields('terminal')}${window.YHWH?.three ? row('Impossible surfaces', 'Brief melting type and elastic windows. Paused while typing; respects reduced motion.', `<input type="checkbox" role="switch" name="spatial_effects" ${values.spatial_effects !== 'false' && !['0','false'].includes(values.motion) ? 'checked' : ''}>`) : ''}</section>
@@ -2157,8 +2156,8 @@ function settings(category = 'appearance', recent) {
       ${keyControls.map(([id, spec]) => row(spec.label, spec.incremental ? 'Adjust the split a little.' : 'Step between hidden, split and maximized.', `<input name="key_${id}" value="${escape((values['key_' + id] || spec.key).replaceAll('/', '+'))}" autocomplete="off" spellcheck="false">`)).join('')}
     </section>
     <section data-section="terminal" hidden><h3>${shellLabel}</h3><div data-shell-settings></div></section>
-    <section data-section="initial" hidden><h3>${tileLabel}</h3>${fields('initial')}
-      <div class="shell-settings-actions"><button type="button" data-command="${mobile ? 'initial' : 'ted'}">Open ${tileLabel}</button><button type="button" data-command="initial-rc">Edit Letters file</button><button type="button" data-command="initial-dot-settings">Gesture dot</button></div>
+    <section data-section="initial" hidden><h3>Shell actions</h3>
+      <div class="shell-settings-actions"><button type="button" data-command="workspace-shell">Open sh</button><button type="button" data-command="${mobile ? 'initial-actions' : 'names-bin'}">Open bin</button>${mobile ? '<button type="button" data-command="initial-dot-settings">Gesture dot</button>' : ''}</div>
       <h4>Unix basics</h4><div data-unix-basics></div></section>
     <section data-section="eternal" hidden><h3>/dev/llm</h3>${eternalSettings}<button type="button" data-command="man-llm">Open /dev/llm manual</button></section>
     <section data-section="advanced" hidden><h3>Advanced</h3><p class="muted">Ordinary shell configuration. Bring your own tools.</p>${row('Background', 'Image path', `<input name="bg" value="${escape(values.bg || '')}">`)}${row('Stylesheet', 'CSS path', `<input name="stylesheet" value="${escape(values.stylesheet || '')}">`)}${row('Plugins', 'Directory paths as a JSON array', `<input name="plugins" value="${escape(values.plugins || '[]')}">`)}${boot.interface === 'mobile' ? '' :
@@ -2232,17 +2231,17 @@ function settings(category = 'appearance', recent) {
       mountTerminalSettings(dialog.querySelector('[data-shell-settings]'), {
         request: (...args) => call('shell:settings', ...args), report: error => notice(error.message),
         unavailable: !unixHost && (mobile
-          ? 'This device uses the Initial over app files and folders you grant. Login shells, chsh, and host startup files require a Unix host.'
+          ? 'sh has access to app files and folders you grant. Login shells, chsh, and host startup files require a Unix host.'
           : 'Login shells, chsh, and Unix startup files require a Unix host.'),
         openFile: filename => launch(async () => openFile(filename, await newTab(parent(filename)), { edit: true })),
-        openInitial: () => launch(() => run('initial')), places: () => launch(() => run('places')),
+        openShell: () => launch(() => run('workspace-shell')), places: () => launch(() => run('places')),
         livePath: () => call('shell:prefix', tab.id, 'layout').then(state => state.path),
       });
       terminalMounted = true;
     }
   }
   mountUnixBasics(dialog.querySelector('[data-unix-basics]'), {
-    practice: source => launch(() => window.YHWH.initial.practice(source)),
+    practice: source => launch(() => mobile ? window.YHWH.initial.practice(source) : window.YHWH.workspaceShellInput?.(source)),
     runTerminal: unixHost ? source => launch(() => window.YHWH.initial.runShell(source)) : undefined,
     terminalSettings: () => selectSection('terminal'), report: error => notice(error.message),
   });
@@ -2512,8 +2511,7 @@ function lostFound() {
   if (menu.matches(':popover-open')) { menu.hidePopover(); return; }
   const trigger = $('#lost-found-button');
   const { left: x, top: y } = trigger.getBoundingClientRect();
-  const items = ['logos', 'ted', 'grep', 'sed'].map(name => [name,
-    () => run(name === 'ted' && boot.interface === 'mobile' ? 'initial' : name)]);
+  const items = ['logos', 'grep', 'sed'].map(name => [name, () => run(name)]);
   menu.ontoggle = event => trigger.setAttribute('aria-expanded', String(event.newState === 'open'));
   showDirectoryMenu('lost+found', items, { x, y }, menu);
 }
@@ -3102,7 +3100,7 @@ function pluginAPI() {
   return { words, notice, editWords, addCommand, addPanel, movePanel, addFocusView, showFocusView, openFile, navigate, showFilesAt, showEternal, addName: options => names.add(options), address, currentLevel, getFocus: () => ({ id: active().id, cwd: active().cwd, file: active().file?.path }), getEditor: () => active()?.editor,
     interface: boot.interface, workspaceCommandStreams: boot.workspaceCommandStreams, workspaceCommandDirectory: boot.workspaceCommandDirectory, pageItem,
     mountWorkspaceCommandScreen: boot.workspaceCommandScreen ? mountWorkspaceCommandScreen : null,
-    workspaceClearMode, clearWorkspaceView,
+    workspaceClearMode, clearWorkspaceView, ensureTerminal: newTerminal,
     createCitation: verseUI.createCitation, showVerse: verseUI.browse,
     on(name, callback) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(callback); return () => listeners.get(name).delete(callback); },
     injectCSS(css) { const style = document.createElement('style'); style.textContent = css; document.head.append(style); return () => style.remove(); },
@@ -3956,10 +3954,9 @@ tabStrip.addEventListener('yhwh:desktop-tab-state', event => {
 tabStrip.addEventListener('yhwh:desktop-tab-key', event => {
   const tab = active(), combo = event.detail;
   const overlay = document.querySelector('dialog[open]');
-  const initial = overlay?.matches('.initial-shell-dialog');
-  if (keysBlocked(event, initial ? null : overlay)) return;
+  if (keysBlocked(event, overlay)) return;
   const shortcut = desktopKeys(tab.config).find(key => key.combo === combo);
-  if (!shortcut || initial && !isTabCommand(shortcut.action)) return;
+  if (!shortcut) return;
   forwardedMailKeys.add(event);
   recordMailShortcut(event, shortcut.action);
   shortcutHistory.push({ combo, context: '', action: shortcut.action,
@@ -4302,7 +4299,7 @@ document.addEventListener('pointerdown', rememberPane, true);
 
 function ownsNativeKey(event) {
   const target = event.target;
-  if (target.closest('#terminals, #eternal-sessions, .initial-workbench')) return true;
+  if (target.closest('#terminals, #eternal-sessions')) return true;
   if (target.closest('input, textarea, select, [contenteditable="true"]'))
     return !/^F\d+$/.test(event.key);
   if (['Enter', ' '].includes(event.key) && target.closest('button, summary, a[href], [role="button"]')) return true;
@@ -4340,20 +4337,20 @@ function rememberShortcut(event, context, action, fallback, when = '') {
 document.addEventListener('keydown', event => {
   if (event.isTrusted) document.body.classList.toggle('mod-follow', event.ctrlKey || event.metaKey);
   const overlay = document.querySelector('dialog[open]');
-  const initialSheet = overlay?.matches('.initial-shell-dialog');
-  if (keysBlocked(event, initialSheet ? null : overlay)) return;
+  const mobileShell = overlay?.matches('#initial-dialog.initial-command-dialog');
+  if (keysBlocked(event, mobileShell ? null : overlay)) return;
   const tab = active(), combo = fromEvent(event);
   if (combo === 'ctrl/l' && externalTab !== null) return;
   const pane = focusedPane(tab, event.target), embedded = inlineVideo(event.target);
   const context = embedded ? 'video' : pane?.context || '';
   const binding = bindingFor(tab.config, combo, context);
-  if (initialSheet && binding?.command === 'focus-up') {
+  if (mobileShell && binding?.command === 'focus-up') {
     event.preventDefault();
     event.stopImmediatePropagation();
     if (!event.repeat) { overlay.close(); restoreFocus(tab); }
     return;
   }
-  if (initialSheet && !isTabCommand(binding?.command) && !['focus-next', 'focus-previous', 'toggle-screen-recording'].includes(binding?.command)) return;
+  if (mobileShell && !isTabCommand(binding?.command) && !['focus-next', 'focus-previous', 'toggle-screen-recording'].includes(binding?.command)) return;
   if (binding?.kind === 'disabled') return;
   const field = event.target.closest('input, textarea, select');
   const nativeEternal = event.target.closest('#eternal-sessions');
@@ -4388,8 +4385,7 @@ document.addEventListener('keydown', event => {
     if (nativeEternal && !workspaceControl &&
         !['help', 'shortcut-guide', 'hotkeys', 'slash-commands', 'terminal-copy', 'terminal-paste'].includes(binding.command)) return;
     if (field && ['location', 'back', 'forward'].includes(binding.command)) return;
-    if (withinDirection(binding.command) && (field || event.target.closest('.initial-workbench'))) return;
-    if (event.target.closest('.initial-workbench input') && !workspaceControl && !['help', 'hotkeys'].includes(binding.command)) return;
+    if (withinDirection(binding.command) && field) return;
     if (binding.when && native && !(context === 'terminal' || context === 'editor' && !field)) return;
   }
   dispatchBinding(event, binding, tab, context);

@@ -33,7 +33,7 @@ export default function installDefinitions(app) {
   const prefixForm = dialog.querySelector('[data-prefix]'), prefixInput = prefixForm.elements.directory;
   const submit = form.querySelector('[type="submit"]'), error = form.querySelector('[role="alert"]');
   const prefixSubmit = prefixForm.querySelector('[type="submit"]'), prefixError = prefixForm.querySelector('[role="alert"]');
-  let kind, origin, pending = false, destination, openRequest = 0;
+  let kind, origin, pending = false, destination, openRequest = 0, editAfterSave = true;
   const css = app.injectCSS(`
     #workspace-definitions { width: min(540px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; padding: 16px; border: 1px solid var(--line); border-radius: 10px; color: var(--text); background: var(--panel); }
     #workspace-definitions::backdrop { background: #0004; }
@@ -98,12 +98,13 @@ export default function installDefinitions(app) {
       ? `${displayPrefix(destination).replace(/[\\/]$/, '')}/${kind}/${subdirectory}` : 'Reading PREFIX…';
   }
 
-  async function open(type, { name = '', language = 'bash', content } = {}) {
+  async function open(type, { name = '', language = 'bash', content, edit = true } = {}) {
     if (!Object.hasOwn(types, type) || document.querySelector('dialog[open]')) return;
     const tab = host()?.active();
     if (!tab) return;
     origin = tab;
     kind = type;
+    editAfterSave = edit;
     const request = ++openRequest;
     form.hidden = false;
     prefixForm.hidden = true;
@@ -171,6 +172,10 @@ export default function installDefinitions(app) {
     try {
       const result = await create(kind, { name: name.value.trim(), language: language.value.trim(), content: content.value, tab });
       dialog.close();
+      if (!editAfterSave) {
+        window.dispatchEvent(new Event('yhwh:bin-change'));
+        return;
+      }
       if (!host().tabs.includes(tab)) return;
       const separateTab = Boolean(tab.file || tab.worldRoot || tab.dirty || tab !== host().active());
       await host().openFile(result.path, tab, { edit: true, keepDirectory: true, newTab: separateTab });
@@ -201,6 +206,7 @@ export default function installDefinitions(app) {
   expose();
   window.addEventListener('yhwh:ready', expose, { once: true });
   const removers = [app.addCommand({ id: 'define-prefix', name: 'Set installation prefix', implementation: 'definitionFiles.openPrefix()', run: openPrefix })];
+  if (app.interface !== 'mobile') removers.push(app.addCommand({ id: 'write-shell-action', name: '#! · Write an action', run: () => open('bin', { edit: false }) }));
   for (const [type, { title, call: implementation }] of Object.entries(types)) {
     const id = `browse-prefix-${type}`, name = `Open $PREFIX/${type} in Files`;
     removers.push(app.addCommand({ id, name, implementation: `definitionFiles.browse(${JSON.stringify(type)})`, run: () => browse(type) }));

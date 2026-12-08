@@ -12,7 +12,7 @@ successful no-op. The source-level requirement also lives in `src/AGENTS.md`.
 Mobile documents remain ordinary files. Autosave defaults on, with explicit
 Save and Save as available. Concurrent file changes pause saving for review.
 Trash stores recoverable files in each storage location's `.Trash` directory.
-Files and the Initial share the same OS-granted directories and platform
+Files and sh share the same OS-granted directories and platform
 import/share interfaces. Native processes and Bash integration use the desktop.
 On Android, opening a saved document externally gives a system viewer
 read access to that file. If Android has no viewer, YHWH opens the share
@@ -45,11 +45,9 @@ On a signature mismatch, the target builds and opens YHWH Dev alongside the
 original installation. The two package IDs have separate workspaces. Set
 `YHWH_ANDROID_SIDE_BY_SIDE=1` to deploy directly to YHWH Dev.
 
-Open the Initial from logos, or use **Add name** and **Places** from the mobile menu.
-The same place and thing types are available on desktop. Enabled places are
-saved in app storage for Initial discovery. Files remain available through
-their normal folders. The Initial supports aliases, a typed prompt, and
-ordinary file commands. See [Initial](initial.md).
+Open **sh** for typed commands or **bin** for saved actions. **Add name** and
+**Places** are in the mobile menu. Enabled places are saved in app storage,
+and files remain available through their normal folders. See [Shell actions](initial.md).
 
 Mobile chat keeps local YHWH replies. For live Codex or Lord, open YHWH on
 your computer and use its terminal.

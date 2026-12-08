@@ -3,12 +3,12 @@ const topics = [
   ['c', 'Named directories', 'Type c followed by a place name in an empty tab. The cd button opens the same prompt. Tab completes keys from dirs and paths from CDPATH. Press Tab again for a slash and subdirectories. Enter changes the directory in Files and the tab shell.'],
   ['cd', 'Change the shell directory', 'Type cd and press Enter to return to your home directory. The Shell prompt runs cd through your shell and updates Files and the tab shell. Type cd - to return to the previous directory.'],
   ['/dev/llm', 'Agent sessions', 'Open /dev/llm to talk with an agent in the current workspace. Settings → llm controls the backend and its access on a Unix host. Android and iOS provide local workspace help. A restricted session enters Samuel automatically and addresses you as Dave.\n\nScholars believe the name arose from a defective spelling of אל עלם.'],
-  ['sh /dev/tty /dev/llm ted', 'Shell devices and tile editor', 'Open sh, then choose /dev/tty for the interactive shell or /dev/llm for an agent session. The shell prompt is also available from an empty tab or Ctrl+/. Choose ted in lost+found to edit command tiles.'],
+  ['sh bin #! /dev/tty /dev/llm', 'Shell and actions', 'Open sh to type a command, bin to see actions, or + to make one. On desktop, Big Shell runs commands in the tab’s shell. On mobile, the 𐤔 button draws gestures. Open /dev/llm for an agent session.'],
   ['clear Ctrl+L', 'Clear command output', 'Type clear or press Ctrl+L to clear the current tab’s output. Ctrl+L closes Files when the output is empty.'],
   ['/find', 'Find files', 'Type /find followed by part of a filename or path. Bare /find starts at the current directory. Select a result to open it.'],
   ['/grep', 'Search file contents', 'Type /grep and a regular expression in the shell prompt. Select a match to open the file at that line.'],
   ['@', 'Working bookmark', 'Type @ and a named place. Enter goes there and sets @. Type @ by itself and press Enter to return to your bookmark.'],
-  ['+', 'Shell aliases', 'Type + in an empty tab to add a Bash alias to ~/.rc, which links to ~/.global/etc/rc.'],
+  ['+', 'New shell action', 'Choose + to name and write an action. On mobile, you can also teach it a gesture.'],
   ['cp mv rm', 'File transfers', 'Right-click a row in Files. If it belongs to a multiselection, the menu acts on that selection. Choose cp to stage a copy or mv to stage a move. Browse to the destination, right-click the Files background, and choose the same command again. Confirm the destination for mv. Choosing the armed command in the source folder cancels it.\n\nChoose rm and confirm to send the selected items to Trash.'],
   ['bin lib etc', 'Prefix directories and pipes', `Choose ~/.global in the footer to find bin, lib, and etc in Files. Use Set installation prefix in /lib (Ctrl+P) to choose where new definitions go. To create files, use the Define actions in /lib or pipe text from the Shell prompt.
 

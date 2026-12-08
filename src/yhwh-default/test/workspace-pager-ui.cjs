@@ -24,9 +24,11 @@ async function verify() {
       args: [path.resolve(__dirname, '..'), '--disable-gpu', '--cwd', home], env });
     const page = await app.firstWindow();
     page.setDefaultTimeout(10000);
-    await page.waitForFunction(() => window.YHWH?.commands.has('workspace-shell'));
-    await page.evaluate(() => window.YHWH.run('focus-document'));
-    await page.getByRole('button', { name: 'Open workspace shell', exact: true }).click();
+    await page.waitForFunction(() => window.YHWH?.nameWorkspaceAction);
+    await page.evaluate(async () => {
+      await window.YHWH.run('focus-document');
+      await window.YHWH.run('slash-commands');
+    });
     const command = page.getByRole('combobox', { name: 'Workspace command' });
     const output = page.getByRole('region', { name: 'Standard output' });
     const hint = page.locator('.workspace-command-hint[role="status"]');

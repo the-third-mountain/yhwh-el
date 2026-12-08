@@ -33,7 +33,7 @@ async function verify(interfaceName) {
     await page.evaluate(() => window.YHWH.run('focus-files'));
     const list = page.getByRole('listbox', { name: 'Directory contents' });
     const row = filename => list.getByRole('option').filter({ hasText: filename });
-    const shell = page.locator('#documents .workspace-command-surface[data-docked]').getByRole('combobox', { name: 'Workspace command' });
+    const shell = page.locator('#documents .workspace-command-surface[data-docked]').getByRole('textbox', { name: 'Big Shell' });
     const view = page.getByRole('combobox', { name: 'Files view' });
     await view.selectOption('icons');
     assert.equal(await list.locator('.file-thumbnail').count(), 0);

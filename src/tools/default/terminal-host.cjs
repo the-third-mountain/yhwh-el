@@ -4,6 +4,8 @@ const pty = require('node-pty');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
+const { randomUUID } = require('node:crypto');
+const { stripVTControlCharacters } = require('node:util');
 const { quote, quoteFish } = require('../../lib/shell.cjs');
 const { loginShell, terminalShell } = require('../../lib/terminal-settings.cjs');
 const { hasTerminalTasks } = require('../../lib/terminal-activity.cjs');
@@ -21,6 +23,35 @@ function reportDirectory(session, cwd) {
   if (fromFiles) session.requestedDirectory = null;
   session.cwd = cwd;
   if (!session.pending || session.pending === cwd) send({ type: 'cwd', id: session.id, cwd, fromFiles });
+}
+
+function liveOutput(session, data, promptMarker) {
+  const job = session.liveCommand;
+  if (!job) return;
+  data = job.tail + data;
+  if (!job.started) {
+    const start = data.indexOf(job.marker);
+    if (start < 0) {
+      job.tail = data.slice(1 - job.marker.length);
+      return;
+    }
+    job.started = true;
+    data = data.slice(start + job.marker.length);
+  }
+  const end = data.search(promptMarker);
+  if (end >= 0) data = data.slice(0, end);
+  // The PTY can split a control sequence between data messages.
+  job.tail = data.match(/\x1b(?:\][^\x07\x1b]*\x1b?|\[[ -?]*)?$/)?.[0] || '';
+  data = data.slice(0, data.length - job.tail.length);
+  const clear = data.lastIndexOf('\x1b[2J');
+  const text = stripVTControlCharacters(clear < 0 ? data : data.slice(clear)).replace(/[\r\x07]/g, '');
+  if (text || clear >= 0) send({ type: 'workspace-live-output', id: session.id, transcript: job.transcript, data: text, clear: clear >= 0 });
+}
+
+function finishLiveCommand(session) {
+  if (!session.liveCommand) return;
+  send({ type: 'workspace-live-done', id: session.id, transcript: session.liveCommand.transcript });
+  session.liveCommand = undefined;
 }
 
 function start({ id, cwd, env = {}, program, terminal: native, allowExodus }) {
@@ -67,7 +98,7 @@ function start({ id, cwd, env = {}, program, terminal: native, allowExodus }) {
       environment.ZDOTDIR = temporary;
       args = ['-i'];
     } else if (name === 'fish') args = ['-i', '--init-command', 'source ' + quoteFish(etc('shell', 'fishrc'))];
-    else if (/powershell|pwsh/.test(name)) args = ['-NoLogo', '-NoExit', '-Command', 'function global:prompt { [Console]::Write("`e]7;file://localhost" + $PWD.Path + "`a`e]133;A`a"); "PS $($PWD)> " }'];
+    else if (/powershell|pwsh/.test(name)) args = ['-NoLogo', '-NoExit', '-Command', 'function global:prompt { $esc = [char]27; if ($PWD.Provider.Name -eq "FileSystem") { [Console]::Write("${esc}]7;" + ([Uri]$PWD.ProviderPath).AbsoluteUri + "`a") }; [Console]::Write("${esc}]133;A`a"); "PS $($PWD)> " }'];
     else if (/^(sh|dash|ash|ksh)$/.test(name)) {
       environment.YHWH_HOST_ENV = environment.ENV;
       environment.ENV = etc('shell', 'shrc');
@@ -92,9 +123,13 @@ function start({ id, cwd, env = {}, program, terminal: native, allowExodus }) {
     try { session.physicalCwd = fs.realpathSync(cwd); } catch {}
   }
   sessions.set(id, session);
+  const promptMarker = name === 'fish'
+    ? /\x1b\]133;(?:A\x07|B(?:\x07|\x1b\\))/
+    : /\x1b\]133;A\x07/;
   terminal.onData(data => {
     if (!session.exodus?.hidesOutput()) programEvent(program, { type: 'data', id, data });
     if (program) return;
+    liveOutput(session, data, promptMarker);
     session.tail = (session.tail + data).slice(-32768);
     // OSC can end with BEL or ST. Never consume a second OSC as part of cwd
     // when the user's normal prompt uses the other terminator (e.g. VTE).
@@ -118,15 +153,13 @@ function start({ id, cwd, env = {}, program, terminal: native, allowExodus }) {
         } catch {}
       } else reportDirectory(session, latest);
     }
-    const promptMarker = session.name === 'fish'
-      ? /\x1b\]133;(?:A\x07|B(?:\x07|\x1b\\))/
-      : /\x1b\]133;A\x07/;
     if (promptMarker.test(session.tail)) {
       session.promptSeen = true;
       session.ready = true;
       session.tail = '';
       session.requestedDirectory = null;
       session.exodus?.prompt();
+      finishLiveCommand(session);
       send({ type: 'prompt', id });
       flush(session);
     }
@@ -135,6 +168,10 @@ function start({ id, cwd, env = {}, program, terminal: native, allowExodus }) {
     session.exodus?.dispose();
     if (temporary) fs.rmSync(temporary, { recursive: true, force: true });
     sessions.delete(id);
+    finishLiveCommand(session);
+    for (const { transcript } of session.commands || []) {
+      if (transcript) send({ type: 'workspace-live-done', id, transcript, error: 'The shell closed before the command ran.' });
+    }
     programEvent(program, { type: 'exit', id, code: exitCode || (signal ? 128 + signal : 0) });
     if (disconnecting && !sessions.size) process.exit();
   });
@@ -184,15 +221,24 @@ function flush(session) {
     session.terminal.write('\x1b[277~');
   }
   if (!session.ready || !session.commands?.length) return;
-  const source = session.commands.shift();
+  const { source, transcript } = session.commands.shift();
   session.ready = false;
+  const nonce = transcript && `1337;yhwh-command=${randomUUID()}`;
+  if (nonce) session.liveCommand = { transcript, marker: `\x1b]${nonce}\x07`, tail: '' };
+  if (/powershell|pwsh/.test(session.name)) {
+    const encoded = Buffer.from(source).toString('base64');
+    const marker = nonce ? `[Console]::Write('' + [char]27 + ']${nonce}' + [char]7); ` : '';
+    session.terminal.write(`\x15 ${marker}Invoke-Expression ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${encoded}')))\r`);
+    return;
+  }
   const encoded = /[\x00-\x1f\x7f]/.test(source) &&
     Array.from(Buffer.from(source), byte => '\\0' + byte.toString(8).padStart(3, '0')).join('');
   const command = session.name === 'fish'
     ? encoded ? `eval (printf '%b' ${quoteFish(encoded)} | string collect -N)` : `eval ${quoteFish(source)}`
     : encoded ? `__yhwh_at; __yhwh_source=$(printf '%b.' ${quote(encoded)}); eval "\${__yhwh_source%.}"`
       : `__yhwh_at; eval ${quote(source)}`;
-  session.terminal.write(`\x15 ${command}\r`);
+  const marker = nonce ? `command printf '\\033]${nonce}\\007'; ` : '';
+  session.terminal.write(`\x15 ${marker}${command}\r`);
 }
 
 process.on('message', async message => {
@@ -225,12 +271,13 @@ process.on('message', async message => {
       flush(session);
     }
     if (message.type === 'run') {
-      if (!/^(bash|zsh|fish|sh|dash|ash|ksh)$/.test(session.name || '')) throw new Error('Use sh, Bash, Zsh, or Fish for Initial → Run in shell.');
-      (session.commands ||= []).push(message.source);
+      if (!/^(bash|zsh|fish|sh|dash|ash|ksh|powershell(?:\.exe)?|pwsh(?:\.exe)?)$/.test(session.name || '')) throw new Error('Choose a supported shell in Terminal settings.');
+      (session.commands ||= []).push(message);
       flush(session);
     }
   } catch (error) {
     programEvent(message.program, { type: 'error', id: message.id, message: error.message });
+    if (message.transcript) send({ type: 'workspace-live-done', id: message.id, transcript: message.transcript, error: error.message });
     if (message.type === 'start' && (message.program || message.terminal)) programEvent(message.program, { type: 'exit', id: message.id, code: 1 });
   }
 });

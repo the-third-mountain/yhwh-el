@@ -70,8 +70,8 @@ In a narrow pane, choose the mode from the current mode's menu. Shell tabs
 sit below the header. Use **+** to start a shell or **×** to close a shell.
 **Initial** opens the shared interpreter with a typed command prompt.
 `:initial` opens it from Files. It
-reads `~/.initialrc` and Logos in `~/bin`, and runs the same pipelines as the
-graphical Initial.
+reads `~/.initialrc` and scripts in `~/bin`, and runs the same app pipelines
+as mobile sh.
 PDFs can open in the system viewer or show selectable text through `pdftotext`.
 
 ## Video and pixel demos

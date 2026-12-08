@@ -99,7 +99,7 @@ exports.moves = async function ({ page, directory, artifacts, touch = false }) {
   async function drag(from, to, targetPosition) {
     if (!touch) return from.dragTo(to, { targetPosition });
     const a = await from.boundingBox(), b = await to.boundingBox();
-    const point = (box, position) => ({ x: box.x + (position?.x ?? box.width / 2), y: box.y + (position?.y ?? box.height / 2) });
+    const point = (box, position) => ({ x: box.x + (position?.x ?? box.width / 4), y: box.y + (position?.y ?? box.height / 2) });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point(a)] });
     await page.waitForFunction(() => document.querySelector('#file-list.dragging-files'));
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point(b, targetPosition)] });

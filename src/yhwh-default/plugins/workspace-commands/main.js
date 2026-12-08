@@ -166,6 +166,7 @@ export default function installWorkspaceCommands(app) {
   };
   const preview = app.workspaceCommandPreview;
   const streaming = app.workspaceCommandStreams || Boolean(preview);
+  const desktop = app.interface !== 'mobile' && !preview && app.workspaceCommandStreams;
   const dialog = element('dialog');
   dialog.id = 'workspace-commands';
   dialog.setAttribute('aria-label', 'Shell prompt');
@@ -181,13 +182,27 @@ export default function installWorkspaceCommands(app) {
   input.setAttribute('aria-autocomplete', 'list');
   input.setAttribute('aria-controls', 'workspace-command-results');
   input.setAttribute('aria-expanded', 'false');
+  const liveInput = element('textarea');
+  liveInput.rows = 1;
+  liveInput.hidden = true;
+  liveInput.spellcheck = false;
+  liveInput.autocomplete = 'off';
+  liveInput.setAttribute('aria-label', 'Big Shell');
+  liveInput.setAttribute('aria-controls', 'big-shell-completions');
+  liveInput.setAttribute('aria-autocomplete', 'list');
   const prompt = element('span');
   prompt.className = 'workspace-command-prompt';
   prompt.setAttribute('aria-hidden', 'true');
   const header = element('div');
   header.className = 'workspace-command-input';
-  header.append(prompt, input);
+  header.append(prompt, input, liveInput);
   const palette = { ...results('workspace-command-results'), input };
+  const livePalette = { ...results('big-shell-completions'), input: liveInput };
+  livePalette.choose = item => {
+    liveInput.value = item.source;
+    populate(livePalette, []);
+    liveInput.focus({ preventScroll: true });
+  };
   const output = element('div');
   output.className = 'workspace-command-output';
   output.setAttribute('role', 'region');
@@ -237,7 +252,7 @@ export default function installWorkspaceCommands(app) {
     } catch (error) { hint.textContent = error.message.replace(/^Error invoking remote method '[^']+': Error: /, ''); }
     finally { submit.disabled = false; }
   };
-  surface.append(header, palette.list, output, aliasForm, hint);
+  surface.append(header, palette.list, livePalette.list, output, aliasForm, hint);
   dialog.append(surface);
 
   const popup = element('div');
@@ -252,17 +267,22 @@ export default function installWorkspaceCommands(app) {
     #workspace-commands, .wiki-file-suggestions { color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 11px; box-shadow: 0 10px 28px #0004; }
     #workspace-commands { width: min(680px, calc(100vw - 24px)); max-height: min(72vh, 650px); overflow: hidden; padding: 0; margin-top: var(--command-top, 68px); }
     #workspace-commands::backdrop { background: transparent; }
+    #workspace-commands[data-live] { width: calc(100vw - 24px); background: transparent; border-color: transparent; box-shadow: none; }
     .workspace-command-surface { display: flex; min-height: 0; flex-direction: column; padding: 6px 12px; position: relative; overflow: hidden; }
     .workspace-command-surface[data-docked] { position: absolute; inset: 0; z-index: 1; background: transparent; padding: 8px clamp(12px, 3vw, 40px); }
     .workspace-command-input { display: flex; align-items: baseline; gap: .45em; padding: 5px 0; font: 1.1rem/1.2 ui-monospace, monospace; }
     .workspace-command-prompt { max-width: 58%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--purple); }
     .workspace-command-input input { width: 0; flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); padding: .45em 0; font: inherit; }
     .workspace-command-input input:focus { outline: 0; }
+    .workspace-command-input textarea { width: 100%; min-height: 1.5em; max-height: 35vh; field-sizing: content; resize: none; border: 0; outline: 0; padding: .22em 0; background: transparent; color: var(--text); font: inherit; }
+    .workspace-command-surface[data-live] .workspace-command-input { font-size: clamp(1.75rem, 4vw, 3.25rem); }
+    .workspace-command-surface[data-live] .workspace-command-prompt { display: none; }
+    .workspace-command-surface[data-live] .workspace-command-output pre { font-size: clamp(1rem, 2vw, 1.5rem); }
     .workspace-command-surface[data-docked] .workspace-command-input { font-size: clamp(1.75rem, 4vw, 3.25rem); }
     .workspace-command-surface[data-authenticating] > :not(.workspace-command-password) { display: none; }
     .workspace-command-password label { flex: none; }
     .workspace-command-surface[data-docked] .workspace-command-prompt { display: none; }
-    .workspace-command-surface[data-docked] input[data-cursor='block'] { caret-shape: block; }
+    .workspace-command-surface[data-docked] [data-cursor='block'] { caret-shape: block; }
     .workspace-command-surface[data-docked] input[role='combobox'] { padding-block: .22em; }
     .workspace-matches { display: grid; align-content: start; gap: 2px; max-height: min(42vh, 355px); overflow-y: auto; margin-block: 6px; }
     .workspace-matches:empty { display: none; }
@@ -329,7 +349,9 @@ export default function installWorkspaceCommands(app) {
   document.querySelector('.ribbon [data-command="toggle-files"]')?.after(directoryButton);
   let original, originalWorkspaceShell, originalNameAction, command, workspaceShell, tab, promptAgent, locationPromise, linkContext, passwordPrompt;
   const transcripts = new Map(), catalogs = new WeakMap();
-  const visible = () => !!tab && (dialog.open || (!tab.file && !tab.initialView && tab.focusView === 'document'
+  const liveTabs = new Map(), liveCommands = new Map(), liveNames = new WeakMap();
+  const isLive = () => surface.hasAttribute('data-live');
+  const visible = () => !!tab && (dialog.open || ((isLive() || !tab.file) && !tab.initialView && tab.focusView === 'document'
     && surface.parentElement === tab.document));
 
   function cancel(surface) {
@@ -363,9 +385,10 @@ export default function installWorkspaceCommands(app) {
     originalNameAction = host().nameWorkspaceAction;
     host().nameWorkspaceAction = nameWorkspaceAction;
     host().requestWorkspacePassword = requestWorkspacePassword;
+    if (desktop) host().workspaceShellInput = source => open(source, true);
     command = { id: 'slash-commands', name: 'Shell prompt', run: open };
     app.addCommand(command);
-    workspaceShell = { id: 'workspace-shell', name: 'Open workspace shell', run: openWorkspaceShell };
+    workspaceShell = { id: 'workspace-shell', name: 'Open workspace shell', run: () => openWorkspaceShell() };
     app.addCommand(workspaceShell);
     const badge = document.querySelector('.eternal-actions [data-command="slash-commands"] kbd');
     if (badge?.textContent === '/') badge.textContent = 'Ctrl+/';
@@ -855,7 +878,18 @@ export default function installWorkspaceCommands(app) {
   }
 
   function receive(message) {
-    if (message.type === 'workspace-stdout') {
+    if (message.type === 'workspace-live-output') {
+      const job = liveCommands.get(message.transcript);
+      if (!job) return;
+      if (message.clear) job.transcript.replaceChildren();
+      appendOutput(job, 'stdout', message.data);
+      if (tab?.id === job.tabId && isLive() && visible()) setOutput(job.transcript.firstChild ? job : null);
+    } else if (message.type === 'workspace-live-done') {
+      const job = liveCommands.get(message.transcript);
+      if (!job) return;
+      liveCommands.delete(message.transcript);
+      if (tab?.id === job.tabId && isLive() && visible()) hint.textContent = message.error || '';
+    } else if (message.type === 'workspace-stdout') {
       const job = [...transcripts.values()].find(job => job.id === message.id);
       if (job) appendOutput(job, message.stream, message.data);
     } else if (message.type === 'workspace-matches' && message.id === palette.request && palette.progress && visible()) {
@@ -869,10 +903,15 @@ export default function installWorkspaceCommands(app) {
 
   function setInput(value) { input.value = value; input.focus(); refresh(); }
 
-  async function openWorkspaceShell() {
+  async function openWorkspaceShell({ legacy = false } = {}) {
     const workspace = host(), current = workspace?.active();
     if (!current) return;
-    if (visible() && current === tab && surface.hasAttribute('data-docked')) { input.focus(); return; }
+    if (desktop && !legacy) {
+      if (visible() && current === tab && isLive()) liveInput.focus({ preventScroll: true });
+      else open(liveTabs.get(current.id)?.draft || '', true);
+      return;
+    }
+    if (visible() && current === tab && !isLive() && surface.hasAttribute('data-docked')) { input.focus(); return; }
     if (current.file || current.initialView || current.focusView !== 'document'
         || workspace.workspaceClearMode?.(current) === 'app') await workspace.newTab(current.cwd);
     await workspace.run('focus-editor');
@@ -880,7 +919,7 @@ export default function installWorkspaceCommands(app) {
   }
 
   async function requestWorkspacePassword({ submit, cancel }) {
-    await openWorkspaceShell();
+    await openWorkspaceShell({ legacy: true });
     if (!tab || !visible() || !surface.hasAttribute('data-docked')) throw new Error('Could not open the workspace shell.');
     const form = element('form');
     form.className = 'workspace-command-input workspace-command-password';
@@ -942,18 +981,27 @@ export default function installWorkspaceCommands(app) {
     ], { duration: 450, easing: 'ease-out' });
   }
 
-  function open(value = '/') {
+  function open(value = '/', live = false) {
     if (typeof value !== 'string') value = '/';
     const current = host()?.active();
     if (!current) return;
-    if (visible() && tab === current) return setInput(value);
+    if (visible() && tab === current && live === isLive()) {
+      if (live) setLiveInput(value);
+      else setInput(value);
+      return;
+    }
+    if (tab) closeSurface({ restore: false });
     if (document.querySelector('dialog[open]')) return;
     hideLinks();
     tab = current;
     promptAgent = document.activeElement?.closest('#eternal-sessions') ? currentAgent() : undefined;
     locationPromise = undefined;
-    const docked = !tab.file && !tab.initialView && tab.focusView === 'document' && tab.document.getClientRects().length > 0;
+    const docked = (live || !tab.file) && !tab.initialView && tab.focusView === 'document' && tab.document.getClientRects().length > 0;
     surface.toggleAttribute('data-docked', docked);
+    surface.toggleAttribute('data-live', live);
+    dialog.toggleAttribute('data-live', live);
+    input.hidden = live;
+    liveInput.hidden = !live;
     if (docked) {
       tab.document.setAttribute('data-welcome-dismissed', '');
       tab.document.querySelector(':scope > .welcome')?.setAttribute('inert', '');
@@ -965,23 +1013,78 @@ export default function installWorkspaceCommands(app) {
       dialog.append(surface);
       dialog.showModal();
     }
-    setInput(value);
+    if (live) setLiveInput(value);
+    else setInput(value);
     mist();
   }
 
   function closeSurface({ restore = true } = {}) {
     if (!tab) return;
-    const current = tab;
+    const current = tab, live = isLive();
+    if (live) liveTab(current).draft = liveInput.value;
     tab = undefined;
     passwordPrompt?.cancel();
     promptAgent = undefined;
     aliasMode(false);
     cancel(palette);
+    populate(livePalette, []);
     if (dialog.open) dialog.close();
     else if (surface.parentElement === current.document) {
       dialog.append(surface);
-      if (restore && current === host()?.active()) current.document.focus({ preventScroll: true });
+      if (restore && current === host()?.active()) {
+        const target = live && (current.editor?.contentDOM || current.viewer?.root || current.document.querySelector('.reading-view'));
+        (target || current.document).focus({ preventScroll: true });
+      }
     }
+  }
+
+  function liveTab(current) {
+    let job = liveTabs.get(current.id);
+    if (!job) {
+      job = { tabId: current.id, transcript: element('pre'), follow: true };
+      liveTabs.set(current.id, job);
+    }
+    return job;
+  }
+
+  function setLiveInput(value) {
+    const job = liveTab(tab);
+    liveInput.value = value;
+    liveInput.dataset.cursor = tab.config.values.workspace_shell_cursor || 'ibeam';
+    aliasForm.hidden = true;
+    populate(palette, []);
+    populate(livePalette, []);
+    setOutput(job.transcript.firstChild ? job : null);
+    hint.textContent = '';
+    liveInput.focus({ preventScroll: true });
+  }
+
+  async function submitLiveCommand() {
+    const source = liveInput.value;
+    const current = tab, job = liveTab(current), transcript = crypto.randomUUID();
+    setLiveInput('');
+    job.draft = '';
+    liveCommands.set(transcript, job);
+    try {
+      await app.ensureTerminal(current);
+      job.terminal = await call('terminal:run', current.id, source, undefined, undefined, transcript);
+    } catch (error) {
+      liveCommands.delete(transcript);
+      if (current === tab && isLive() && visible()) hint.textContent = error.message;
+    }
+  }
+
+  async function suggestLiveActions() {
+    const source = liveInput.value, current = tab;
+    const word = source.match(/^([ \t]*)([\w.-]+)$/);
+    populate(livePalette, []);
+    if (!word || !current) return;
+    if (!liveNames.has(current)) liveNames.set(current, call('shell:prefix', current.id, 'commands').catch(() => []));
+    const names = await liveNames.get(current);
+    if (current !== tab || source !== liveInput.value || !isLive() || !visible()) return;
+    const prefix = word[2];
+    populate(livePalette, [...new Set(names)].filter(name => name !== prefix && name.startsWith(prefix)).slice(0, 8)
+      .map(name => ({ label: name, source: word[1] + name + ' ' })));
   }
 
   async function chooseCommand(item) {
@@ -1173,7 +1276,38 @@ export default function installWorkspaceCommands(app) {
     if (!await clear?.(current)) return;
     clearOutput(current);
     if (tab === current) closeSurface({ restore: false });
-    if (host()?.active() === current) open('');
+    if (host()?.active() === current) open('', desktop);
+  }
+
+  function liveKeys(event) {
+    if (event.isComposing || event.altKey || event.metaKey) return;
+    const job = liveTab(tab);
+    if (event.ctrlKey && !event.shiftKey && event.key.toLowerCase() === 'c' && job.terminal
+        && liveInput.selectionStart === liveInput.selectionEnd && window.getSelection()?.isCollapsed
+        && [...liveCommands.values()].includes(job)) {
+      window.yhwh.terminal('write', { id: job.terminal, data: '\x03' });
+    } else if (event.ctrlKey && !event.shiftKey && event.key.toLowerCase() === 'l') {
+      if (!job.transcript.firstChild) {
+        const current = tab;
+        void host().run('toggle-files').then(() => {
+          if (tab === current && visible() && isLive()) liveInput.focus({ preventScroll: true });
+        });
+      } else {
+        job.transcript.replaceChildren();
+        setOutput(null);
+      }
+    } else if (event.ctrlKey || event.shiftKey) return;
+    else if (event.key === 'Escape') closeSurface();
+    else if (event.target === liveInput && event.key === 'Enter') void submitLiveCommand();
+    else if (event.target === liveInput && navigateKeys(event, livePalette)) return;
+    else if (event.target === liveInput && event.key === 'ArrowDown' && !liveInput.value && surface.hasAttribute('data-docked')) {
+      const files = document.querySelector('#file-list');
+      if (!files?.getClientRects().length) return;
+      files.focus({ preventScroll: true });
+      host().run('move-down');
+    } else return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
   }
 
   function keys(event) {
@@ -1185,6 +1319,7 @@ export default function installWorkspaceCommands(app) {
       }
       return;
     }
+    if (tab && isLive() && (event.target === liveInput || output.contains(event.target))) return liveKeys(event);
     const job = transcripts.get(tab?.id);
     const interrupt = event.ctrlKey && !event.shiftKey && event.key.toLowerCase() === 'c'
       && window.getSelection()?.isCollapsed && (event.target !== input || input.selectionStart === input.selectionEnd);
@@ -1346,33 +1481,43 @@ export default function installWorkspaceCommands(app) {
     if (event.key === ' ' && target.closest?.('button, a, summary, [role="button"]')) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    open(event.key);
+    open(event.key, desktop && !agentPrompt);
   }
 
   input.addEventListener('input', refresh);
+  liveInput.addEventListener('input', suggestLiveActions);
   dialog.addEventListener('click', event => { if (event.target === dialog) closeSurface(); });
   dialog.addEventListener('close', () => { if (!dialog.open && surface.parentElement === dialog) closeSurface(); });
   const outsideLinks = event => { if (!popup.hidden && !popup.contains(event.target)) hideLinks(); };
   window.addEventListener('keydown', keys, true);
   window.addEventListener('scroll', outsideLinks, true);
   window.addEventListener('resize', hideLinks);
+  const clearLiveNames = () => liveNames.delete(host()?.active());
+  window.addEventListener('yhwh:bin-change', clearLiveNames);
   const stops = [window.yhwh.on('terminal', receive), app.on('change', () => queueMicrotask(updateLinks)),
     ...['tab', 'focus', 'open', 'view', 'close'].map(name => app.on(name, () => {
       hideLinks();
       if (tab && (tab !== host()?.active() || !visible())) closeSurface({ restore: false });
-      if (name === 'close') for (const id of transcripts.keys()) {
-        if (!host()?.tabs.some(tab => tab.id === id)) transcripts.delete(id);
+      if (name === 'close') {
+        const activeIds = new Set(host()?.tabs.map(tab => tab.id));
+        for (const id of transcripts.keys()) if (!activeIds.has(id)) transcripts.delete(id);
+        for (const id of liveTabs.keys()) if (!activeIds.has(id)) liveTabs.delete(id);
+        for (const [id, job] of liveCommands) if (!activeIds.has(job.tabId)) liveCommands.delete(id);
       }
     })),
     app.on('shell-commands', current => {
       catalogs.delete(current);
-      if (current === tab && visible() && /^(?:c\s|\/cd\s|@)/.test(input.value.trimStart())) {
+      liveNames.delete(current);
+      if (current === tab && !isLive() && visible() && /^(?:c\s|\/cd\s|@)/.test(input.value.trimStart())) {
         locationPromise = undefined;
         refresh();
       }
     }),
     app.on('navigate', state => {
-      if (visible() && tab.id === state.id) { locationPromise = undefined; refresh(); }
+      if (visible() && tab.id === state.id) {
+        liveNames.delete(tab);
+        if (!isLive()) { locationPromise = undefined; refresh(); }
+      }
     }),
   ];
   if (host()) register();
@@ -1398,10 +1543,12 @@ export default function installWorkspaceCommands(app) {
       else delete host().nameWorkspaceAction;
     }
     if (host()?.requestWorkspacePassword === requestWorkspacePassword) delete host().requestWorkspacePassword;
+    if (desktop) delete host()?.workspaceShellInput;
     window.removeEventListener('yhwh:ready', register);
     window.removeEventListener('keydown', keys, true);
     window.removeEventListener('scroll', outsideLinks, true);
     window.removeEventListener('resize', hideLinks);
+    window.removeEventListener('yhwh:bin-change', clearLiveNames);
     dialog.remove();
     popup.remove();
     directoryButton.remove();

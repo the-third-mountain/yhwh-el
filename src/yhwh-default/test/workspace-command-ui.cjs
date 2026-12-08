@@ -54,6 +54,8 @@ sl() {
     assert.match(await device.evaluate(button => getComputedStyle(button).fontFamily), /monospace/);
     const run = name => page.evaluate(name => window.YHWH.run(name), name);
     const command = page.getByRole('combobox', { name: 'Workspace command' });
+    const bigShell = page.getByRole('textbox', { name: 'Big Shell' });
+    const openPalette = async source => { await run('slash-commands'); await command.fill(source); };
     const output = page.getByRole('region', { name: 'Standard output' });
     const dock = page.locator('#documents .workspace-command-surface[data-docked]');
     const documentPane = page.locator('#documents > .document-content:visible');
@@ -63,7 +65,7 @@ sl() {
     assert.match(await welcome.innerText(), welcomeText);
     await artwork.waitFor();
     await run('workspace-shell');
-    await command.press('Escape');
+    await bigShell.press('Escape');
     await dock.waitFor({ state: 'hidden' });
     await welcome.waitFor({ state: 'hidden', timeout: 2000 });
     await artwork.waitFor();
@@ -249,12 +251,12 @@ sl() {
     await sh.click();
     await dock.waitFor();
     assert.equal(await dock.locator('.workspace-command-prompt').isVisible(), false);
-    assert.equal(await command.getAttribute('data-cursor'), 'block');
-    assert.equal(await command.evaluate(element => getComputedStyle(element).getPropertyValue('caret-shape')), 'block');
-    assert.equal(await command.getAttribute('placeholder'), null);
+    assert.equal(await bigShell.getAttribute('data-cursor'), 'block');
+    assert.equal(await bigShell.evaluate(element => getComputedStyle(element).getPropertyValue('caret-shape')), 'block');
+    assert.equal(await bigShell.getAttribute('placeholder'), null);
     assert.equal(await dock.getByRole('button', { name: 'Close shell prompt' }).count(), 0);
     assert.equal(await page.locator('#terminal-panel').isVisible(), false);
-    await command.press('Escape');
+    await bigShell.press('Escape');
 
     await rail.getByRole('button', { name: 'Manuals' }).click();
     const manualDialog = page.getByRole('dialog', { name: 'Manuals' });
@@ -273,8 +275,7 @@ sl() {
     await localManual.click();
     await manualDialog.getByText('Local manual fixture', { exact: false }).waitFor();
     await manualDialog.getByRole('button', { name: 'Close manuals' }).click();
-    await sh.click();
-    await command.fill('man /dev/llm');
+    await openPalette('man /dev/llm');
     await command.press('Enter');
     await manualDialog.getByText('Scholars believe the name arose from a defective spelling of אל עלם.', { exact: false }).waitFor();
     await manualDialog.getByRole('button', { name: 'Close manuals' }).click();
@@ -282,7 +283,7 @@ sl() {
     const cd = page.locator('.ribbon').getByRole('button', { name: 'Change directory' });
     assert.equal(await cd.evaluate(button => button.previousElementSibling.dataset.command), 'toggle-files');
     await page.evaluate(() => window.YHWH.run('focus-document'));
-    await page.keyboard.type('clear');
+    await openPalette('clear');
     await command.press('Enter');
     await command.press('Escape');
     if (await page.locator('#files').isVisible()) await page.evaluate(() => window.YHWH.run('toggle-files'));
@@ -294,7 +295,7 @@ sl() {
         return animate(...args);
       };
     });
-    await page.keyboard.type('ls');
+    await openPalette('ls');
     await command.press('Enter');
     await page.locator('#files[data-pulses="1"]').waitFor();
     assert.equal(await command.evaluate(input => input === document.activeElement && input.value === ''), true);
@@ -378,7 +379,7 @@ sl() {
     await page.waitForFunction(directory => window.YHWH.active().cwd === directory, reached);
     await page.evaluate(dir => window.YHWH.navigate(dir), working);
     await command.press('Escape');
-    await page.keyboard.type('cd ');
+    await openPalette('cd ');
     await command.press('Tab');
     await dock.getByRole('option', { name: /^plain-project / }).waitFor();
     await dock.getByRole('option', { name: /^from-cdpath / }).waitFor();
@@ -399,7 +400,7 @@ sl() {
       const names = await window.yhwh.call('shell:prefix', window.YHWH.active().id, 'locations');
       return Object.hasOwn(names, 'life');
     });
-    await page.keyboard.press('c');
+    await openPalette('c');
     await dock.waitFor();
     await command.pressSequentially(' lif');
     assert.equal(await dock.getByRole('option').count(), 0);
@@ -461,7 +462,7 @@ sl() {
     await page.evaluate(dir => window.YHWH.navigate(dir), working);
     await page.evaluate(() => window.YHWH.run('focus-document'));
 
-    await page.keyboard.press('g');
+    await openPalette('g');
     await dock.waitFor();
     assert.equal(await command.inputValue(), 'g');
     assert.equal(await dock.locator('.workspace-command-hint').textContent(), '');
@@ -545,7 +546,7 @@ sl() {
     await page.waitForFunction(dir => window.YHWH.active().cwd === dir, place);
 
     await command.press('Escape');
-    await page.keyboard.press('Shift+Equal');
+    await openPalette('+');
     await page.getByRole('textbox', { name: 'Name', exact: true }).fill('quick-hello');
     await page.getByLabel('Shell command', { exact: true }).fill("printf '%s\\n' 'from my alias'");
     await page.getByRole('button', { name: 'Save alias', exact: true }).click();
@@ -582,9 +583,8 @@ sl() {
     await dropdown.waitFor({ state: 'hidden' });
     assert.equal(await page.evaluate(() => window.YHWH.active().file.name), 'command-fixture.txt');
     await sh.click();
-    await dock.waitFor();
-    assert.equal(await page.evaluate(() => window.YHWH.active().file), null);
-    assert.equal(await page.evaluate(note => window.YHWH.tabs.some(tab => tab.file?.path === note), note), true);
+    await bigShell.waitFor();
+    assert.equal(await page.evaluate(() => window.YHWH.active().file.name), 'command-fixture.txt');
     console.log(`✓ ${interfaceName}: app actions, c completion and shell cwd, paging, /find defaults, @ places, aliases, and streaming output`);
   } finally {
     if (app) await app.evaluate(({ app }) => app.exit()).catch(() => {});

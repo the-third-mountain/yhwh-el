@@ -17,7 +17,7 @@
   },
   {
     "title": "PATH and command lookup",
-    "description": "PATH is the ordered list of directories the shell searches for commands. The first matching executable wins. The Initial has its own command lookup for tiles and Logos. Terminal shows your Unix shell’s PATH.",
+    "description": "PATH is the ordered list of directories the shell searches for commands. The first matching executable wins. Mobile sh looks for commands in the app workspace. Terminal shows your Unix shell’s PATH.",
     "example": "echo \"$PATH\"",
     "initial": true,
     "agent": "Tell me which ls runs on this machine and which PATH entry finds it."

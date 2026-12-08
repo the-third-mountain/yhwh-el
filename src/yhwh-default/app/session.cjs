@@ -342,13 +342,15 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     const { cwd: directory, worldRoot, worldName } = focus;
     const config = await configFor(directory);
     const cwd = await worlds.physical({ cwd: directory, worldRoot, worldName });
+    const definitions = await readDefinitionPrefix().catch(() => userPrefix());
+    const searchPath = shellPath(config.environment.PATH).split(path.delimiter);
     const env = {
       ...config.environment, YHWH_USER_PREFIX: userPrefix(), YHWH_TAB: focus.id,
       YHWH_WINDOW: windowSession?.id, YHWH_TAB_ANCHOR: focus.anchor.filename,
       YHWH_CWAT: await tabAnchor.read(focus.anchor.filename), YHWH_ROOT: path.parse(cwd).root,
       YHWH_INTERFACE: interfaceName, YHWH_THREE_DATA_DIR: three ? profile : '',
       YHWH_EXTERNAL_TAB_ANCHOR: external ? focus.anchor.filename : '',
-      PATH: shellPath(config.environment.PATH),
+      PATH: [...new Set([...searchPath, path.join(definitions, 'bin')])].join(path.delimiter),
     };
     return { cwd, directory, config, env };
   }
@@ -697,12 +699,16 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       if (action === 'change') return changeLoginShell(request);
       throw new Error('Unknown Terminal setting.');
     });
-    handle('terminal:run', async (id, source, capture, screen) => {
+    handle('terminal:run', async (id, source, capture, screen, transcript) => {
       const focus = focuses.get(id);
-      if (typeof source !== 'string' || !source.trim() || source.includes('\0') || Buffer.byteLength(source) > 16000) throw new Error('Enter a shell command up to 16 KB.');
-      if (capture !== undefined && focus) return runWorkspaceCommand(focus, capture, source, screen);
+      if (capture != null && focus) {
+        if (typeof source !== 'string' || !source.trim() || source.includes('\0') || Buffer.byteLength(source) > 16000) throw new Error('Enter a shell command up to 16 KB.');
+        return runWorkspaceCommand(focus, capture, source, screen);
+      }
       if (!focus?.terminalId) throw new Error('Open this tab’s shell first.');
-      sendTerminal({ type: 'run', id: focus.terminalId, source });
+      if (typeof source !== 'string') throw new TypeError('Shell input must be text.');
+      sendTerminal({ type: 'run', id: focus.terminalId, source, transcript });
+      return focus.terminalId;
     });
     handle('world:enter', async (id, name) => {
       const focus = focuses.get(id);

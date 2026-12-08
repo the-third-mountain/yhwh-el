@@ -23,7 +23,7 @@ export function mountUnixBasics(parent, { practice, canPractice = () => true, ru
     add(lesson, 'p', 'Ask /dev/llm “' + topic.agent + '”');
     const actions = add(lesson, 'div');
     actions.className = 'shell-settings-actions';
-    if (topic.initial && practice && canPractice(topic)) button(actions, 'Try in Initial', () => practice(topic.example));
+    if (topic.initial && practice && canPractice(topic)) button(actions, 'Try in sh', () => practice(topic.example));
     if (topic.example && runTerminal) button(actions, 'Run in Terminal', () => runTerminal(topic.example));
     if (!topic.example && terminalSettings) button(actions, 'Terminal settings', terminalSettings);
   }

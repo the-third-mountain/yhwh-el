@@ -1034,13 +1034,12 @@ process.stdin.on('data', chunk => {
     await page.keyboard.press('Alt+Shift+k');
     const resizedHeight = await terminalHeight();
     assert.ok(resizedHeight > originalHeight);
-    await page.getByRole('button', { name: 'lost+found', exact: true }).click();
-    await page.getByRole('menu', { name: 'lost+found', exact: true }).getByRole('menuitem', { name: 'ted', exact: true }).click();
-    const tileEditor = page.getByRole('dialog', { name: 'ted · Tile editor' });
-    await tileEditor.locator('.initial-workbench').waitFor();
+    await page.getByRole('navigation', { name: 'Shell tools' }).getByRole('button', { name: 'bin', exact: true }).click();
+    const bin = page.locator('#dialog');
+    await bin.getByRole('heading', { name: 'Find names in bin' }).waitFor();
     assert.equal(await terminalHeight(), resizedHeight);
     assert.equal(await selector.inputValue(), 'eternal');
-    await tileEditor.getByRole('button', { name: 'Close tile editor' }).click();
+    await bin.getByRole('button', { name: 'Close dialog' }).click();
     await selector.selectOption('terminal');
     await page.locator('#terminals').waitFor();
     assert.equal(await terminalHeight(), resizedHeight);

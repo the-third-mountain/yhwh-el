@@ -16,7 +16,6 @@
   "terminal": "false",
   "workspace_shell_cursor": "ibeam",
   "shell_first": "false",
-  "initial_hints": "true",
   "backend_agent": "codex",
   "backend_permissions": "yolo",
   "backend_reasoning": "maximum",

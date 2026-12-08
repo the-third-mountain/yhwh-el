@@ -1,4 +1,4 @@
-// The Initial's in-app commands. The desktop PTY is exposed separately.
+// In-app actions. The desktop PTY is exposed separately.
 export const alphabets = {
   Latin: [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(letter => [letter, letter.toLowerCase()]),
   Greek: [...'ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ'].map((letter, i) => [letter, 'alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega'.split(' ')[i]]),
@@ -9,13 +9,17 @@ export const transliteration = glyph => Object.values(alphabets).flat().find(([l
 export const quote = value => "'" + String(value).replaceAll("'", "'\\''") + "'";
 export const asText = value => value?.kind === 'entries' ? value.entries.map(entry => entry.path).join('\n') : value?.text || '';
 const text = value => ({ kind: 'text', text: String(value ?? '') });
-const nameOK = name => typeof name === 'string' && name.length > 0 && name.length < 100 && !/[\s/\\\0|;<>$'"#]/u.test(name);
+export const nameOK = name => typeof name === 'string' && name.length > 0 && name.length < 100 && !/[\s/\\\0|;<>$'"#]/u.test(name);
+export const gestureId = /^\.gesture-([1-9]\d*)$/;
 export const atomics = [
   ['pwd', 'Where am I?', 'pwd', 'Print the current folder.'],
   ['cwat', 'Current @', 'cwat [folder]', 'Print @, or assign a new directory to it.'],
   ['getat', 'Print tab anchor', 'getat', 'Print the directory assigned to @ in this tab.'],
   ['setat', 'Set tab anchor', 'setat [folder]', 'Assign a directory to @ in this tab. Omit the folder to use the current directory.'],
   ['ls', 'List files', 'ls [folder]', 'Produce a fixed list of files. Pipe to view to browse it.'],
+  ['find', 'Find files', 'find [folder]', 'Walk a folder and its subfolders.'],
+  ['icon', 'Icon view', 'find | grep mp4 | icon', 'Show files as icons.'],
+  ['list', 'List view', 'ls | list', 'Show files as a list.'],
   ['cd', 'Change folder', 'cd [folder]', 'Go to a folder; no argument returns home.'],
   ['mkdir', 'New folder', 'mkdir name', 'Create a folder without replacing anything.'],
   ['touch', 'New file', 'touch name', 'Create an empty file if it does not exist.'],
@@ -121,12 +125,61 @@ export function createInitial(host) {
   const rcPath = `${shellHome}/.initialrc`, bin = `${shellHome}/bin`;
   const requireRun = action => { throw new Error(`Use Run to ${action}.`); };
   const maybeRead = async path => { try { return await host.read(path); } catch (error) { if (/ENOENT|not found|does not exist/i.test(error.message)) return null; throw error; } };
+  async function* walk(folder) {
+    const folders = [folder];
+    while (folders.length) {
+      for (const entry of await host.list(folders.pop())) {
+        yield entry;
+        if (entry.directory && !entry.symlink) folders.push(entry.path);
+      }
+    }
+  }
+  async function collect(value) {
+    if (value.kind !== 'entry-stream') return value;
+    const entries = [];
+    for await (const entry of value.stream) entries.push(entry);
+    return { kind: 'entries', entries };
+  }
+  async function* matching(stream, term) {
+    for await (const entry of stream) if (entry.path.toLocaleLowerCase().includes(term)) yield entry;
+  }
+  async function transfer(name, args, rawArgs, resolve) {
+    const target = resolve(args.at(-1));
+    let targetIsFolder = false;
+    try {
+      targetIsFolder = (await host.stat(target)).directory;
+    } catch (error) {
+      if (!/ENOENT|not found|does not exist/i.test(error.message)) throw error;
+    }
+    const sources = [];
+    for (const [index, arg] of args.slice(0, -1).entries()) {
+      const slash = arg.lastIndexOf('/');
+      const basename = arg.slice(slash + 1);
+      if (!basename.includes('*') || /['"\\]/.test(rawArgs[index] || '')) {
+        sources.push(resolve(arg));
+        continue;
+      }
+      const folder = resolve(slash < 0 ? '.' : arg.slice(0, slash) || '/');
+      const literalPattern = part => part.replace(/[|\\{}()[\]^$+?.]/g, '\\$&');
+      const pattern = new RegExp('^' + basename.split('*').map(literalPattern).join('.*') + '$', 'u');
+      const matches = (await host.list(folder)).filter(entry =>
+        (basename.startsWith('.') || !entry.name.startsWith('.')) && pattern.test(entry.name));
+      if (!matches.length) throw new Error(`No files match ${arg}.`);
+      sources.push(...matches.map(entry => entry.path));
+    }
+    if (sources.length > 1 && !targetIsFolder) throw new Error('Choose a folder for multiple files.');
+    for (const source of sources) {
+      const destination = targetIsFolder ? target.replace(/\/$/, '') + '/' + source.split('/').at(-1) : target;
+      await host[name==='cp'?'copy':'move'](source, destination);
+    }
+    return text(target);
+  }
   async function reload() {
     const rc = await maybeRead(rcPath);
     aliases = parseRC(rc?.content ?? defaultRC); rcVersion = rc?.modified;
     try {
       const entries = await (host.listWords ? host.listWords() : host.list(bin));
-      words = entries.filter(entry => !entry.directory && !entry.name.startsWith('.'));
+      words = entries.filter(entry => !entry.directory && (!entry.name.startsWith('.') || gestureId.test(entry.name)));
     }
     catch (error) { if (!/ENOENT|not found|does not exist/i.test(error.message)) throw error; words = []; }
     initialized = true;
@@ -217,7 +270,7 @@ export function createInitial(host) {
       let input=incoming;
       for (const stage of chain) {
         if (--context.budget.remaining < 0) throw new Error('This Logos ran more than 200 commands. Check for a loop.');
-        let outputPath, append=false; const argv=[];
+        let outputPath, append=false; const argv=[], rawArgs=[];
         for (let i=0; i<stage.length; i++) {
           const token=stage[i];
           if (typeof token === 'string') {
@@ -225,25 +278,28 @@ export function createInitial(host) {
             const path=resolvePath(await expand(stage[++i].word, context), context.cwd, context.home, context.root);
             if (token === '<') { const file=await host.read(path); if (file.kind !== 'text') throw new Error('Read a text file for input.'); input=text(file.content); }
             else { outputPath=path; append=token==='>>'; }
-          } else argv.push(await expand(token.word, context));
+          } else {
+            argv.push(await expand(token.word, context));
+            rawArgs.push(token.word);
+          }
         }
         if (!argv.length || !argv[0]) throw new Error('Choose a command first.');
         if (context.preview && outputPath) requireRun('write redirected output');
-        input=await command(argv, input, context);
+        input=await command(argv, input, context, rawArgs.slice(1));
         if (outputPath) {
           let file=await maybeRead(outputPath);
           if (!file) { await host.create(outputPath, false); file=await host.read(outputPath); }
           if (file.kind !== 'text') throw new Error('Redirect to a text file.');
-          await host.save(outputPath, (append ? file.content : '') + asText(input), file.modified); input=text('');
+          await host.save(outputPath, (append ? file.content : '') + asText(await collect(input)), file.modified); input=text('');
         }
       }
-      result=input;
-      if (context.collectOutput && asText(input)) output.push(input);
+      result=await collect(input);
+      if (context.collectOutput && asText(result)) output.push(result);
     }
     if (output.length > 1) return text(output.map(asText).join('\n'));
     return output[0] || result;
   }
-  async function command([name, ...args], input, context) {
+  async function command([name, ...args], input, context, rawArgs) {
     const atomicPath=name.startsWith('/bin/');
     if (atomicPath) name=name.slice(5);
     if (name === 'man') name='help';
@@ -311,20 +367,42 @@ export function createInitial(host) {
     }
     if (name==='echo') return text(args.join(' '));
     if (name==='ls') return { kind: 'entries', entries: await host.list(path(args[0] || '.')) };
+    if (name==='find') return { kind: 'entry-stream', stream: walk(path(args[0] || '.')) };
     if (name==='cd') { const target=path(args[0] || context.root || context.home); const stat=await host.stat(target); if (!stat.directory) throw new Error('Choose a folder.'); context.cwd=target; if (!context.capture && !context.preview) await host.navigate(target); return text(target); }
     if (name==='mkdir' || name==='touch') { requireArgs(1); const target=path(args[0]); if (name==='touch') { try { await host.stat(target); return text(target); } catch(error) { if (!/ENOENT|not found|does not exist/i.test(error.message)) throw error; } } await host.create(target,name==='mkdir'); return text(target); }
     if (name==='cat') { if (!args.length) return input; const contents=[]; for (const arg of args) { const file=await host.read(path(arg)); if (file.kind !== 'text') throw new Error('cat reads saved UTF-8 text. Use open for other formats.'); contents.push(file.content); } return text(contents.join('\n')); }
-    if (name==='cp' || name==='mv') { requireArgs(2); await host[name==='cp'?'copy':'move'](path(args[0]),path(args[1])); return text(path(args[1])); }
+    if (name==='cp' || name==='mv') { requireArgs(2); return transfer(name, args, rawArgs, path); }
     if (name==='trash') { requireArgs(1); await host.trash(path(args[0])); return text('Moved to Trash.'); }
     if (name==='grep' || name==='sort' || name==='head') {
       if (name==='grep') requireArgs(1);
+      if (name==='grep' && input.kind==='entry-stream') return { kind:'entry-stream', stream:matching(input.stream, args[0].toLocaleLowerCase()) };
+      input = await collect(input);
       const limit=args[0] == null ? 10 : Number(args[0]); if (name==='head' && (!Number.isInteger(limit) || limit<0)) throw new Error('Choose a nonnegative whole count.');
       const filter = rows => name==='grep' ? rows.filter(row => row.toLocaleLowerCase().includes(args[0].toLocaleLowerCase())) : name==='sort' ? [...rows].sort((a,b)=>a.localeCompare(b)) : rows.slice(0,limit);
       if (input.kind==='entries') { const names=filter(input.entries.map(entry=>entry.path)); return { kind:'entries', entries:names.map(name=>input.entries.find(entry=>entry.path===name)) }; }
       return text(filter(asText(input).split('\n')).join('\n'));
     }
-    if (name==='wc') return text(input.kind==='entries' ? input.entries.length : asText(input).split('\n').filter(Boolean).length);
-    if (name==='view' || name==='fm') { if (context.capture) throw new Error('Choose a command with output inside $(), such as pwd or cat.'); const target=path(args[0] || '.'); if (name==='fm' && !(await host.stat(target)).directory) throw new Error('Choose a folder.'); await (context.display?.view || host.view)(name==='fm' ? { kind:'live', path:target, root:context.root } : { ...input, kind:input.kind==='entries'?'snapshot':'text', root:context.root }); return {kind:'displayed',text:''}; }
+    if (name==='wc') {
+      const value = await collect(input);
+      return text(value.kind==='entries' ? value.entries.length : asText(value).split('\n').filter(Boolean).length);
+    }
+    if (name==='view' || name==='fm' || name==='icon' || name==='list') {
+      if (context.capture) throw new Error('Choose a command with output inside $(), such as pwd or cat.');
+      const layout = name==='icon' ? 'icons' : name==='list' ? 'list' : undefined;
+      const view = context.display?.view || host.view;
+      if (name==='fm') {
+        const target = path(args[0] || '.');
+        if (!(await host.stat(target)).directory) throw new Error('Choose a folder.');
+        await view({ kind:'live', path:target, root:context.root });
+      } else if (layout && input.kind==='text' && !input.text && host.displayMode && !context.preview && !context.display) {
+        await host.displayMode(layout);
+      } else {
+        const value = context.display ? await collect(input) : input;
+        const entries = value.kind==='entries' || value.kind==='entry-stream';
+        await view({ ...value, kind:entries?'snapshot':'text', root:context.root, layout });
+      }
+      return { kind:'displayed', text:'' };
+    }
     if (name==='open') { requireArgs(1); if (context.capture) throw new Error('open displays a document; use cat inside $().'); await (context.display?.open || host.open)(path(args[0])); return text(''); }
     if (name==='chroot') {
       if (args.length > 1) throw new Error('Usage: chroot [folder | --leave]');
@@ -336,17 +414,17 @@ export function createInitial(host) {
       context.cwd = cwd || target || context.home;
       return text(target ? 'This folder is now /. Use chroot --leave to return.' : 'Returned to the workspace.');
     }
-    if (name==='help') return text(args[0] ? help(args[0]) : 'The Initial · a terminal for fingers.\nTap tiles, type names, or draw your own gestures.\nLetters live in ~/.initialrc. Logos are files in ~/bin.\nPATH: ~/bin → /bin Atomics → /usr/bin Builtins.\nUse | to pass output, a new line to do the next thing, > to save output, and $() to use output as an argument.\n\n' + atomics.map(([name,label])=>`${name} — ${label}`).join('\n'));
+    if (name==='help') return text(args[0] ? help(args[0]) : 'Type an action or draw its gesture.\nScripts live in ~/bin. Use | to pass output and a new line to run the next action.\n\n' + atomics.map(([name,label])=>`${name} — ${label}`).join('\n'));
     const builtin=host.builtins().find(item=>item.id===name || `/usr/bin/${item.id}`===name);
     if (builtin) { if (context.capture) throw new Error('App actions do not produce text for $().'); if (context.preview) requireRun(`open ${builtin.name}`); await (context.display?.builtin ? context.display.builtin(builtin) : builtin.run()); return text(''); }
-    throw new Error(`No command named “${name}”. Browse Atomics, Builtins, Letters or Logos.`);
+    throw new Error(`No command named “${name}”. Open bin to see actions.`);
   }
   return { reload, catalog, run, saveAlias, removeAlias, saveWord, help, get home() { return host.home; }, rcPath, bin, readWord: name => host.read(wordPath(name)) };
 }
 
 // Resample normalized paths so gestures are independent of screen size and speed.
 export function normalizeGesture(points) {
-  if (points.length < 4) throw new Error('Draw a little more of the gesture.');
+  if (points.length < 2) throw new Error('Draw a little more of the gesture.');
   const lengths=[0]; for (let i=1;i<points.length;i++) lengths.push(lengths.at(-1)+Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]));
   if (lengths.at(-1)<16) throw new Error('Draw a larger gesture.');
   const sampled=[]; let cursor=1;
@@ -359,6 +437,6 @@ export function matchGesture(points, aliases) {
   const drawn=normalizeGesture(points);
   const scores=aliases.filter(alias=>alias.gesture?.length===48).map(alias=>({alias,score:drawn.reduce((sum,point,i)=>sum+Math.hypot(point[0]-alias.gesture[i][0],point[1]-alias.gesture[i][1]),0)/48})).sort((a,b)=>a.score-b.score);
   if (!scores.length || scores[0].score>0.19) return null;
-  // Similar gestures require a deliberate tile choice, never an arbitrary action.
+  // Similar gestures must not run an action accidentally.
   return { alias:scores[0].alias, ambiguous:scores[1] && scores[1].score-scores[0].score<0.055 };
 }

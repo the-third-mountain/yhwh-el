@@ -3,7 +3,7 @@ export function mountTerminalSettings(parent: HTMLElement, options: {
   openFile: (filename: string) => unknown;
   livePath?: () => Promise<string>;
   unavailable?: string | false;
-  openInitial?: () => unknown;
+  openShell?: () => unknown;
   places?: () => unknown;
   report: (error: Error) => unknown;
 }): void;

@@ -122,3 +122,25 @@ test('live previews resolve shell state locally and gate file writes and app act
   await assert.rejects(initial.run('save', preview), /Use Run to open/);
   assert.equal(files.has('/YHWH/nested.md') || files.has('/YHWH/redirected.md'), false);
 });
+
+test('file actions stream matching nested files into an icon view and move a glob into a folder', async () => {
+  const { initial, files, host, views } = await fixture();
+  await initial.run("touch main.mp4; touch 'clip [1].mp4'; touch notes/nested.mp4; touch notes/skip.txt");
+  let mode;
+  host.displayMode = value => { mode = value; };
+  await initial.run('list');
+  assert.equal(mode, 'list');
+  await initial.run('find | grep mp4 | icon');
+  const [view] = views;
+  assert.equal(view.kind, 'snapshot');
+  assert.equal(view.layout, 'icons');
+  const paths = [];
+  for await (const file of view.stream) paths.push(file.path);
+  assert.deepEqual(paths, ['/YHWH/main.mp4', '/YHWH/clip [1].mp4', '/YHWH/notes/nested.mp4']);
+  await initial.run('mv *.mp4 notes');
+  assert.ok(files.has('/YHWH/notes/main.mp4'));
+  assert.ok(files.has('/YHWH/notes/clip [1].mp4'));
+  assert.ok(!files.has('/YHWH/main.mp4'));
+  await initial.run("touch '*.txt'; mv '*.txt' literal.txt");
+  assert.ok(files.has('/YHWH/literal.txt'));
+});

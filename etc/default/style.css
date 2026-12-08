@@ -30,6 +30,9 @@ kbd { font: .8125rem monospace; padding: 2px 5px; background: var(--sidebar); bo
 .titlebar { --titlebar-padding: 15px; position: relative; height: 52px; min-height: 52px; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 0 var(--titlebar-padding); background: var(--rail); border-bottom: 1px solid var(--line); user-select: none; }
 .titlebar-start, .titlebar-end { display: flex; align-items: center; min-width: 0; }
 .titlebar-start { gap: 8px; }
+.titlebar-center, .desktop-shell-tools { display: flex; align-items: center; gap: 6px; }
+.desktop-shell-tools button { min-width: 34px; padding: 4px 6px; font: inherit; }
+body.is-mobile .desktop-shell-tools { display: none; }
 .titlebar-end { justify-content: flex-end; gap: inherit; }
 .titlebar-end > :not(.personality) { flex-shrink: 0; }
 body:not(.is-mobile) .titlebar-end > .personality { flex: none; }

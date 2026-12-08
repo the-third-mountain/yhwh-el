@@ -1,4 +1,4 @@
-export function mountTerminalSettings(parent, { request, openFile, livePath, unavailable, openInitial, places, report }) {
+export function mountTerminalSettings(parent, { request, openFile, livePath, unavailable, openShell, places, report }) {
   const doc = parent.ownerDocument;
   function add(container, tag, text, className) {
     const node = doc.createElement(tag);
@@ -29,7 +29,7 @@ export function mountTerminalSettings(parent, { request, openFile, livePath, una
   if (unavailable) {
     add(parent, 'p', unavailable);
     const actions = add(parent, 'div', '', 'shell-settings-actions');
-    if (openInitial) button(actions, 'Open Initial', openInitial);
+    if (openShell) button(actions, 'Open sh', openShell);
     if (places) button(actions, 'Places', places);
     return;
   }

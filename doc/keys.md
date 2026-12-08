@@ -200,11 +200,11 @@ prefix profiles, prefix bashrc files, and completion files in hierarchy order.
 `YHWH_NO_SHELL_RC=1` skips home shell configuration. Set `yhwh_home_rc=no`
 in the launch environment or a prefix profile to skip the host rc.
 `YHWH_SHELL` selects a different shell.
-Windows defaults to PowerShell. The Initial lists active aliases, shell functions,
-builtins and executable programs on PATH.
+Windows defaults to PowerShell. **logos** lists active aliases, shell functions,
+and executables in the prefix’s bin directory.
 Bash-specific prefix completions are loaded only in Bash.
 
-**Manage ~/.rc** in `/lib` and the tile editor’s **--prefix** menu installs
+**Manage ~/.rc** in `/lib` installs
 the optional shell setup. `~/.rc` links to `~/.global/etc/rc`. The setup keeps
 PATH, completion, `getat`, and `setat` in a companion file sourced by one line
 in the rc. **Connect shell startup** adds a guarded source line. To connect it
@@ -245,7 +245,7 @@ Ctrl+Shift+backtick toggles the terminal, just like Ctrl+backtick. Each app
 tab has one shell; exiting it hides the panel, and reopening starts a fresh
 shell. Ctrl+Shift+W remains Quit.
 Ctrl+1–9 and Alt+1–9 select tabs by position from Files, the editor, Terminal,
-Initial, and Eternal. In Binnamon and QDE, the numbers follow the full tab
+Big Shell, and Eternal. In Binnamon and QDE, the numbers follow the full tab
 bar, including native applications and Binnamon's Desktop tab when it is
 visible. The shortcuts also work while a native application has focus.
 Pressing a number with no tab leaves the selection where it is.
@@ -264,7 +264,7 @@ Reopening starts a new shell, since the closed shell process has exited.
 | Move the divider left, down, up, right | Alt+Shift+H/J/K/L |
 | Focus Editor, Files, Terminal | Ctrl+Alt+1/2/3 |
 | Cycle Files, Shell, and main pane | F6 / Shift+F6 or Ctrl+F6 / Ctrl+Shift+F6 |
-| Open the Initial quick command | Ctrl+Alt+I |
+| Open sh | Ctrl+Alt+I |
 | Maximize or restore the focused pane | Alt+Enter |
 | Edit the Files location | Alt+O |
 | Go back or forward in folder history | Alt+`[` / Alt+`]` |

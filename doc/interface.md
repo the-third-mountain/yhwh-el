@@ -15,7 +15,7 @@
 - Open a book’s `etc/dict` folder as `/` to browse its extensionless vocabulary. Word files open in Reading. Ctrl/Alt+R returns to editing. Wiki links support `[[name|label]]` and `[[note#Heading|label]]`. The editor checks beside the current file and then within the selected folder root. A link with a leading slash starts at that root. A new link tab keeps the same folder root.
 - Reading shows one definition per line and labels scoped meanings. Each note has one headword. Kernel notes can give several unmarked meanings. A field adds a line ending in `@ [scope]` while keeping the kernel lines. **Help → Dictionary scopes** explains the shared book scopes and third-party scopes. The same guide is available at `yhwh help dict` and in Shaddai with `:dict`.
 - Background saves serialize per buffer, preserve the original newline, and flush when leaving the app or before replacing/closing documents without prompting on normal autosave. Pause on concurrent edits or errors. Never force an autosave over a changed or removed file.
-- Each app tab has a shell PTY and can start a separate Eternal PTY. Ctrl+Shift+backtick and Ctrl+backtick toggle the terminal. Ctrl or Alt with 1–9 selects a tab by position. Ctrl+Tab and Ctrl+PageUp/Down cycle app tabs. Shell CLI opens route to the owning tab. The terminal header switches among Terminal, Initial, and Eternal at the same pane height. Both PTYs can keep running in the background.
+- Each app tab has a shell PTY and can start a separate Eternal PTY. Ctrl+Shift+backtick and Ctrl+backtick toggle the terminal. Ctrl or Alt with 1–9 selects a tab by position. Ctrl+Tab and Ctrl+PageUp/Down cycle app tabs. Shell CLI opens route to the owning tab. The terminal header switches between Terminal and Eternal at the same pane height. Big Shell sends commands to the tab’s terminal shell. Both PTYs can keep running in the background.
 - The workspace opens images, videos, and PDFs in read-only viewers. PDF rows use Settings → Files & editor → Open PDFs, with Preview here as the default. Use the context menu or viewer toolbar to open a previewable file in the system app. Audio, spreadsheets, and CSV/TSV use the system opener directly. External opens preserve the current buffer and report launch failures.
 - Trash actions await context-menu closure before opening confirmation, retain recoverability, and never fall back to permanent deletion. Provide full and relative path-copy actions.
 
@@ -33,7 +33,7 @@ is selected. `cd` updates only `.`. Setting `@` preserves `.` and `/`. A new
 tab starts with `@` set to its opening directory. The `/` setter opens the selected directory as a folder root.
 
 `cwat` prints `@`; `cwat DIRECTORY` sets it. `cd @` and `cd @/subdir`
-work in the tab shell and the Initial. **Confirm bookmark changes** asks for
+work in the tab shell and mobile sh. **Confirm bookmark changes** asks for
 confirmation when assigning the bookmark from Files.
 
 Add menu items under `${YHWH_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/yhwh}/etc/folder-menu`.
@@ -67,7 +67,7 @@ Enter a regex and replacement, then review the **Before** and **After** names.
 Click **Rename** to apply the preview. In replacements, use `&` for the entire
 match and `\1` through `\9` for capture groups.
 
-Open **Add name** from the Initial or the command palette. Choose **Place** to make a
+Open **Add name** from Files or the command palette. Choose **Place** to make a
 directory. A civilized place starts with `bin`, `lib`, and `etc`. An
 anarchic place starts empty. A custom place records its architecture in
 `.arch`.
