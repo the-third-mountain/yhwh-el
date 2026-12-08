@@ -8,7 +8,7 @@ const topics = [
   ['/grep', 'Search file contents', 'Type /grep and a regular expression in the shell prompt. Select a match to open the file at that line.'],
   ['@', 'Working bookmark', 'Type @ and a named place. Enter goes there and sets @. Type @ by itself and press Enter to return to your bookmark.'],
   ['+', 'Shell aliases', 'Type + in an empty tab to add a Bash alias to ~/.bshrc.'],
-  ['cp mv rm', 'File transfers', 'Select one or more rows in Files. Use the transfer buttons across the top. Press cp to stage a copy or mv to stage a move. Browse to the destination, then press the same button again. Confirm the destination for mv. Pressing the armed button in its source folder cancels it.\n\nPress rm and confirm to send the selected items to Trash.'],
+  ['cp mv rm', 'File transfers', 'Right-click a row in Files. If it belongs to a multiselection, the menu acts on that selection. Choose cp to stage a copy or mv to stage a move. Browse to the destination, right-click the Files background, and choose the same command again. Confirm the destination for mv. Choosing the armed command in the source folder cancels it.\n\nChoose rm and confirm to send the selected items to Trash.'],
   ['bin lib etc', 'Prefix directories and pipes', `Use $PREFIX in the bottom panel to choose the installation directory. Choose bin, lib, or etc beside it to browse that directory in Files. Ctrl+click opens it in a new tab. To create files, use App actions or pipe text from the Shell prompt.
 
 /pipe echo 'echo hello' | bin pipe-hello

@@ -114,14 +114,16 @@ async function verify(interfaceName) {
     await page.keyboard.type('ls');
     await command.press('Enter');
     await page.waitForFunction(() => document.activeElement.id === 'file-list');
-    const transfers = page.getByRole('navigation', { name: 'File transfers' });
-    assert.deepEqual(await transfers.getByRole('button').allTextContents(), ['cp', 'mv', 'rm']);
-    assert.equal(await transfers.evaluate(rail => rail.parentElement.id === 'files'
-      && rail.nextElementSibling.matches('.file-filter')
-      && new Set([...rail.children].map(button => button.getBoundingClientRect().top)).size === 1), true);
+    assert.equal(await page.getByRole('navigation', { name: 'File transfers' }).count(), 0);
+    const fileList = page.getByRole('listbox', { name: 'Directory contents' });
+    const height = await fileList.evaluate(list => list.clientHeight);
+    await fileList.click({ button: 'right', position: { x: 12, y: height - 12 } });
+    const transfers = page.getByRole('menu', { name: 'File transfers' });
+    assert.deepEqual(await transfers.locator('button').allTextContents(), ['cp', 'mv', 'rm']);
+    await page.keyboard.press('Escape');
     await page.keyboard.press('Control+l');
     await page.locator('#files').waitFor({ state: 'hidden' });
-    assert.equal(await page.getByRole('navigation', { name: 'File transfers' }).isVisible(), false);
+    assert.equal(await transfers.isVisible(), false);
     await cd.click();
     assert.equal(await command.inputValue(), 'c ');
     await page.waitForFunction(async value => (await window.yhwh.call('shell:prefix', window.YHWH.active().id, 'cdpath')).includes(value), cdpath);

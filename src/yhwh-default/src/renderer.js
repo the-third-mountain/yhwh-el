@@ -37,7 +37,7 @@ import { registerWheelZoom } from './wheel-zoom.js';
 import { installFileDrag } from './file-drag.js';
 import { installTabDrag, tabDestination } from './tab-drag.js';
 import { fileIcons } from './file-icons.js';
-import { installFileRail, mountFileRail } from './file-rail.js';
+import { installFileRail } from './file-rail.js';
 import { namesUI } from './names.js';
 import { applyRenames, checkRenames } from './sed-renames.mjs';
 import { showWorkspaceDialog } from './preview-dialog.js';
@@ -109,7 +109,7 @@ const songPlayer = createModeSongPlayer($('#mode-song-player'), {
   },
 });
 bridge.on('song:state', songPlayer.update);
-let activeId, boot, words, toastTimer, clipboardFiles, pluginCleanup = [], pluginKey = '', pluginGeneration = 0;
+let activeId, boot, words, toastTimer, clipboardFiles, fileRail, pluginCleanup = [], pluginKey = '', pluginGeneration = 0;
 let reloadingApp = false;
 const askPrompt = [ask.intro, '', ...ask.workflows.map((workflow, index) => `${index + 1}. ${workflow}`)].join('\n');
 const active = () => tabs.find(tab => tab.id === activeId);
@@ -2125,7 +2125,8 @@ function chooseViewMode() {
 function showDirectoryMenu(title, items, { trigger, point } = {}) {
   const menu = $('#directory-menu');
   if (boot.interface === 'mobile' || !menu.showPopover || (!trigger && !point)) {
-    const dialog = modal(title, ui('template-5', items.map(([label], i) => `<button data-menu="${i}">${escape(label)}</button>`).join('')));
+    const dialog = modal(title, ui('template-5', items.map(([label, , checked], i) =>
+      `<button data-menu="${i}"${checked === undefined ? '' : ` aria-pressed="${checked}"`}>${escape(label)}</button>`).join('')));
     if (trigger?.hasAttribute('aria-expanded')) {
       trigger.setAttribute('aria-haspopup', 'dialog');
       trigger.setAttribute('aria-expanded', 'true');
@@ -2139,7 +2140,10 @@ function showDirectoryMenu(title, items, { trigger, point } = {}) {
   }
   if (menu.matches(':popover-open')) menu.hidePopover();
   menu.setAttribute('aria-label', title);
-  menu.innerHTML = items.map(([label], i) => `<button type="button" role="menuitem" data-menu="${i}" tabindex="-1">${escape(label)}</button>`).join('');
+  menu.innerHTML = items.map(([label, , checked], i) => {
+    const role = checked === undefined ? 'role="menuitem"' : `role="menuitemcheckbox" aria-checked="${checked}"`;
+    return `<button type="button" ${role} data-menu="${i}" tabindex="-1">${escape(label)}</button>`;
+  }).join('');
   const buttons = [...menu.querySelectorAll('button')];
   for (const [index, button] of buttons.entries()) button.onclick = () => { menu.hidePopover(); invoke(index); };
   menu.onkeydown = event => {
@@ -3592,11 +3596,16 @@ $('#file-list').onauxclick = event => {
   if (row) { event.preventDefault(); openRequest({ path: row.dataset.path }).catch(error => notice(error.message)); }
 };
 $('#file-list').oncontextmenu = event => {
-  const row = event.target.closest('[data-path]'); if (!row || row.dataset.parent === 'true') return;
+  const row = event.target.closest('[data-path]:not([data-parent="true"])');
+  if (!row && !fileRail) return;
   event.preventDefault();
   const tab = active(), point = { x: event.clientX, y: event.clientY };
   tab.clickedDirectory = null;
-  if (!tab.selected.has(row.dataset.path)) selectFileRow(tab, row);
+  if (row && !tab.selected.has(row.dataset.path)) selectFileRow(tab, row);
+  if (fileRail) {
+    showDirectoryMenu('File transfers', fileRail.items(), { point });
+    return;
+  }
   const paths = selectedPaths(tab);
   if (paths.length > 1) {
     const rows = [...$('#file-list').querySelectorAll('.selected')];
@@ -3905,7 +3914,7 @@ for (const [selector, area] of [['#navigation-area', 'left'], ['#right-panels', 
   if (boot.interface === 'default') {
     addCommand({ id: 'ask', name: 'ask · Try the app with YHWH', run: () => showEternal(askPrompt) });
   }
-  if (boot.interface !== 'mobile') installFileRail({ rail: mountFileRail($('#file-list')), addCommand, active,
+  if (boot.interface !== 'mobile') fileRail = installFileRail({ addCommand, active,
     selection: tab => moveRoots(selectedPaths(tab)), copy: copyToDirectory, move: moveToDirectory,
     trash: trashFiles, choose, displayPath, notice,
   });
