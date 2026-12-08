@@ -38,7 +38,14 @@ module.exports = async function checkTerminalLayout(page, app, screenshot) {
     await page.locator('#terminal-panel [data-command=terminal-bottom]').click();
     assert.equal(await page.locator('#focus-area > #terminal-panel').count(), 1); await fitted();
     const height = (await page.locator('#terminal-panel').boundingBox()).height;
-    await move('right');
+    // The vertical divider shortcuts apply when the terminal is docked below the document.
+    await move('right'); await fitted();
+    const rightHeight = (await page.locator('#terminal-panel').boundingBox()).height;
+    await page.keyboard.press('Alt+Shift+k');
+    assert.equal(await page.locator('#right-panels > #terminal-panel').count(), 1);
+    assert.equal((await page.locator('#terminal-panel').boundingBox()).height, rightHeight);
+    await page.locator('#terminal-panel [data-command=terminal-bottom]').click(); await fitted();
+    assert.equal((await page.locator('#terminal-panel').boundingBox()).height, height);
     await page.keyboard.press('Alt+Shift+k'); await fitted();
     assert.equal(await page.locator('#focus-area > #terminal-panel').count(), 1);
     assert.equal((await page.locator('#terminal-panel').boundingBox()).height, height + 24);
