@@ -9,14 +9,14 @@ const topics = [
   ['@', 'Working bookmark', 'Type @ and a named place. Enter goes there and sets @. Type @ by itself and press Enter to return to your bookmark.'],
   ['+', 'Shell aliases', 'Type + in an empty tab to add a Bash alias to ~/.bshrc.'],
   ['cp mv rm', 'File transfers', 'Right-click a row in Files. If it belongs to a multiselection, the menu acts on that selection. Choose cp to stage a copy or mv to stage a move. Browse to the destination, right-click the Files background, and choose the same command again. Confirm the destination for mv. Choosing the armed command in the source folder cancels it.\n\nChoose rm and confirm to send the selected items to Trash.'],
-  ['bin lib etc', 'Prefix directories and pipes', `Use $PREFIX in the bottom panel to choose the installation directory. Choose bin, lib, or etc beside it to browse that directory in Files. Ctrl+click opens it in a new tab. To create files, use App actions or pipe text from the Shell prompt.
+  ['bin lib etc', 'Prefix directories and pipes', `Use $PREFIX in the bottom panel to choose the installation directory. Choose bin, lib, or etc beside it to browse that directory in Files. Ctrl+click opens it in a new tab. To create files, use the lib menu (Ctrl+P) or pipe text from the Shell prompt.
 
 /pipe echo 'echo hello' | bin pipe-hello
 /pipe echo 'message = "hello"' | lib python pipe_hello.py
 /pipe echo 'theme=quiet' | etc pipe-demo.conf
 
 With the default prefix, these write ~/.global/bin/pipe-hello, ~/.global/lib/python/pipe_hello.py, and ~/.global/etc/pipe-demo.conf. The bin file gets a Bash shebang and executable permissions. Run it with "$PREFIX/bin/pipe-hello".`],
-  ['App action aliases', 'Name an action or a pipeline', `The gray line in App actions shows the action ID and its implementation. Focus a row and press Alt+Enter to name it. Use /pipe NAME to run the saved alias.
+  ['App action aliases', 'Name an action or a pipeline', `The gray line in the lib menu shows the action ID and its implementation. Focus a row and press Alt+Enter to name it. Use /pipe NAME to run the saved alias.
 
 /pipe echo toggle-files | alias files-view
 /pipe files-view

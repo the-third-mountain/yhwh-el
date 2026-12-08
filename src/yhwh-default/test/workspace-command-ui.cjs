@@ -44,8 +44,24 @@ async function verify(interfaceName) {
     const output = page.getByRole('region', { name: 'Standard output' });
     const dock = page.locator('#documents .workspace-command-surface[data-docked]');
 
+    const topLibrary = page.locator('.tab-strip').getByRole('button', { name: 'lib', exact: true });
+    assert.equal(await page.locator('.ribbon [data-command="palette"]').count(), 0);
+    assert.equal(await topLibrary.evaluate(button => button === button.parentElement.lastElementChild
+      && Math.abs(button.parentElement.getBoundingClientRect().right - button.getBoundingClientRect().right - 8) < 1), true);
+    const etc = page.locator('.ribbon').getByRole('button', { name: 'etc · Settings', exact: true });
+    assert.equal(await etc.textContent(), 'etc');
+    await etc.click();
+    await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('.statusbar').getByRole('button', { name: '/home', exact: true }).click();
+    await page.getByRole('heading', { name: 'YHWH needs a house', exact: true }).waitFor();
+    await page.keyboard.press('Escape');
+    await topLibrary.click();
+    const libraryHeading = page.getByRole('heading', { name: 'lib', exact: true });
+    await libraryHeading.waitFor();
+    await page.keyboard.press('Escape');
     await page.keyboard.press('Control+p');
-    await page.getByRole('heading', { name: 'App actions', exact: true }).waitFor();
+    await libraryHeading.waitFor();
     const actionIndex = () => page.evaluate(() => [...document.querySelectorAll('#palette-results button')].indexOf(document.activeElement));
     await page.keyboard.press('PageDown');
     const laterAction = await actionIndex();
@@ -198,6 +214,8 @@ async function verify(interfaceName) {
     await page.keyboard.press('g');
     await dock.waitFor();
     assert.equal(await command.inputValue(), 'g');
+    assert.equal(await dock.locator('.workspace-command-hint').textContent(), '');
+    assert.equal(await page.locator('.document-toolbar .workspace-command-button').count(), 0);
     if (interfaceName === 'three') assert.equal(await dock.getAttribute('data-mist'), '');
     await command.pressSequentially('re');
     assert.equal(await dock.getByRole('option').count(), 0);

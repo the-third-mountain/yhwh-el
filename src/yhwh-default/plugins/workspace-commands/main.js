@@ -251,6 +251,7 @@ export default function installWorkspaceCommands(app) {
     .workspace-matches :is(strong, small, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .workspace-matches :is(small, span), .workspace-command-hint { color: var(--muted); font-size: .81rem; }
     .workspace-command-hint { margin: 6px 0; min-height: 1.4em; }
+    .workspace-command-hint:empty { display: none; }
     .workspace-command-output { min-height: 0; overflow: auto; max-height: 44vh; }
     .workspace-command-output:focus-visible { outline-offset: -1px; }
     .workspace-command-surface[data-docked] .workspace-command-output { flex: 1; max-height: none; }
@@ -261,7 +262,6 @@ export default function installWorkspaceCommands(app) {
     .workspace-command-alias label { display: grid; gap: 4px; margin-block: 8px; color: var(--muted); }
     .workspace-command-alias textarea { min-height: 4.5em; resize: vertical; font: .9rem ui-monospace, monospace; }
     .workspace-command-alias div { display: flex; flex-wrap: wrap; gap: 6px; }
-    .workspace-command-button kbd { margin-inline-start: 3px; }
     .wiki-file-suggestions { width: min(460px, calc(100vw - 18px)); padding: 5px; position: fixed; z-index: 30; }
     .wiki-file-suggestions .workspace-matches { max-height: min(31vh, 265px); margin: 0; }
     #documents .document-content[data-mode='live'][data-language='markdown'] .cm-gutters { display: none; }
@@ -298,13 +298,6 @@ export default function installWorkspaceCommands(app) {
       }
     }
   `);
-  const welcomeButton = element('button', 'Shell');
-  welcomeButton.type = 'button';
-  welcomeButton.className = 'workspace-command-button';
-  welcomeButton.title = 'Shell prompt (Ctrl+/)';
-  welcomeButton.append(element('kbd', 'Ctrl+/'));
-  welcomeButton.onclick = () => open();
-  document.querySelector('.document-toolbar')?.append(welcomeButton);
   const directoryButton = element('button', 'cd');
   directoryButton.type = 'button';
   directoryButton.className = 'ribbon-file-tool';
@@ -342,11 +335,6 @@ export default function installWorkspaceCommands(app) {
     } finally { if (surface.request === id) surface.request = undefined; }
   }
 
-  function showHint() {
-    const active = host()?.active();
-    welcomeButton.hidden = !active || Boolean(active.file) || active.focusView !== 'document';
-  }
-
   function register() {
     original = host().commands.get('slash-commands');
     originalNameAction = host().nameWorkspaceAction;
@@ -355,7 +343,6 @@ export default function installWorkspaceCommands(app) {
     app.addCommand(command);
     const badge = document.querySelector('.eternal-actions [data-command="slash-commands"] kbd');
     if (badge?.textContent === '/') badge.textContent = 'Ctrl+/';
-    showHint();
   }
 
   function nameWorkspaceAction(id) {
@@ -653,7 +640,8 @@ export default function installWorkspaceCommands(app) {
       const rows = hits.slice(0, 16).map(label => ({ label, detail: shellExamples.get(label) || 'Shell command', shell: true }));
       populate(palette, rows);
     }
-    hint.textContent = job?.running ? job.shell && streaming ? 'Running · /stop' : 'Running…' : 'Enter runs · Tab completes';
+    const instruction = surface.hasAttribute('data-docked') ? '' : 'Enter runs · Tab completes';
+    hint.textContent = job?.running ? job.shell && streaming ? 'Running · /stop' : 'Running…' : instruction;
   }
 
   function suggestPlaces(value, generation) {
@@ -1092,7 +1080,6 @@ export default function installWorkspaceCommands(app) {
   const stops = [window.yhwh.on('terminal', receive), app.on('change', () => queueMicrotask(updateLinks)),
     ...['tab', 'focus', 'open', 'view', 'close'].map(name => app.on(name, () => {
       hideLinks();
-      showHint();
       if (tab && (tab !== host()?.active() || !visible())) closeSurface({ restore: false });
       if (name === 'close') for (const id of transcripts.keys()) {
         if (!host()?.tabs.some(tab => tab.id === id)) transcripts.delete(id);
@@ -1130,7 +1117,6 @@ export default function installWorkspaceCommands(app) {
     window.removeEventListener('resize', hideLinks);
     dialog.remove();
     popup.remove();
-    welcomeButton.remove();
     directoryButton.remove();
     removeCSS();
   };

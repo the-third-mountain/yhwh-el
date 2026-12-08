@@ -36,7 +36,7 @@
   "toggle-terminal": "Toggle terminal",
   "expand-terminal": "Expand terminal",
   "focus-editor": "Focus editor",
-  "command-palette": "Command palette",
+  "command-palette": "lib",
   "settings": "Settings",
   "toggledevtools": "toggleDevTools",
   "offerings": "Offerings",

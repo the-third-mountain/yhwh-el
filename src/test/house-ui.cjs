@@ -10,7 +10,7 @@ module.exports = async function checkHouseSetup(page, { opened, screenshot, veri
   const tier = title => dialog.getByRole('heading', { name: title, exact: true }).waitFor();
   async function open() {
     if (mobile) await page.getByRole('button', { name: 'Open menu' }).tap();
-    assert.equal(await reminder.textContent(), 'YHWH needs a house');
+    assert.equal(await reminder.textContent(), mobile ? 'YHWH needs a house' : '/home');
     if (mobile) await reminder.tap();
     else await reminder.press('Enter');
     await tier('YHWH needs a house');

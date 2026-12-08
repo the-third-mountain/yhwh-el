@@ -39,17 +39,16 @@
       <span class="developer-mode-glyphs" aria-hidden="true"><span class="xp">χρ</span><span class="ix">ιχ</span></span>
     </label>
   </header>
-  <div class="tab-strip"><span class="tab-namespace">/bin</span><nav id="tabs" role="tablist" aria-label="Workspace tabs"></nav><nav id="binnamon-tabs" role="tablist" aria-label="Native applications" hidden></nav><button data-command="new-tab" title="New tab (Ctrl+T)" aria-label="New tab">＋</button><button class="quiet" data-command="palette" title="App actions (Ctrl+P)">App actions</button></div>
+  <div class="tab-strip"><span class="tab-namespace">/bin</span><nav id="tabs" role="tablist" aria-label="Workspace tabs"></nav><nav id="binnamon-tabs" role="tablist" aria-label="Native applications" hidden></nav><button data-command="new-tab" title="New tab (Ctrl+T)" aria-label="New tab">＋</button><button class="quiet" data-command="palette" title="lib (Ctrl+P)">lib</button></div>
   <div class="workspace workspace-split mod-root" id="workspace">
     <nav class="ribbon side-dock-ribbon" aria-label="Tools">
       <button type="button" class="ribbon-file-tool" data-command="toggle-files" title="File manager (Ctrl+Shift+E)" aria-label="Toggle file manager" aria-controls="navigation-area" aria-expanded="false">ls</button>
       <button class="ribbon-file-tool" data-command="grep" title="grep · Search paths or file contents">grep</button>
       <button class="ribbon-file-tool" data-command="sed" title="sed · Preview and rename files">sed</button>
       <button type="button" class="ribbon-file-tool" data-command="toggle-terminal" title="Toggle terminal (Ctrl+`)" aria-label="Toggle terminal">sh</button>
-      <button data-command="palette" title="App actions (Ctrl+P)" aria-label="App actions">:</button>
       <div class="ribbon-spacer"></div>
       <button type="button" class="ribbon-file-tool" data-command="ted" title="ted · Tile editor" aria-label="ted · Tile editor" hidden>ted</button>
-      <button data-command="settings" title="Settings (Ctrl+,)" aria-label="Settings">☷</button>
+      <button type="button" class="ribbon-file-tool" data-command="settings" title="etc (Ctrl+,)" aria-label="etc · Settings">etc</button>
     </nav>
     <div id="navigation-area" class="navigation-area">
       <section id="files" class="file-manager workspace-leaf" aria-label="File manager">
@@ -120,7 +119,7 @@
     </main>
     <aside id="right-panels" class="right-panels"></aside>
   </div>
-  <footer class="statusbar status-bar"><button id="divine-footnote" data-command="edit-footer"></button><span class="status-spacer"></span><div id="merch-shortcut"></div><button type="button" id="house-reminder" data-command="house-setup">YHWH needs a house</button><button class="quiet-support" data-command="seed-funding">Seed funding</button><button id="higher-help" data-command="higher-help">help</button><button data-command="focus-editor" id="cursor-position">Ready</button><span id="file-encoding"></span><div id="language-controls" hidden><select id="language-picker" aria-label="Syntax highlighting language"><option value="auto">Auto</option></select><button id="language-why" data-command="language-why" hidden>Why?</button></div><button type="button" id="logos-button" data-command="logos">logos</button></footer>
+  <footer class="statusbar status-bar"><button id="divine-footnote" data-command="edit-footer"></button><span class="status-spacer"></span><div id="merch-shortcut"></div><button type="button" id="house-reminder" data-command="house-setup">/home</button><button class="quiet-support" data-command="seed-funding">Seed funding</button><button id="higher-help" data-command="higher-help">help</button><button data-command="focus-editor" id="cursor-position">Ready</button><span id="file-encoding"></span><div id="language-controls" hidden><select id="language-picker" aria-label="Syntax highlighting language"><option value="auto">Auto</option></select><button id="language-why" data-command="language-why" hidden>Why?</button></div><button type="button" id="logos-button" data-command="logos">logos</button></footer>
   <dialog id="dialog"></dialog><div id="toast" role="status" aria-live="polite"></div>
   <style id="user-theme"></style>
   <script type="module" src="../../var/tmp/yhwh/default/ui/renderer.js"></script>
