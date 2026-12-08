@@ -1,16 +1,23 @@
 // Internal file moves only. Panel dragging and OS file drops use other types.
-export function installFileDrag({ list, pathsFor, currentDirectory, move, notice }) {
+export function installFileDrag({ list, pathsFor, currentDirectory, parentButton, parentDirectory, move, notice }) {
   const type = 'application/x-yhwh-files';
   let paths = null, highlighted = null, holdTimer, touchStart, touchDragging = false, frame, point;
   const within = (value, root) => value === root || value.startsWith(root.replace(/[/\\]$/, '') + (root.includes('\\') ? '\\' : '/'));
+  function destination(directory, element) {
+    if (!directory || paths?.some(source => within(directory, source))) return null;
+    return { directory, element };
+  }
   function target(element) {
-    if (!element || !list.contains(element)) return null;
+    if (!element) return null;
+    if (parentButton?.contains(element)) {
+      return parentButton.disabled ? null : destination(parentDirectory?.(), parentButton);
+    }
+    if (!list.contains(element)) return null;
     const row = element.closest('[data-path]');
     if (row && row.dataset.directory !== 'true') return null;
     const group = element.closest('[data-children]');
     const directory = row?.dataset.path || group?.dataset.children || currentDirectory();
-    if (paths?.some(source => within(directory, source))) return null;
-    return { directory, element: row || group || list };
+    return destination(directory, row || group || list);
   }
   function highlight(destination) {
     highlighted?.classList.remove('drop-target');
@@ -30,20 +37,24 @@ export function installFileDrag({ list, pathsFor, currentDirectory, move, notice
     if (!paths.length) { event.preventDefault(); reset(); return; }
     event.stopPropagation(); event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData(type, JSON.stringify(paths));
   });
-  list.addEventListener('dragover', event => {
-    if (!paths || !event.dataTransfer.types.includes(type)) return;
-    event.stopPropagation(); event.preventDefault();
-    const destination = target(event.target); event.dataTransfer.dropEffect = destination ? 'move' : 'none'; highlight(destination);
-    // Keep long lists reachable without leaving the drag.
-    const bounds = list.getBoundingClientRect();
-    if (event.clientY < bounds.top + 35) list.scrollTop -= 15;
-    else if (event.clientY > bounds.bottom - 35) list.scrollTop += 15;
-  });
-  list.addEventListener('dragleave', event => { if (!list.contains(event.relatedTarget)) highlight(null); });
-  list.addEventListener('drop', event => {
-    if (!paths || !event.dataTransfer.types.includes(type)) return;
-    event.stopPropagation(); event.preventDefault(); drop(target(event.target));
-  });
+  for (const area of [list, parentButton].filter(Boolean)) {
+    area.addEventListener('dragover', event => {
+      if (!paths || !event.dataTransfer.types.includes(type)) return;
+      event.stopPropagation(); event.preventDefault();
+      const destination = target(event.target);
+      event.dataTransfer.dropEffect = destination ? 'move' : 'none'; highlight(destination);
+      if (area !== list) return;
+      // Keep long lists reachable without leaving the drag.
+      const bounds = list.getBoundingClientRect();
+      if (event.clientY < bounds.top + 35) list.scrollTop -= 15;
+      else if (event.clientY > bounds.bottom - 35) list.scrollTop += 15;
+    });
+    area.addEventListener('dragleave', event => { if (!area.contains(event.relatedTarget)) highlight(null); });
+    area.addEventListener('drop', event => {
+      if (!paths || !event.dataTransfer.types.includes(type)) return;
+      event.stopPropagation(); event.preventDefault(); drop(target(event.target));
+    });
+  }
   list.addEventListener('dragend', reset);
 
   // WebViews do not consistently implement HTML drag events for touch. A hold
@@ -69,9 +80,12 @@ export function installFileDrag({ list, pathsFor, currentDirectory, move, notice
     if (!frame) {
       const scroll = () => {
         if (!point) return;
-        const bounds = list.getBoundingClientRect();
-        if (point.y < bounds.top + 35) list.scrollTop -= 8;
-        else if (point.y > bounds.bottom - 35) list.scrollTop += 8;
+        const element = document.elementFromPoint(point.x, point.y);
+        if (!parentButton?.contains(element)) {
+          const bounds = list.getBoundingClientRect();
+          if (point.y < bounds.top + 35) list.scrollTop -= 8;
+          else if (point.y > bounds.bottom - 35) list.scrollTop += 8;
+        }
         highlight(target(document.elementFromPoint(point.x, point.y)));
         frame = requestAnimationFrame(scroll);
       };

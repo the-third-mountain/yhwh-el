@@ -39,6 +39,7 @@ import { installFileDrag } from './file-drag.js';
 import { installTabDrag, tabDestination } from './tab-drag.js';
 import { fileIconFor, fileIcons } from './file-icons.js';
 import { fileMetadata } from './file-metadata.js';
+import { installFileViewBookmarks } from './file-view-bookmarks.js';
 import { lsColors } from '../../lib/ls-colors.mjs';
 import { desktopKeys } from '../../lib/desktop-keys.cjs';
 import { createInterfaceHistory } from './interface-history.js';
@@ -360,7 +361,7 @@ async function newTab(directory = active()?.cwd || boot.home) {
   catch (error) { startingTerminals.delete(id); pendingTerminal.delete(id); throw error; }
   const tab = Object.assign(paneLayoutState(state.config.values.file_manager !== 'false', state.config.values.terminal === 'true'), {
     id, ...state, file: null, markdownEditMode: 'live', focusView: 'document', focusPath: [], focusRevision: 0,
-    selected: new Set(), folders: new Map(), filesView: 'list',
+    selected: new Set(), folders: new Map(), filesView: 'list', filesSource: 'ls',
   });
   tab.document = document.createElement('section'); tab.document.className = 'document-content'; tab.document.tabIndex = -1; tab.document.dataset.tab = id;
   $('#documents').append(tab.document);
@@ -614,7 +615,6 @@ function activate(id) {
   if (previous && previous !== tab) {
     $('.initial-shell-dialog[open]')?.close();
     previous.filesScroll = $('#file-list').scrollTop;
-    previous.filesFilter = $('#file-filter').value;
     previous.clickedDirectory = null;
     if (document.activeElement === $('#file-title')) $('#file-title').blur();
   }
@@ -623,7 +623,7 @@ function activate(id) {
     tab.document.hidden = tab.terminalElement.hidden = tab.id !== id;
     if (tab.eternalSession) tab.eternalSession.container.hidden = tab.id !== id;
   }
-  $('#file-filter').value = tab.filesFilter || '';
+  renderFileFilter(tab);
   update();
   if (tab.directoryDirty) refreshWatchedDirectory(tab);
   if (previous !== tab) $('#file-list').scrollTop = tab.filesScroll || 0;
@@ -749,12 +749,89 @@ function tabTitles() {
 }
 const observeFileMetadata = fileMetadata($('#file-list'), (filename, thumbnail) => call('file:info', filename, thumbnail), fileIconFor);
 let renderedFileRows, fileRename;
+function renderFileFilter(tab) {
+  $('#file-source').value = tab.filesSource;
+  $('#file-filter').value = (tab.filesSource === 'find' ? tab.findFilter : tab.filesFilter) || '';
+}
+
+function cancelFindView(tab) {
+  const request = tab.findRequest;
+  tab.findRequest = null;
+  if (request) void call('grep:cancel', request).catch(() => {});
+}
+
+function resetFilesSource(tab) {
+  cancelFindView(tab);
+  tab.findResult = null;
+  tab.findFilter = '';
+  tab.filesSource = 'ls';
+  if (tab === active()) renderFileFilter(tab);
+}
+
+function resetFileSelection(tab) {
+  tab.selected.clear();
+  tab.fileCursor = tab.fileSelectionAnchor = tab.clickedDirectory = undefined;
+}
+
+async function findFiles(tab, regex) {
+  if (!regex) return;
+  cancelFindView(tab);
+  const id = randomUUID(), cwd = tab.cwd;
+  tab.findRequest = id;
+  if (tab === active()) renderFiles();
+  try {
+    const result = await call('grep:search', { id, tabId: tab.id, cwd, mode: 'path', pattern: regex,
+      findView: true, hidden: tab.config.values.show_hidden === 'true' });
+    if (tab.findRequest !== id || !tabs.includes(tab) || result.cancelled) return;
+    const entries = result.matches.map(entry => ({ ...entry, name: basename(entry.path) }));
+    tab.findResult = { cwd, regex, entries, truncated: result.truncated };
+    resetFileSelection(tab);
+    if (tab === active()) $('#file-list').scrollTop = 0;
+  } catch (error) {
+    if (tab.findRequest === id && active() === tab) notice(error.message.replace(/^Error invoking remote method '[^']+': Error: /, ''));
+  } finally {
+    if (tab.findRequest === id) {
+      tab.findRequest = null;
+      if (tab === active()) renderFiles();
+    }
+  }
+}
+
+async function refreshFilesView(tab = active()) {
+  await refresh(tab);
+  if (tabs.includes(tab) && tab.filesSource === 'find' && tab.findResult && !tab.findRequest) await findFiles(tab, tab.findResult.regex);
+}
+
+installFileViewBookmarks({ addCommand, promptText, choose, notice, displayPath,
+  currentView() {
+    const tab = active(), result = tab?.findResult;
+    return tab?.filesSource === 'find' && result ? { cwd: result.cwd, regex: result.regex, view: tab.filesView } : null;
+  },
+  async openView({ cwd, regex, view }) {
+    const tab = await newTab(cwd);
+    paneLayout(tab).showFiles = true;
+    tab.filesSource = 'find';
+    tab.filesView = view;
+    tab.findFilter = regex;
+    renderFileFilter(tab);
+    update();
+    await findFiles(tab, regex);
+    if (tab === active() && visible($('#file-list'))) focusFileManager();
+  },
+});
+
 function renderFiles() {
   const tab = active(); if (!tab) return;
   if (fileRename && fileRename.tab !== tab) finishFileRename(fileRename);
-  const filter = $('#file-filter').value.toLocaleLowerCase();
-  const rows = tab.entries.filter(entry => entry.name.toLocaleLowerCase().includes(filter));
+  const filter = (tab.filesFilter || '').toLocaleLowerCase();
+  const result = tab.filesSource === 'find' && tab.findResult;
+  const rows = result ? result.entries : tab.entries.filter(entry => entry.name.toLocaleLowerCase().includes(filter));
   const list = $('#file-list');
+  list.setAttribute('aria-label', result ? 'Find results' : 'Directory contents');
+  list.setAttribute('aria-busy', String(Boolean(tab.findRequest)));
+  const status = $('#file-view-status');
+  status.textContent = tab.findRequest ? 'Searching…' : result?.truncated ? `First ${rows.length} matches` : result && !rows.length ? 'No matching paths' : '';
+  status.hidden = !status.textContent;
   list.dataset.view = tab.filesView;
   $('#file-view').value = tab.filesView;
   const oldControl = list.contains(document.activeElement) && document.activeElement !== list ? document.activeElement : null;
@@ -808,7 +885,7 @@ function fileRow(tab, entry, depth = 0) {
   const control = entry.directory && !entry.parent
     ? `${icons ? `<span class="file-icon icon-tile-glyph">${fileIcons.folder}</span>` : ''}<button type="button" class="file-icon" data-expand-folder draggable="false" aria-label="Toggle contents of ${escape(entry.name)}" aria-expanded="${expanded}">${icon}</button>`
     : `<span class="file-icon"${metadata}>${icon}</span>`;
-  let row = ui("template-2", entry.directory ? 'directory' : '', entry.parent ? 'parent-row' : '', '', false, escape(entry.path), entry.directory, !!entry.parent, escape(entry.parent ? ui('parent-directory') : displayPath(entry.path, tab)), control, escape(entry.name), entry.directory ? 'Directory' : humanSize(entry.size), '');
+  let row = ui("template-2", entry.directory ? 'directory' : '', entry.parent ? 'parent-row' : '', '', false, escape(entry.path), entry.directory, !!entry.parent, escape(entry.parent ? ui('parent-directory') : displayPath(entry.path, tab)), control, escape(entry.relative || entry.name), entry.directory ? 'Directory' : humanSize(entry.size), '');
   if (boot.interface === 'mobile' && !entry.parent) {
     row = row.replace(/<\/[^>]+>$/, match => `<button type="button" draggable="false" data-row-menu aria-label="Actions for ${escape(entry.name)}">${fileIcons.more}</button>${match}`);
   }
@@ -1237,8 +1314,9 @@ function applyConfig(config) {
   slider.disabled = samuel;
   slider.max = String(stops.length - 1);
   slider.value = String(stops.indexOf(levelAt(currentEnergy(config))));
-  slider.setAttribute('aria-valuetext', levelLabel(level));
-  $('#energy-level').textContent = levelLabel(level);
+  slider.style.setProperty('--level-fill', `${100 * Number(slider.value) / Math.max(1, Number(slider.max))}%`);
+  slider.setAttribute('aria-valuetext', level.label);
+  $('#energy-level').textContent = level.label;
   $('#mode-name').textContent = level.glyph || level.label;
   $('#mode-name').setAttribute('aria-label', `${levelLabel(level)}. ${samuel ? 'Sandboxed session' : 'Choose level'}`);
   const upgrade = samuel ? undefined : nextUpgrade(edition.unlocked), upgradeButton = $('#upgrade-button');
@@ -1354,6 +1432,7 @@ async function changeWorld(tab, destination) {
   if (interfaceReplay) await interfaceReplay.catch(() => {});
   const { cwd, worldRoot } = tab;
   Object.assign(tab, await call(destination ? 'world:enter' : 'world:leave', tab.id, destination));
+  resetFilesSource(tab);
   recordLocation(tab, cwd, worldRoot);
 }
 function replayInterfaceHistory(action) {
@@ -1382,13 +1461,14 @@ async function navigate(directory, tab = active(), record = true, focusFiles = f
   if (!state || !tabs.includes(tab)) return false;
   const { cwd, worldRoot } = tab;
   Object.assign(tab, state); tab.selected.clear(); tab.filesFilter = ''; tab.filesScroll = 0;
+  resetFilesSource(tab);
   if (tab.cwd !== cwd && tab.filePresentation === 'preview') resetWorkspaceDocument(tab);
   const session = tab.terminals.find(item => item.id === tab.terminalId); if (session) session.cwd = tab.cwd;
   tab.fileCursor = focusFiles ? tab.entries[0]?.path : undefined;
   tab.fileSelectionAnchor = undefined;
   if (record) recordLocation(tab, cwd, worldRoot);
   if (tab.id === activeId) {
-    $('#file-filter').value = ''; update();
+    update();
     if (focusFiles) { $('#file-list').focus(); $('#file-list').scrollTop = 0; }
   }
   emit('navigate', { id: tab.id, cwd: tab.cwd });
@@ -3159,8 +3239,8 @@ const definitions = [
       bridge.terminal('write', { id: session.id, data: '\x0c' });
     }
   }],
-  ['refresh', ui("refresh-directory-and-configuration"), ui("f5"), () => refresh()],
-  ['toggle-hidden', ui("toggle-hidden-files"), '', async () => { const tab = active(); await call('settings:save', { show_hidden: tab.config.values.show_hidden === 'true' ? 'false' : 'true' }, tab.cwd); await refresh(); }],
+  ['refresh', ui("refresh-directory-and-configuration"), ui("f5"), refreshFilesView],
+  ['toggle-hidden', ui("toggle-hidden-files"), '', async () => { const tab = active(); await call('settings:save', { show_hidden: tab.config.values.show_hidden === 'true' ? 'false' : 'true' }, tab.cwd); await refreshFilesView(tab); }],
   ['view-mode', 'Toggle Reading / editing or format code', 'Ctrl/Alt+R', viewMode],
   ['markdown-source', 'Toggle Markdown Source / Live Preview', 'Ctrl/Alt+E', toggleMarkdownSource],
   ['markdown-link', 'Insert Markdown link', '', () => {
@@ -3585,7 +3665,8 @@ bridge.on('navigation', state => {
     tab.clickedDirectory = null;
     tab.fileCursor = tab.fileSelectionAnchor = undefined;
     tab.selected.clear(); tab.filesFilter = ''; tab.filesScroll = 0;
-    if (tab === active()) { $('#file-filter').value = ''; $('#file-list').scrollTop = 0; }
+    resetFilesSource(tab);
+    if (tab === active()) $('#file-list').scrollTop = 0;
   }
   recordLocation(tab, cwd, worldRoot);
   if (tab.id === activeId) update(); emit('navigate', { id: tab.id, cwd: tab.cwd });
@@ -3952,6 +4033,12 @@ $('#file-list').oncontextmenu = event => {
 let typeAhead = '', typeTimer;
 installFileDrag({
   list: $('#file-list'), currentDirectory: () => active().cwd, move: moveToDirectory, notice,
+  parentButton: $('#files [data-command="parent"]'),
+  parentDirectory() {
+    const tab = active(), root = tab.worldRoot || tab.systemRoot;
+    const directory = parent(tab.cwd);
+    if (directory !== tab.cwd && withinPath(directory, root)) return directory;
+  },
   pathsFor(row) {
     const tab = active();
     tab.clickedDirectory = null;
@@ -4056,19 +4143,41 @@ $('#location').onkeydown = event => {
   event.stopPropagation();
   focusFileManager();
 };
-$('#file-filter').oninput = () => { active().clickedDirectory = null; renderFiles(); };
+$('#file-filter').oninput = event => {
+  const tab = active(), value = event.currentTarget.value;
+  if (tab.filesSource === 'find') { tab.findFilter = value; return; }
+  tab.filesFilter = value;
+  tab.clickedDirectory = null;
+  renderFiles();
+};
+$('#file-source').onchange = event => {
+  const tab = active(), source = event.currentTarget.value;
+  if (source === 'ls') {
+    if (tab.findResult) resetFileSelection(tab);
+    cancelFindView(tab);
+    tab.findResult = null;
+  }
+  tab.filesSource = source;
+  renderFileFilter(tab);
+  renderFiles();
+};
+$('.file-filter').onsubmit = event => {
+  event.preventDefault();
+  const tab = active();
+  if (tab.filesSource === 'find') void findFiles(tab, tab.findFilter);
+};
 $('#file-view').onchange = event => setFilesView(event.currentTarget.value, false);
 $('#file-title').onkeydown = event => { if (event.key === ui("enter")) { event.preventDefault(); event.target.blur(); } if (event.key === ui("escape")) { event.target.value = active().file.name; event.target.blur(); } };
 $('#file-title').onblur = async event => { const tab = active(); if (!tab.file || tab.file.viewer === 'video' || tab.file.name === event.target.value) return; try { await renameTo(tab.file.path, event.target.value); } catch (error) { event.target.value = tab.file.name; notice(error.message); } };
-$('#support-menu').addEventListener('beforetoggle', event => {
-  const button = $('#support-menu-button'), opening = event.newState === 'open';
+$('#home-menu').addEventListener('beforetoggle', event => {
+  const button = $('#home-menu-button'), opening = event.newState === 'open';
   button.setAttribute('aria-expanded', String(opening));
   if (!opening) return;
   const bounds = button.getBoundingClientRect();
-  event.currentTarget.style.setProperty('--support-left', `${Math.max(8, bounds.left)}px`);
-  event.currentTarget.style.setProperty('--support-bottom', `${innerHeight - bounds.top + 6}px`);
+  event.currentTarget.style.setProperty('--home-left', `${Math.max(8, bounds.left)}px`);
+  event.currentTarget.style.setProperty('--home-bottom', `${innerHeight - bounds.top + 6}px`);
 });
-$('#support-menu').addEventListener('click', event => {
+$('#home-menu').addEventListener('click', event => {
   if (event.target.closest('button')) event.currentTarget.hidePopover();
 });
 $('#energy-popover').addEventListener('beforetoggle', event => {

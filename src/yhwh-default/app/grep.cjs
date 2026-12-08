@@ -91,7 +91,10 @@ function filterPaths(batch, options, program, state, add, signal) {
     for (const entry of batch) add(entry);
     return;
   }
-  const names = new Map(batch.map(entry => [path.relative(options.cwd, entry.logicalPath) || '.', entry]));
+  const names = new Map(batch.map(entry => {
+    const relative = path.relative(options.cwd, entry.logicalPath) || '.';
+    return [options.findView && relative !== '.' ? `./${relative.split(path.sep).join('/')}` : relative, entry];
+  }));
   const args = program.command === 'rg' ? ['--no-config', '--null-data', '-P'] : ['-zP'];
   if (options.ignoreCase) args.push('-i');
   args.push('-e', options.pattern, '--');
@@ -221,6 +224,7 @@ async function search(focus, request, signal, progress) {
   const add = (entry, line, text) => {
     if (state.matches.length >= resultLimit) { state.truncated = true; return; }
     const match = { path: entry.path, directory: entry.directory };
+    if (options.findView) Object.assign(match, { relative: path.relative(options.cwd, entry.logicalPath), size: entry.size, modified: entry.modified });
     if (line != null) Object.assign(match, { line, text: text.replace(/\r?\n$/, '').slice(0, 1000) });
     state.matches.push(match);
   };

@@ -137,7 +137,7 @@ exports.moves = async function ({ page, directory, artifacts, touch = false }) {
   await expand('destination');
   await row('source').waitFor();
   await page.evaluate(source => { window.YHWH.active().selected = new Set([source, source + '/child']); }, destination + '/source');
-  await drag(row('source'), page.locator('#file-list [data-parent="true"]'));
+  await drag(row('source'), page.locator('#files .files-parent'));
   await page.waitForFunction(({ id, filename }) => {
     const tab = window.YHWH.tabs.find(tab => tab.id === id);
     return tab.file.path === filename && tab.cwd === filename.slice(0, filename.lastIndexOf('/'));

@@ -106,13 +106,13 @@ module.exports = async function ({ app, page, run, open, directory, artifacts })
     assert.equal(await video.evaluate(element => element.currentTime), expected, chord);
   }
   await page.keyboard.press('Control+Shift+Slash');
-  await page.getByRole('button', { name: 'Help rebinding recently triggered key combos' }).click();
+  await page.getByRole('button', { name: 'Recent shortcuts', exact: true }).click();
   await page.locator('[data-recent-list]').getByRole('button', { name: /Alt\+Right.*Seek forward 10 seconds/ }).click();
   assert.equal(await page.locator('[data-when]').inputValue(), 'video');
   await page.locator('[data-action]').selectOption('video-seek-forward-3');
   await page.locator('[data-bind]').click();
   await page.getByRole('status').filter({ hasText: 'Alt+Right saved.' }).waitFor();
-  await page.locator('[data-close]').click();
+  await page.getByRole('button', { name: 'Close dialog', exact: true }).click();
   await player.focus();
   await page.keyboard.press('Alt+ArrowRight');
   await page.waitForFunction(() => document.querySelector('.viewer-video:focus video')?.currentTime === 63);
@@ -218,26 +218,28 @@ module.exports = async function ({ app, page, run, open, directory, artifacts })
   assert.equal(await page.evaluate(() => window.YHWH.active().config.values.pdf_open), 'external');
   await page.evaluate(async () => { await window.yhwh.call('settings:save', { pdf_open: 'preview' }, '/'); await window.YHWH.refresh(); });
   await app.evaluate(({ shell }) => { shell.openPath = globalThis.realOpenPath; });
-  // Copy paths through the actual right-click menu, including a nested file.
+  // Copy paths through the desktop clipboard bridge.
   const nested = path.join(directory, 'nested', 'child.txt');
   await page.evaluate(async filename => { const app = window.YHWH; app.active().selected = new Set([filename]); }, nested);
   const folder = page.locator('#file-list [data-path$="/nested"]'), menu = page.locator('#directory-menu');
   await folder.click({ button: 'right' });
-  await menu.getByRole('menuitem', { name: 'Copy Full Path', exact: true }).click();
-  await copied(path.join(directory, 'nested'));
-  await folder.click({ button: 'right' });
-  await menu.getByRole('menuitem', { name: 'Copy Relative Path', exact: true }).click();
+  await menu.waitFor();
+  assert.deepEqual(await menu.locator('button').allTextContents(), ['cp', 'mv', 'rm']);
+  await page.keyboard.press('Escape');
+  const anchor = path.dirname(nested);
+  await page.evaluate(filename => window.yhwh.call('clipboard:path', filename), anchor);
+  await copied(anchor);
+  await page.evaluate(({ filename, relative }) => window.yhwh.call('clipboard:path', filename, relative), { filename: anchor, relative: directory });
   await copied('nested');
   const home = await app.evaluate(({ app }) => app.getPath('home'));
   const anchorButton = page.getByRole('button', { name: 'Go to working bookmark', exact: true });
-  const setHere = page.getByRole('button', { name: 'Set @ here', exact: true });
+  const setHere = page.getByRole('button', { name: 'Set @', exact: true });
   assert.equal(await page.locator('#files [data-command="open-directory"]').count(), 0);
-  const anchor = path.dirname(nested);
   assert.equal(await page.locator('#files [data-command="directory-actions"]').count(), 0);
   await run('anchor-set');
   await page.waitForFunction(anchor => window.YHWH.active().anchor === anchor, anchor);
   assert.equal(await page.evaluate(() => window.YHWH.active().cwd), directory);
-  assert.match(await anchorButton.locator('small').textContent(), /nested$/);
+  assert.equal(await anchorButton.textContent(), '@');
   assert.match(await anchorButton.getAttribute('aria-description'), /nested$/);
   await run('home');
   await page.waitForFunction(home => window.YHWH.active().cwd === home, home);
@@ -248,7 +250,7 @@ module.exports = async function ({ app, page, run, open, directory, artifacts })
   await page.waitForFunction(home => window.YHWH.active().cwd === home, home);
   await setHere.click();
   await page.waitForFunction(home => window.YHWH.active().anchor === home, home);
-  assert.equal(await anchorButton.locator('small').textContent(), '~');
+  assert.equal(await anchorButton.getAttribute('title'), '~');
   assert.equal(await setHere.isDisabled(), true);
   const filter = page.locator('#file-filter');
   await filter.press('@');
@@ -257,18 +259,15 @@ module.exports = async function ({ app, page, run, open, directory, artifacts })
   await page.locator('#file-list').press('@');
   assert.equal(await page.evaluate(() => window.YHWH.active().cwd), home);
   await page.evaluate(directory => window.YHWH.navigate(directory), directory);
-  await folder.click({ button: 'right' });
-  await menu.getByRole('menuitem', { name: 'Hello world', exact: true }).click();
-  assert.equal((await page.locator('#dialog[open] pre').textContent()).trim(), 'Hello world!');
-  await page.keyboard.press('Escape');
+  const folderAction = name => page.evaluate(({ name, folder }) => window.yhwh.call('folder-menu:run', window.YHWH.active().id, name, folder), { name, folder: anchor });
+  const bundled = await page.evaluate(() => window.yhwh.call('folder-menu:list'));
+  const hello = bundled.find(action => action.label === 'Hello world');
+  assert.equal((await folderAction(hello.name)).stdout.trim(), 'Hello world!');
   const configDirectory = await page.evaluate(() => window.YHWH.active().config.userDirectory);
   const actions = path.join(configDirectory, 'etc/folder-menu');
   await fs.mkdir(actions, { recursive: true });
   await fs.writeFile(path.join(actions, 'Show folder'), '#!/bin/sh\nprintf "%s\\n%s\\n" "$PWD" "$1"\n', { mode: 0o755 });
-  await folder.click({ button: 'right' });
-  await menu.getByRole('menuitem', { name: 'Show folder', exact: true }).click();
-  assert.equal((await page.locator('#dialog[open] pre').textContent()).trim(), `${anchor}\n${anchor}`);
-  await page.keyboard.press('Escape');
+  assert.equal((await folderAction('Show folder')).stdout.trim(), `${anchor}\n${anchor}`);
   const disposable = path.join(directory, 'trash-me.txt'); await fs.writeFile(disposable, 'Recoverable');
   // Isolate desktop trash integration while exercising confirmation and UI refresh.
   await app.evaluate(({ shell }) => {
@@ -277,7 +276,7 @@ module.exports = async function ({ app, page, run, open, directory, artifacts })
   });
   await page.evaluate(() => window.YHWH.refresh());
   await page.locator('#file-list [data-path$="/trash-me.txt"]').click({ button: 'right' });
-  await menu.getByRole('menuitem', { name: 'Move to Trash…', exact: true }).click();
+  await menu.getByRole('menuitem', { name: 'rm', exact: true }).click();
   await page.locator('#dialog [data-choice="0"]').waitFor();
   assert.equal(await fs.readFile(disposable, 'utf8'), 'Recoverable');
   await page.locator('#dialog [data-choice="0"]').click();

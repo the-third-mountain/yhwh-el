@@ -44,7 +44,7 @@ module.exports = async function checkMerch(page, { opened, screenshot, provider 
   await close();
   const mobile = await page.locator('body').evaluate(body => body.classList.contains('is-mobile'));
   if (mobile) await page.getByRole('button', { name: 'Open menu' }).tap();
-  else await page.getByRole('button', { name: '/opt', exact: true }).click();
+  else await page.getByRole('button', { name: '/home', exact: true }).click();
   const shortcut = page.locator(mobile ? '#mobile-dialog #merch-shortcut' : '.statusbar #merch-shortcut');
   assert.equal(await shortcut.isVisible(), true);
   assert.equal(await shortcut.textContent(), 'YHWH merch!');

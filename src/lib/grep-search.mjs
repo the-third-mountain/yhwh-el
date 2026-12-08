@@ -25,7 +25,8 @@ export function grepRequest(request, { cwd, resolve }) {
     filterTime = { field, comparison, ...(reference ? { reference: resolve(reference, base) } : { threshold: Date.now() - days * day }) };
   }
   return { mode, pattern, roots, cwd: base, type, time: filterTime, extension: extension?.replace(/^\./, ''), minBytes, maxBytes,
-    recursive: request.recursive !== false, ignoreCase: request.ignoreCase === true, hidden: request.hidden === true };
+    recursive: request.recursive !== false, ignoreCase: request.ignoreCase === true, hidden: request.hidden === true,
+    ...(mode === 'path' && request.findView === true && { findView: true }) };
 }
 
 export function createGrepJobs(timeout = 30_000) {

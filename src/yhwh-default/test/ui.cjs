@@ -162,6 +162,7 @@ process.stdin.on('data', chunk => {
   try {
     await launch();
     await page.keyboard.press('F1');
+    await page.getByText('Help guides', { exact: true }).click();
     const publisherWebsites = ['https://thedynamiclinker.com/', 'https://wethenameless.com/'];
     await app.evaluate(({ shell }) => {
       globalThis.openPublisherLink = shell.openExternal;
@@ -201,7 +202,7 @@ process.stdin.on('data', chunk => {
       assert.deepEqual(await play.boundingBox(), originalBox);
       assert.ok((await repeat.boundingBox()).x < (await progress.boundingBox()).x);
       assert.ok((await progress.boundingBox()).x < originalBox.x);
-      assert.ok(originalBox.x < (await page.locator('label[for="energy"]').boundingBox()).x);
+      assert.ok(originalBox.x < (await page.locator('#mode-song-list').boundingBox()).x);
       const originalProgress = await progress.boundingBox();
       const dragGrip = async distance => {
         const { x, y, width, height } = await grip.boundingBox();
@@ -566,9 +567,8 @@ process.stdin.on('data', chunk => {
     await page.screenshot({ path: path.join(artifacts, '01-welcome.png') });
     console.log('✓ compact filesystem layout; hidden running shell; user CSS loaded');
 
-    const parentRow = page.locator('#file-list > .file-row').first();
-    assert.equal(await parentRow.locator('.file-name').textContent(), '..');
-    assert.equal(await page.locator('#files [data-command="parent"]').getAttribute('aria-label'), 'Parent directory');
+    const parentDirectory = page.getByRole('button', { name: 'Parent directory', exact: true });
+    assert.equal(await parentDirectory.textContent(), '..');
     assert.equal(await page.locator('#location').isVisible(), false);
     assert.equal(await page.locator('#file-count').isVisible(), false);
     assert.equal(await page.locator('#files [data-command="places"], #files [data-command="add-name"]').count(), 0);
@@ -587,15 +587,16 @@ process.stdin.on('data', chunk => {
     await nestedRow.locator('[data-expand-folder]').click();
     await nestedRow.locator('[data-expand-folder][aria-expanded="true"]').waitFor();
     assert.equal(await page.evaluate(() => window.YHWH.active().cwd), directory);
-    await page.getByRole('button', { name: 'Icon view', exact: true }).click();
+    const filesView = page.getByRole('combobox', { name: 'Files view', exact: true });
+    await filesView.selectOption('icons');
     await page.locator('#file-list[data-view="icons"]').waitFor();
     assert.equal(await nestedRow.getAttribute('aria-expanded'), 'true');
     assert.equal(await nestedRow.getAttribute('aria-selected'), 'true');
-    await page.keyboard.press('ArrowLeft');
+    await page.locator('#file-list').press('ArrowLeft');
     assert.equal(await nestedRow.getAttribute('aria-expanded'), 'false');
     assert.equal(await nestedRow.getAttribute('aria-selected'), 'true');
     assert.equal(await page.evaluate(() => window.YHWH.active().cwd), directory);
-    await page.getByRole('button', { name: 'List view', exact: true }).click();
+    await filesView.selectOption('list');
     await page.locator('#file-list[data-view="list"]').waitFor();
     await nestedRow.locator('[data-expand-folder]').click();
     await nestedRow.locator('[data-expand-folder][aria-expanded="true"]').waitFor();
@@ -654,11 +655,8 @@ process.stdin.on('data', chunk => {
     });
     await run('toggle-terminal');
     await page.locator('#file-filter').fill('no matching files');
-    assert.equal(await page.locator('#file-list .file-row').count(), 1);
-    assert.equal(await parentRow.getAttribute('data-path'), directory);
-    await parentRow.click();
-    assert.equal(await page.evaluate(() => window.YHWH.active().cwd), nested);
-    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('#file-list .file-row').count(), 0);
+    await parentDirectory.click();
     await page.waitForFunction(directory => window.YHWH.active().cwd === directory, directory);
     assert.equal(await nestedRow.getAttribute('title'), '…/nested');
     await nestedRow.locator('[data-expand-folder]').click();
@@ -687,7 +685,7 @@ process.stdin.on('data', chunk => {
     await page.keyboard.press('Control+Shift+e'); await page.locator('#files').waitFor({ state: 'visible' });
     await page.keyboard.press('Control+d'); await page.waitForFunction(() => document.querySelector('#workspace').dataset.expanded === 'files');
     assert.equal(await page.locator('#document').isVisible(), false);
-    assert.equal(await page.locator('#location').isVisible(), true);
+    assert.equal(await page.locator('#location').isVisible(), false);
     await page.screenshot({ path: path.join(artifacts, '02-file-manager.png') });
     await page.keyboard.press('Control+d');
     await open(path.join(directory, 'notes.md'));
@@ -879,7 +877,7 @@ process.stdin.on('data', chunk => {
     await run('burnt'); assert.equal(await page.locator('[data-url="https://dashboard.stripe.com/register"]').count(), 1);
     await page.screenshot({ path: path.join(artifacts, '06-offerings.png') });
     await page.keyboard.press('Escape'); await run('piece'); assert.match(await page.locator('.dialog-body').textContent(), /No file is uploaded/); await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: '/opt', exact: true }).click();
+    await page.getByRole('button', { name: '/home', exact: true }).click();
     await page.getByRole('button', { name: 'Seed Funding', exact: true }).click();
     assert.match(await page.locator('#dialog').innerText(), /No equity, Abe/);
     assert.match(await page.locator('#dialog').innerText(), /George Carlin · You Are All Diseased/);

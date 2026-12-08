@@ -65,14 +65,18 @@
           <button type="button" data-command="files-select-mode" data-file-icon="select" title="Select files" aria-label="Select files" aria-pressed="false" hidden></button>
         </div>
         <div id="file-list" role="listbox" tabindex="0" aria-label="Directory contents" aria-multiselectable="true"></div>
+        <p id="file-view-status" role="status" hidden></p>
         <p id="file-count" role="status" hidden></p>
         <footer class="directory-footer" aria-label="Working bookmark">
           <button type="button" data-command="anchor-here">Set @</button>
         </footer>
-        <div class="file-filter">
-          <label class="file-filter-command"><code>find | grep</code><input id="file-filter" type="text" spellcheck="false" autocomplete="off"></label>
+        <form class="file-filter">
+          <div class="file-filter-command">
+            <select id="file-source" aria-label="Files source"><option value="ls">ls</option><option value="find">find</option></select>
+            <code aria-hidden="true">| grep</code><input id="file-filter" type="text" aria-label="Filter paths" spellcheck="false" autocomplete="off">
+          </div>
           <label class="file-view-picker"><code aria-hidden="true">|</code><select id="file-view" aria-label="Files view"><option value="list">list</option><option value="icons">icon</option></select></label>
-        </div>
+        </form>
         <div id="directory-menu" class="directory-menu" popover="auto" role="menu" aria-label="File actions"></div>
       </section>
       <div class="resize-handle sidebar-resize" role="separator" aria-label="Resize file manager"></div>
@@ -124,23 +128,24 @@
   <footer class="statusbar status-bar">
     <div class="status-start">
       <button type="button" id="divine-footnote" data-command="edit-footer"></button>
-      <button type="button" id="house-reminder" data-command="house-setup">/home</button>
     </div>
-    <button type="button" id="support-menu-button" popovertarget="support-menu" aria-controls="support-menu" aria-expanded="false">/opt</button>
+    <button type="button" id="home-menu-button" popovertarget="home-menu" aria-controls="home-menu" aria-expanded="false">/home</button>
     <button type="button" id="global-directory" data-command="global-directory" title="Open ~/.global in Files">~/.global</button>
     <button type="button" id="higher-help" data-command="higher-help">/mnt/sinai</button>
     <div class="status-end">
       <span id="cursor-position" hidden></span><span id="file-encoding"></span><div id="language-controls" hidden><select id="language-picker" aria-label="Syntax highlighting language"><option value="auto">Auto</option></select><button id="language-why" data-command="language-why" hidden>Why?</button></div>
       <div class="energy-control">
-        <button type="button" id="energy-button" popovertarget="energy-popover" aria-label="Adjust YHWH-ness" aria-expanded="false" title="YHWH-ness">𐤉</button>
+        <button type="button" id="energy-button" popovertarget="energy-popover" aria-label="Adjust YHWH level" aria-expanded="false" title="YHWH level">𐤉</button>
         <div id="energy-popover" popover>
-          <div class="energy-heading"><label for="energy">YHWH-ness</label><output id="energy-level" for="energy">Genesis</output></div>
+          <label for="energy">YHWH level</label>
           <input id="energy" type="range" min="0" max="3" value="2">
+          <output id="energy-level" for="energy">Genesis</output>
         </div>
       </div>
       <button type="button" id="lost-found-button" data-command="lost-found" aria-haspopup="menu" aria-controls="lost-found-menu" aria-expanded="false">lost+found</button>
     </div>
-    <div id="support-menu" class="directory-menu" popover="auto" role="group" aria-label="/opt">
+    <div id="home-menu" class="directory-menu" popover="auto" role="group" aria-label="/home">
+      <button type="button" id="house-reminder" data-command="house-setup">YHWH needs a house</button>
       <div id="merch-shortcut"></div>
       <button type="button" data-command="seed-funding">Seed Funding</button>
     </div>

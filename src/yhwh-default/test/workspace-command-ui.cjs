@@ -17,6 +17,8 @@ async function verify(interfaceName) {
   try {
     await Promise.all([fs.mkdir(working), fs.mkdir(place), fs.mkdir(life), fs.mkdir(spaced)]);
     await fs.mkdir(path.join(working, 'plain-project'));
+    await fs.writeFile(path.join(working, 'plain-project', 'first.view'), 'First saved-view fixture.');
+    await fs.writeFile(path.join(working, 'plain-project', 'ignore.txt'), 'Do not include this.');
     await Promise.all(['bin', 'lib', 'etc'].map(name => fs.mkdir(path.join(place, name))));
     await Promise.all(['diary', 'photos'].map(name => fs.mkdir(path.join(life, name))));
     await fs.mkdir(reached, { recursive: true });
@@ -63,7 +65,7 @@ sl() {
     assert.equal(await topLibrary.evaluate(button => getComputedStyle(button).fontFamily
       === getComputedStyle(button.parentElement.querySelector('.tab-namespace')).fontFamily), true);
     const footer = page.locator('.statusbar');
-    for (const [label, position] of [['/opt', .25], ['~/.global', .5], ['/mnt/sinai', .75]]) {
+    for (const [label, position] of [['/home', .28], ['~/.global', .5], ['/mnt/sinai', .75]]) {
       const button = footer.getByRole('button', { name: label, exact: true });
       await button.waitFor();
       const fraction = await button.evaluate(element => {
@@ -73,8 +75,9 @@ sl() {
       assert.ok(Math.abs(fraction - position) < .06, `${label} is at ${fraction}`);
     }
     assert.equal(await footer.getByRole('button', { name: 'Ready', exact: true }).count(), 0);
-    await footer.getByRole('button', { name: '/opt', exact: true }).click();
-    const support = footer.getByRole('group', { name: '/opt', exact: true });
+    assert.equal(await footer.getByRole('button', { name: '/opt', exact: true }).count(), 0);
+    await footer.getByRole('button', { name: '/home', exact: true }).click();
+    const support = footer.getByRole('group', { name: '/home', exact: true });
     await support.getByRole('button', { name: 'Seed Funding', exact: true }).waitFor();
     assert.match(await support.locator('#merch-shortcut').textContent(), /yhwh merch!/i);
     await page.keyboard.press('Escape');
@@ -97,13 +100,18 @@ sl() {
     assert.equal(await media.getAttribute('aria-expanded'), 'true');
     await media.click();
     assert.equal(await media.getAttribute('aria-expanded'), 'false');
-    assert.equal(await titlebar.getByRole('slider', { name: 'YHWH-ness', exact: true }).count(), 0);
+    assert.equal(await titlebar.getByRole('slider', { name: 'YHWH level', exact: true }).count(), 0);
     const levelButton = page.locator('.statusbar #energy-button');
     assert.equal(await levelButton.textContent(), '𐤉');
     await levelButton.click();
-    const levelSlider = page.getByRole('slider', { name: 'YHWH-ness', exact: true });
+    const levelSlider = page.getByRole('slider', { name: 'YHWH level', exact: true });
     await levelSlider.waitFor();
     assert.equal(await page.locator('#energy-level').textContent(), await levelSlider.getAttribute('aria-valuetext'));
+    assert.equal(await levelSlider.evaluate(slider => {
+      const bounds = slider.getBoundingClientRect();
+      return bounds.width >= 200 && slider.labels[0].getBoundingClientRect().right < bounds.left
+        && slider.nextElementSibling.getBoundingClientRect().left > bounds.right;
+    }), true);
     assert.equal(await levelButton.getAttribute('aria-expanded'), 'true');
     await levelSlider.press('Escape');
     await levelSlider.waitFor({ state: 'hidden' });
@@ -155,6 +163,7 @@ sl() {
     assert.equal(await page.locator('[data-category="hotkeys"]').getAttribute('aria-pressed'), 'true');
     await page.keyboard.press('Escape');
     await page.locator('.statusbar').getByRole('button', { name: '/home', exact: true }).click();
+    await support.getByRole('button', { name: 'YHWH needs a house', exact: true }).click();
     await page.getByRole('heading', { name: 'YHWH needs a house', exact: true }).waitFor();
     await page.keyboard.press('Escape');
     await topLibrary.click();
@@ -272,6 +281,40 @@ sl() {
         && styles.borderTopWidth === '0px' && styles.fontFamily.includes('monospace')
         && control.previousElementSibling.textContent === '|';
     }), true);
+    const source = page.getByRole('combobox', { name: 'Files source' });
+    const filter = page.getByRole('textbox', { name: 'Filter paths' });
+    const layout = page.getByRole('combobox', { name: 'Files view' });
+    const findRows = page.getByRole('listbox', { name: 'Find results' });
+    assert.equal(await source.inputValue(), 'ls');
+    assert.equal(await filter.inputValue(), '');
+    assert.equal(await source.evaluate(control => getComputedStyle(control).borderWidth), '0px');
+    await source.selectOption('find');
+    await fileList.getByRole('option', { name: /plain-project/ }).waitFor();
+    const regex = '^\\./plain-project/[^/]+\\.view$';
+    await filter.fill(regex);
+    assert.equal(await findRows.count(), 0);
+    await filter.press('Enter');
+    await findRows.getByRole('option', { name: /plain-project\/first\.view/ }).waitFor();
+    assert.equal(await findRows.getByRole('option').count(), 1);
+    await layout.selectOption('icons');
+    const savingView = page.evaluate(() => window.YHWH.run('save-files-view'));
+    await page.getByLabel('View name').fill('View files');
+    await page.locator('#dialog button[type="submit"]').click();
+    await savingView;
+    await page.getByText('Saved Files view “View files”.', { exact: true }).waitFor();
+    await fs.writeFile(path.join(working, 'plain-project', 'fresh.view'), 'Added after saving the bookmark.');
+    const openingView = page.evaluate(() => window.YHWH.run('open-saved-files-view'));
+    await page.getByRole('button', { name: /^View files/ }).click();
+    await openingView;
+    await findRows.getByRole('option', { name: /plain-project\/fresh\.view/ }).waitFor();
+    assert.equal(await findRows.getByRole('option').count(), 2);
+    assert.equal(await findRows.getAttribute('data-view'), 'icons');
+    assert.equal(await filter.inputValue(), regex);
+    await page.evaluate(() => window.YHWH.run('close-tab'));
+    await source.selectOption('ls');
+    await layout.selectOption('list');
+    assert.equal(await filter.inputValue(), '');
+    assert.equal(await findRows.count(), 0);
     const height = await fileList.evaluate(list => list.clientHeight);
     await fileList.click({ button: 'right', position: { x: 12, y: height - 12 } });
     const transfers = page.getByRole('menu', { name: 'File transfers' });
