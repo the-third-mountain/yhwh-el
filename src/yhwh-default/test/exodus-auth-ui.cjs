@@ -58,8 +58,9 @@ async function verify() {
       await page.locator(`[data-energy="${value}"]`).click();
     };
     await chooseLevel(120);
-    await page.locator('.welcome:visible').getByText(/No Other ΓoꞀs Before Me, No Mo!/).waitFor();
-    assert.doesNotMatch(await page.locator('.welcome:visible').innerText(), /That eye is Pharaoh|We can start with a chroot/);
+    const welcome = page.locator('.document-content:not([hidden]) > .welcome');
+    await page.waitForFunction(() => document.querySelector('.document-content:not([hidden]) > .welcome')?.textContent.includes('No Other ΓoꞀs Before Me, No Mo!'));
+    assert.doesNotMatch(await welcome.textContent(), /That eye is Pharaoh|We can start with a chroot/);
     const password = page.locator('.workspace-command-surface[data-docked]').getByLabel('Password:', { exact: true });
     await password.waitFor();
     await page.waitForFunction(() => document.activeElement.id === 'workspace-password' && !document.activeElement.readOnly);
