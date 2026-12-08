@@ -19,10 +19,10 @@ import panelKeys from '../../../etc/default/panel-keys.json';
 import workspaceSettings from '../../../etc/default/workspace-settings.json';
 import { mountTerminalSettings } from '../../lib/terminal-settings-view.mjs';
 import { mountUnixBasics } from '../../lib/unix-basics.mjs';
-import { bindingFor as workspaceBinding, commandFor, directions, effectiveKeys, isTabCommand, isWorkspaceNavigation, withinDirection } from '../../lib/workspace-keys.cjs';
+import { bindingFor as workspaceBinding, commandFor, directions, effectiveKeys, filesNavigationKeys, isTabCommand, isWorkspaceNavigation, withinDirection } from '../../lib/workspace-keys.cjs';
 import { insertMarkdownLink } from '../../lib/markdown-edits.mjs';
-import { mountHotkeys } from './hotkeys.js';
-import { menuKeys, publisherWebsiteButtons, showRecentShortcuts, showShortcutGuide, showSlashCommands } from './shell-controls.js';
+import { hotkeyAction, mountHotkeys } from './hotkeys.js';
+import { menuKeys, publisherWebsiteButtons, showRecentShortcuts, showSlashCommands } from './shell-controls.js';
 import { runVideoAction, videoActionForKey, videoActions } from '../../lib/video-keys.cjs';
 import { eternalSession } from '../../lib/eternal-mode.cjs';
 import { mountGuide } from '../../lib/nsh.cjs';
@@ -145,7 +145,6 @@ const address = (value, nameIndex = 0) => addressCopy(value, currentLevel(), nam
 const houseSetup = createHouseSetup({ modal, escape, call, address });
 const closedTabs = [], shortcutHistory = [];
 const keyModules = new Map();
-const filesNavigationKeys = { 'alt/left': 'back', 'alt/right': 'forward', 'alt/up': 'parent' };
 const externalLayouts = new Map();
 const nativeTabs = new Map();
 let stripOrder = [], sharedDesktopTabs = false;
@@ -848,8 +847,9 @@ function workspaceShortcuts(config) {
       markdown: true, terminal: boot.capabilities?.terminal !== false, commandsOnly: boot.interface === 'mobile',
     })) {
       if (!action) continue;
-      if (!keys.has(action)) keys.set(action, []);
-      if (!keys.get(action).includes(combo)) keys.get(action).push(combo);
+      const id = hotkeyAction(action);
+      if (!keys.has(id)) keys.set(id, []);
+      if (!keys.get(id).includes(combo)) keys.get(id).push(combo);
     }
   }
   for (const [combo, action] of Object.entries(filesNavigationKeys)) {
@@ -2179,14 +2179,7 @@ function palette() {
   menuKeys(search, results, navigationKey);
   render(); search.focus();
 }
-function shortcutGuide(help = false) {
-  showShortcutGuide({
-    modal, escape, shortcuts: workspaceShortcuts(active().config), mobile: boot.interface === 'mobile', help,
-    eternal: active().terminalMode === 'eternal' || active().focusView === 'chat',
-    video: active().focusView === 'document' && active().file?.viewer === 'video',
-    videoKeys: videoShortcuts(active().config),
-  });
-}
+function openHotkeys() { settings('hotkeys'); }
 function recentShortcuts() {
   showRecentShortcuts({ modal, escape, history: shortcutHistory, edit: entry => settings('hotkeys', entry), navigationKey });
 }
@@ -2390,7 +2383,6 @@ async function bookList(name) {
   const edit = library.filename ? `<button data-command="edit-${name}">${escape(ui('edit-feature-copy'))}</button>` : '';
   modal(words[name === 'sinai' ? 'booksSinai' : 'booksHoreb'], `<ol>${library.items.map(item => `<li>${item.url ? `<a href="${escape(item.url)}">${escape(item.title)}</a>` : `${escape(item.title)} <small>${escape(words.booksUnavailable)}</small>`}</li>`).join('')}</ol>` + edit);
 }
-function help() { shortcutGuide(true); }
 function nshGuide(chapter) {
   const dialog = modal('NSH · YHWH', '<div data-nsh-guide></div>');
   mountGuide(dialog.querySelector('[data-nsh-guide]'), chapter)?.focus();
@@ -2696,8 +2688,8 @@ const definitions = [
   ['move-tab-left', 'Move tab left', 'Ctrl+Shift+PageUp', () => moveTab(-1)],
   ['move-tab-right', 'Move tab right', 'Ctrl+Shift+PageDown', () => moveTab(1)],
   ...Array.from({ length: 9 }, (_, index) => [`tab-${index + 1}`, `Switch to tab ${index + 1}`, '', () => $('.tab-strip').querySelectorAll('[role="tab"]')[index]?.click()]),
-  ['hotkeys', 'Hotkeys', '', () => settings('hotkeys')],
-  ['shortcut-guide', 'Show shortcuts', 'Ctrl+Shift+/', shortcutGuide],
+  ['hotkeys', 'Hotkeys', '', openHotkeys],
+  ['shortcut-guide', 'Show shortcuts', 'Ctrl+Shift+/', openHotkeys],
   ['recent-shortcuts', 'Help rebinding recently triggered key combos', '', recentShortcuts],
   ['slash-commands', 'Slash commands', 'Ctrl+/', () => slashCommands()],
   ['reload-keys', 'Reload configuration and keys', '', async () => { await call('config:reload'); await refreshKeySettings(); notice('Configuration and keys reloaded.'); }],
@@ -2819,7 +2811,7 @@ const definitions = [
   ['profiles', 'Profile pictures', '', () => settings('profiles')],
   ['edit-config', ui("edit-user-rc"), '', async () => { const filename = await call('config:open'); $('#dialog').close(); await openFile(filename); }],
   ['open-guide', ui("open-the-full-guide"), '', async () => { $('#dialog').close(); await openFile(join(boot.root, ui("readme-md"))); }],
-  ['about', ui("about-yhwh"), '', about], ['help', ui("help-and-keyboard-shortcuts"), ui("f1"), help],
+  ['about', ui("about-yhwh"), '', about], ['help', ui("help-and-keyboard-shortcuts"), ui("f1"), openHotkeys],
   ['nsh-guide', 'NSH guide', '', () => nshGuide()],
   ['dictionary-help', 'Dictionary scopes', '', () => modal('Dictionary scopes', renderMarkdown(dictionaryHelp))],
   ['eternal', 'Eternal', '', showEternal],
@@ -2839,7 +2831,7 @@ const definitions = [
   ['edit-footer', ui("edit-status-text"), '', () => editWords(footerKey(currentLevel()))],
   ['quit', ui("quit"), ui("ctrl-q"), quit],
 ];
-for (const [id, name, keys, fn] of definitions) addCommand({ id, name, keys, run: fn });
+for (const [id, name, keys, fn] of definitions) addCommand({ id, name, keys, run: fn, inPalette: hotkeyAction(id) === id });
 function inlineVideoAction(video, id) {
   return runVideoAction(video, id, { close: () => {
     if (video.closest('.song-video-view')) return active().pluginView.close();

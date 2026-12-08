@@ -1,46 +1,17 @@
 import { keyLabel } from '../../lib/key-names.cjs';
 
-const shortcutActions = [
-  ['move', 'Move within a pane'], ['focus', 'Move between panes'], ['divider', 'Move a divider'],
-  ['focus-next', 'Focus next pane'], ['focus-previous', 'Focus previous pane'],
-  ['back', 'Go back in Files'], ['forward', 'Go forward in Files'], ['parent', 'Go up in Files'],
-  ['tabs', 'Switch to a numbered tab'], ['next-tab', 'Next tab'], ['previous-tab', 'Previous tab'],
-  ['palette', 'Find a command'], ['slash-commands', 'Open slash commands'],
-  ['shortcut-guide', 'Show keyboard shortcuts'],
-  ['cycle-terminal', 'Cycle terminal size'], ['toggle-files', 'Show or hide Files'],
-  ['toggle-maximized-terminal', 'Show or hide the maximized terminal'], ['toggle-focus-area', 'Expand or restore focus area'],
-  ['new-tab', 'New tab'], ['save', 'Save the file'],
-  ['hotkeys', 'Open Hotkeys settings'],
-];
-const directions = ['left', 'down', 'up', 'right'];
-
 export const publisherWebsiteButtons = `
   <button type="button" data-url="https://thedynamiclinker.com/">The Dynamic Linker ↗</button>
   <button type="button" data-url="https://wethenameless.com/">We The Nameless ↗</button>`;
 
-export function showShortcutGuide({ modal, escape, shortcuts, mobile, eternal, video, videoKeys, help = false }) {
-  const tabs = Array.from({ length: 9 }, (_, index) => shortcuts.get(`tab-${index + 1}`) || []);
-  const tabKeys = tabs[0].filter(combo => combo.endsWith('/1') && tabs.every((keys, index) => keys.includes(combo.slice(0, -1) + (index + 1))));
-  const groups = {
-    move: directions.map(direction => 'move-' + direction),
-    focus: directions.map(direction => 'focus-' + direction),
-    divider: mobile ? ['files-shrink', 'files-grow'] : ['files-shrink', 'terminal-shrink', 'terminal-grow', 'files-grow'],
-  };
-  const rows = shortcutActions.map(([id, label]) => {
-    const combinations = id === 'tabs'
-      ? (tabKeys.length ? tabKeys.map(combo => keyLabel(combo) + '–9') : (tabs[0].map(keyLabel)))
-      : (groups[id] || [id]).flatMap(command => (shortcuts.get(command) || []).map(keyLabel));
-    if (!combinations.length) return '';
-    const title = mobile && ['cycle-terminal', 'toggle-maximized-terminal'].includes(id) ? 'Open the Initial' : label;
-    return `<div><dt>${title}</dt><dd>${combinations.map(key => `<kbd>${escape(key)}</kbd>`).join(' ')}</dd></div>`;
-  }).join('');
-  return modal(help ? 'Help and shortcuts' : 'Keyboard shortcuts', `
-    ${help ? `<div class="key-toolbar"><button data-command="nsh-guide">NSH guide</button><button data-command="dictionary-help">Dictionary scopes</button><button data-command="shell-directory-help">Shell directories (~ . @ /)</button>${publisherWebsiteButtons}</div>` : ''}
-    <dl class="shortcut-guide">${rows}</dl>
-    ${video && videoKeys.length ? `<details><summary>Video shortcuts</summary><dl class="shortcut-guide">${videoKeys.map(({ label, combos }) =>
-      `<div><dt>${escape(label)}</dt><dd>${combos.map(combo => `<kbd>${escape(keyLabel(combo))}</kbd>`).join(' ')}</dd></div>`).join('')}</dl></details>` : ''}
-    ${eternal ? '<p class="muted">At an empty prompt, <kbd>/</kbd> opens YHWH commands. Other slash commands go to the agent.</p>' : ''}
-    <div class="dialog-actions"><button data-command="recent-shortcuts">Help rebinding recently triggered key combos</button><button class="primary" data-command="hotkeys">Configure hotkeys</button></div>`);
+export function shortcutQuery(value) {
+  return value.trim().toLowerCase().replace(/\s*\+\s*/g, '+')
+    .replace(/\bcontrol\+/g, 'ctrl+').replace(/\+\?/g, '+shift+/');
+}
+
+export function matchesShortcut(query, ...fields) {
+  const text = fields.join(' ').toLowerCase();
+  return query.split(/\s+/).every(term => text.includes(term));
 }
 
 export function showRecentShortcuts({ modal, escape, history, edit, navigationKey }) {

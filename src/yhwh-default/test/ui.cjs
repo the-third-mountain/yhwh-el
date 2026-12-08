@@ -1000,8 +1000,6 @@ process.stdin.on('data', chunk => {
     await page.keyboard.press('Enter');
     await codexAnswered('?');
     await page.keyboard.press('Control+Shift+Slash');
-    await shellDialog.getByRole('heading', { name: 'Keyboard shortcuts' }).waitFor();
-    await shellDialog.getByRole('button', { name: /Configure (hot)?keys/i }).click();
     await shellDialog.getByRole('heading', { name: 'Hotkeys', exact: true }).waitFor();
     await shellDialog.getByRole('button', { name: 'Close dialog' }).click();
     await eternalInput.focus();
@@ -1051,7 +1049,7 @@ process.stdin.on('data', chunk => {
     await shellDialog.getByRole('button', { name: 'Close dialog' }).click();
     await eternalInput.focus();
     await page.keyboard.press('Control+Shift+Slash');
-    await shellDialog.getByRole('heading', { name: 'Keyboard shortcuts' }).waitFor();
+    await shellDialog.getByRole('heading', { name: 'Hotkeys', exact: true }).waitFor();
     await shellDialog.getByRole('button', { name: 'Close dialog' }).click();
     await eternalInput.focus();
     await page.keyboard.press('Enter');

@@ -32,6 +32,15 @@ const path = require('node:path');
     page.on('pageerror', error => errors.push(error.message));
     await page.waitForFunction(() => window.YHWH?.active());
     const run = id => page.evaluate(id => window.YHWH.run(id), id);
+    const shortcutsButton = page.locator('.titlebar').getByRole('button', { name: 'Keyboard shortcuts' });
+    await shortcutsButton.click();
+    const hotkeysSearch = page.getByRole('searchbox', { name: 'Search commands or shortcuts' });
+    const hotkeysRow = page.locator('[data-key-command=hotkeys]');
+    assert.deepEqual((await hotkeysRow.locator('[data-edit-key]').evaluateAll(keys => keys.map(key => key.dataset.editKey))).sort(),
+      ['alt/shift/slash', 'ctrl/alt/shift/k', 'ctrl/shift/slash', 'f1', 'f12']);
+    await hotkeysSearch.fill('Ctrl + Shift + E');
+    assert.match(await page.locator('.key-results').textContent(), /Toggle file manager/i);
+    await page.keyboard.press('Escape');
     await page.keyboard.press('Control+p');
     const search = page.locator('#palette-search'), results = page.locator('[data-palette-command]');
     await search.fill('focus');
@@ -209,23 +218,41 @@ const path = require('node:path');
     await page.waitForFunction(() => document.activeElement.id === 'location');
     await run('focus-files');
     await page.keyboard.press('Control+Shift+Slash');
-    await page.getByRole('heading', { name: 'Keyboard shortcuts' }).waitFor();
-    await page.locator('#dialog [data-command=hotkeys]').click();
-    const hotkeysSearch = page.getByRole('searchbox', { name: 'Search commands or shortcuts' });
+    await page.getByRole('heading', { name: 'Hotkeys', exact: true }).waitFor();
     await hotkeysSearch.fill('Alt+2');
     const secondTabBinding = page.locator('[data-key-command=tab-2]');
     assert.match(await secondTabBinding.textContent(), /Switch to tab 2/);
-    await secondTabBinding.getByRole('button', { name: 'Add hotkey for Switch to tab 2' }).click();
-    await page.keyboard.press('F8');
-    await page.locator('[data-bind]').click();
-    await page.getByRole('status').filter({ hasText: 'F8 saved.' }).waitFor();
+    const captureShortcut = async key => {
+      await secondTabBinding.getByRole('button', { name: 'Add hotkey for Switch to tab 2' }).click();
+      await page.keyboard.press(key);
+    };
+    await captureShortcut('Alt+2');
+    assert.match(await page.locator('.key-conflict').textContent(), /Alt\+2 is already assigned/);
+    assert.equal(await page.locator('[data-bind]').isDisabled(), true);
+    await page.locator('[data-cancel-edit]').click();
+    await captureShortcut('Alt+1');
+    assert.match(await page.locator('.key-conflict').textContent(), /Switch to tab 1 \(Any pane\)/);
+    assert.equal(await page.locator('[data-bind]').textContent(), 'Replace binding');
+    await page.locator('[data-cancel-edit]').click();
+    for (const key of ['F9', 'F8']) {
+      await captureShortcut(key);
+      await page.getByRole('button', { name: 'Save binding' }).click();
+      await page.getByRole('status').filter({ hasText: `${key} saved.` }).waitFor();
+    }
+    assert.deepEqual((await secondTabBinding.locator('[data-edit-key]').evaluateAll(keys => keys.map(key => key.dataset.editKey))).sort(),
+      ['alt/2', 'ctrl/2', 'f8', 'f9']);
     const remappedTab = await page.evaluate(() => window.YHWH.tabs[1].id);
     await page.locator('[data-close]').click();
-    await page.keyboard.press('Alt+1');
-    await page.keyboard.press('F8');
-    await page.waitForFunction(id => window.YHWH.active().id === id, remappedTab);
+    for (const key of ['F9', 'F8']) {
+      await page.keyboard.press('Alt+1');
+      assert.notEqual(await page.evaluate(() => window.YHWH.active().id), remappedTab);
+      await page.keyboard.press(key);
+      await page.waitForFunction(id => window.YHWH.active().id === id, remappedTab);
+    }
     await page.keyboard.press('Control+Shift+Slash');
-    await page.getByRole('button', { name: 'Help rebinding recently triggered key combos' }).click();
+    await hotkeysSearch.fill('F8');
+    assert.match(await page.locator('.key-results').textContent(), /Switch to tab 2/);
+    await page.getByRole('button', { name: 'Recent shortcuts', exact: true }).click();
     await page.locator('[data-recent-list]').getByRole('button', { name: /F8.*Switch to tab 2/ }).click();
     assert.equal(await page.locator('[data-capture]').inputValue(), 'F8');
     assert.equal(await page.locator('[data-action]').inputValue(), 'tab-2');

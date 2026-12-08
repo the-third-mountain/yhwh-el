@@ -1,13 +1,18 @@
 import { filter, fromEvent, keyLabel, match } from '../../lib/key-names.cjs';
-import { effectiveKeys } from '../../lib/workspace-keys.cjs';
+import { effectiveKeys, filesNavigationKeys } from '../../lib/workspace-keys.cjs';
+import { matchesShortcut, publisherWebsiteButtons, shortcutQuery } from './shell-controls.js';
+
+export const hotkeyAction = id => ['help', 'shortcut-guide'].includes(id) ? 'hotkeys' : id;
 
 export function mountHotkeys(root, { active, call, refresh, commands, escape, notice, openFile, newTab, mobile, videoKeys }) {
   const actions = [...commands.values()]
+    .filter(command => hotkeyAction(command.id) === command.id)
     .filter(command => !mobile || !/^(terminal-|clear-terminal$|close-terminal$)/.test(command.id))
     .sort((a, b) => a.name.localeCompare(b.name));
   const names = new Map(actions.map(({ id, name }) => [id, name]));
   const scopes = { '': 'Any pane', files: 'Files', editor: 'Editor', terminal: 'Terminal pane', video: 'Video player' };
-  const title = binding => names.get(binding.command) || binding.command
+  const contexts = Object.keys(scopes).filter(scope => !mobile || scope !== 'terminal');
+  const title = binding => names.get(hotkeyAction(binding.command)) || binding.command
     || ({ disabled: 'Disabled', exec: 'Executable', js: 'Custom module' })[binding.kind] || binding.kind;
   root.innerHTML = `
     <h3>Hotkeys</h3>
@@ -16,22 +21,28 @@ export function mountHotkeys(root, { active, call, refresh, commands, escape, no
       <input type="search" data-hotkey-search aria-label="Search commands or shortcuts" placeholder="Search commands or shortcuts…" spellcheck="false">
       <button type="button" data-assigned aria-pressed="false">Assigned only</button>
       <button type="button" data-record>Capture key</button>
+      <button type="button" data-command="recent-shortcuts">Recent shortcuts</button>
     </div>
     <p class="key-status" role="status"></p>
     <fieldset class="key-edit" hidden>
       <legend>Set hotkey</legend>
       <label class="field"><span>Keyboard combination</span><input data-capture readonly placeholder="Press a combination" aria-label="Press a keyboard combination"></label>
       <label class="field"><span>Command</span><select data-action><option value="">Choose a command</option>${actions.map(({ id, name }) => `<option value="${escape(id)}">${escape(name)}</option>`).join('')}</select></label>
-      <label class="field"><span>When focused</span><select data-when>${Object.entries(scopes).filter(([id]) => !mobile || id !== 'terminal')
-        .map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}</select></label>
-      <p class="key-conflict" role="status"></p>
+      <label class="field"><span>When focused</span><select data-when>${contexts.map(id => `<option value="${id}">${scopes[id]}</option>`).join('')}</select></label>
+      <p class="key-conflict" id="hotkey-conflict" role="status"></p>
       <div class="key-toolbar">
-        <button type="button" class="primary" data-bind>Save binding</button>
+        <button type="button" class="primary" data-bind aria-describedby="hotkey-conflict">Save binding</button>
         <button type="button" data-disable>Disable</button>
         <button type="button" data-reset>Restore inherited</button>
         <button type="button" data-cancel-edit>Cancel</button>
       </div>
     </fieldset>
+    <details class="key-guides"><summary>Help guides</summary><div class="key-toolbar">
+      <button type="button" data-command="nsh-guide">NSH guide</button>
+      <button type="button" data-command="dictionary-help">Dictionary scopes</button>
+      <button type="button" data-command="shell-directory-help">Shell directories (~ . @ /)</button>
+      ${publisherWebsiteButtons}
+    </div></details>
     <details class="key-advanced">
       <summary data-advanced>Advanced</summary>
       <div class="key-toolbar">
@@ -48,26 +59,48 @@ export function mountHotkeys(root, { active, call, refresh, commands, escape, no
   const $ = selector => root.querySelector(selector);
   const search = $('[data-hotkey-search]'), query = $('[data-query]'), advanced = $('.key-advanced');
   const edit = $('.key-edit'), capture = $('[data-capture]'), command = $('[data-action]'), when = $('[data-when]');
-  const status = $('.key-status'), output = $('[data-output]'), error = $('.key-error');
-  let combo = '', directory = '', busy = false, assigned = false, inspecting = false, origin;
+  const status = $('.key-status'), conflict = $('.key-conflict'), output = $('[data-output]'), error = $('.key-error');
+  const bind = $('[data-bind]'), disable = $('[data-disable]'), reset = $('[data-reset]');
+  let combo = '', directory = '', busy = false, assigned = false, inspecting = false, origin, expected;
   const raw = () => active().config.keys?.bindings || [];
   const current = key => raw().find(binding => binding.combo === key);
-  function bindings() {
-    const result = new Map(raw().map(binding => [binding.combo, binding]));
-    for (const binding of effectiveKeys(active().config, 'files', { terminal: !mobile, commandsOnly: mobile })) {
-      if (binding.kind === 'panel') result.set(binding.combo, binding);
+  function bindingsByContext() {
+    const config = active().config;
+    const result = new Map(contexts.map(context => [context, new Map(effectiveKeys(config, context, {
+      markdown: true, terminal: !mobile, commandsOnly: mobile,
+    }).map(binding => [binding.combo, binding.action && binding.action !== binding.command
+      ? { ...binding, command: binding.action, when: binding.when || context } : binding]))]));
+    const files = result.get('files');
+    for (const [combo, command] of Object.entries(filesNavigationKeys)) {
+      if (!files.has(combo)) files.set(combo, { combo, command, kind: 'js', when: 'files' });
     }
-    return [...result.values(), ...videoKeys().flatMap(({ action, combos }) => combos
-      .filter(combo => !(result.get(combo)?.command === action && result.get(combo)?.when === 'video'))
-      .map(combo => ({ combo, command: action, when: 'video', kind: 'js' })))];
+    const video = result.get('video');
+    for (const { action, combos } of videoKeys()) for (const combo of combos) {
+      if (video.get(combo)?.command !== action) {
+        video.set(combo, { combo, command: action, when: 'video', kind: 'js' });
+      }
+    }
+    return result;
   }
-  const scopedBinding = (key, scope) => bindings().find(binding => binding.combo === key && binding.when === scope)
-    || match(raw(), key, scope) || bindings().find(binding => binding.combo === key && !binding.when);
+  const bindingId = binding => [binding.combo, binding.when || '', hotkeyAction(binding.command) || binding.kind].join(':');
+  function bindings() {
+    const unique = new Map();
+    for (const bindings of bindingsByContext().values()) for (const binding of bindings.values()) {
+      unique.set(bindingId(binding), binding);
+    }
+    return [...unique.values()];
+  }
+  function scopedBinding(key, scope) {
+    const contexts = bindingsByContext();
+    return contexts.get(scope)?.get(key) || match(raw(), key, scope)
+      || [...contexts.values()].map(bindings => bindings.get(key)).find(Boolean);
+  }
   const parts = key => key.split('/').map(part => `<kbd>${escape(keyLabel(part))}</kbd>`).join('');
   const button = (type, value, label, symbol, scope = '') => `<button type="button" class="key-icon" data-${type}="${escape(value)}" data-key-scope="${escape(scope)}" title="${escape(label)}" aria-label="${escape(label)}">${symbol}</button>`;
   const badge = binding => {
     const key = keyLabel(binding.combo), label = title(binding);
-    return `<span class="key-badge"><button type="button" class="key-chord" data-edit-key="${escape(binding.combo)}" data-key-scope="${escape(binding.when || '')}" aria-label="Edit ${escape(key)} for ${escape(label)}">${parts(binding.combo)}</button>
+    const scope = binding.when ? ` (${escape(scopes[binding.when])})` : '';
+    return `<span class="key-badge"><button type="button" class="key-chord" data-edit-key="${escape(binding.combo)}" data-key-scope="${escape(binding.when || '')}" aria-label="Edit ${escape(key)} for ${escape(label)}${scope}">${parts(binding.combo)}${binding.when ? `<small>${escape(scopes[binding.when])}</small>` : ''}</button>
       ${button('remove-key', binding.combo, `Disable ${key} for ${label}`, '×', binding.when)}
       ${binding.bshrc ? button('reset-key', binding.combo, `Restore inherited ${key}`, '↶') : ''}</span>`;
   };
@@ -85,23 +118,22 @@ export function mountHotkeys(root, { active, call, refresh, commands, escape, no
     const list = bindings(), byCommand = new Map();
     for (const binding of list) {
       if (binding.kind === 'disabled') continue;
-      if (!byCommand.has(binding.command)) byCommand.set(binding.command, []);
-      byCommand.get(binding.command).push(binding);
+      const action = hotkeyAction(binding.command);
+      if (!byCommand.has(action)) byCommand.set(action, []);
+      byCommand.get(action).push(binding);
     }
-    const words = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const searchable = (name, id, keys) => {
-      const value = [name, id, ...keys.flatMap(binding => [binding.combo, keyLabel(binding.combo), scopes[binding.when || '']])].join(' ').toLowerCase();
-      return words.every(word => value.includes(word));
-    };
+    const query = shortcutQuery(search.value);
+    const searchable = (name, id, keys) => matchesShortcut(query, name, id, ...keys.flatMap(binding =>
+      [binding.command, binding.combo, keyLabel(binding.combo), scopes[binding.when || '']]));
     const rows = actions.flatMap(({ id, name }) => {
       const keys = byCommand.get(id) || [];
       if ((assigned && !keys.length) || !searchable(name, id, keys)) return [];
       return `<div class="key-row" data-key-command="${escape(id)}">
-        <span>${escape(name)}${keys.some(binding => binding.when) ? `<small>${escape([...new Set(keys.map(binding => scopes[binding.when || '']))].join(' · '))}</small>` : ''}</span>
+        <span>${escape(name)}</span>
         <div class="key-row-actions">${keys.map(badge).join('')}${button('add-key', id, `Add hotkey for ${name}`, '+')}</div>
       </div>`;
     });
-    const other = list.filter(binding => (binding.kind === 'disabled' || !names.has(binding.command))
+    const other = list.filter(binding => (binding.kind === 'disabled' || !names.has(hotkeyAction(binding.command)))
       && (!assigned || binding.kind !== 'disabled') && searchable(title(binding), binding.command, [binding]));
     if (other.length) rows.push('<h4>Other shortcuts</h4>', ...other.map(binding => otherRow(binding)));
     $('.key-results').innerHTML = rows.join('') || '<p>No matching commands.</p>';
@@ -119,20 +151,40 @@ export function mountHotkeys(root, { active, call, refresh, commands, escape, no
     } catch (failure) { error.textContent = failure.message; }
   }
   function updateEdit() {
-    const prior = scopedBinding(combo, when.value);
-    capture.value = keyLabel(combo);
-    $('[data-bind]').disabled = !combo || !command.value;
-    $('[data-disable]').disabled = !combo || prior?.kind === 'disabled';
-    $('[data-reset]').disabled = !current(combo)?.bshrc;
-    $('.key-conflict').textContent = prior?.kind === 'disabled' ? `${keyLabel(combo)} is disabled.` : prior && prior.command !== command.value
-      ? `${keyLabel(combo)} is assigned to ${title(prior)}. Saving replaces that binding.` : '';
+    const scope = when.value, action = command.value, key = keyLabel(combo);
+    expected = current(combo) || null;
+    const byContext = bindingsByContext();
+    const affected = (scope ? [scope] : contexts).map(context => byContext.get(context).get(combo)).filter(Boolean);
+    const replacesOverride = expected?.bshrc && scope !== (expected.when || '');
+    if (replacesOverride) affected.push(expected);
+    const collisions = new Map();
+    let alreadyAssigned = false;
+    for (const binding of affected) {
+      const sameAction = action && (binding.kind === 'panel' || binding.action || !binding.filename)
+        && hotkeyAction(binding.command) === action;
+      if (sameAction && scope === (binding.when || '')) alreadyAssigned = true;
+      if ((binding === expected && replacesOverride) || (binding.kind !== 'disabled' && !sameAction)) {
+        collisions.set(bindingId(binding), `${title(binding)} (${scopes[binding.when || '']})`);
+      }
+    }
+    const duplicate = alreadyAssigned && !collisions.size;
+    capture.value = key;
+    bind.disabled = !combo || !action || duplicate;
+    bind.textContent = collisions.size ? 'Replace binding' : 'Save binding';
+    disable.disabled = !combo || (byContext.get(scope).get(combo)?.kind === 'disabled' && !replacesOverride);
+    disable.textContent = replacesOverride ? 'Replace with disabled binding' : 'Disable';
+    reset.disabled = !expected?.bshrc || replacesOverride;
+    conflict.classList.toggle('warning', !!collisions.size);
+    conflict.textContent = collisions.size ? `${key} conflicts with ${[...collisions.values()].join(', ')}.`
+      : duplicate ? `${key} is already assigned to ${names.get(action)}.`
+      : disable.disabled && combo ? `${key} is disabled.` : '';
   }
   function start(trigger, key = '', action = '', scope) {
     origin = trigger;
     combo = key;
     inspecting = !key && !action;
-    const prior = scopedBinding(key, scope || '');
-    const chosen = action || prior?.command;
+    const prior = key ? scopedBinding(key, scope || '') : undefined;
+    const chosen = hotkeyAction(action || prior?.command);
     command.value = names.has(chosen) ? chosen : '';
     when.value = scope ?? (commands.get(chosen)?.when || prior?.when || '');
     edit.hidden = false;
@@ -144,12 +196,12 @@ export function mountHotkeys(root, { active, call, refresh, commands, escape, no
     edit.hidden = true;
     (origin?.isConnected ? origin : search).focus();
   }
-  async function persist(action, key, scope = when.value) {
+  async function persist(action, key, scope, previous) {
     if (!key || busy) return;
     busy = true;
     edit.disabled = true;
     try {
-      await call('keys:save', active().id, key, action, command.value, current(key) || null, scope);
+      await call('keys:save', active().id, key, action, command.value, previous, scope);
       await refresh();
       render();
       if (!edit.hidden) finish();
@@ -157,7 +209,7 @@ export function mountHotkeys(root, { active, call, refresh, commands, escape, no
       status.textContent = `${keyLabel(key)} ${({ bind: 'saved', disable: 'disabled', reset: 'restored' })[action]}.`;
     } catch (failure) {
       status.textContent = failure.message;
-      if (!edit.hidden) $('.key-conflict').textContent = failure.message;
+      if (!edit.hidden) conflict.textContent = failure.message;
     } finally { busy = false; edit.disabled = false; }
   }
   function showOutput(result) {
@@ -166,7 +218,10 @@ export function mountHotkeys(root, { active, call, refresh, commands, escape, no
   }
   search.oninput = () => { advanced.open = false; render(); };
   query.oninput = () => { output.hidden = true; renderAdvanced(); };
-  for (const input of [search, query]) input.onkeydown = event => { if (event.key === 'Enter') event.preventDefault(); };
+  for (const input of [search, query]) input.onkeydown = event => {
+    if (event.key === 'Enter') event.preventDefault();
+    if (event.key === 'Escape') { event.preventDefault(); root.closest('dialog')?.close(); }
+  };
   advanced.ontoggle = () => { if (advanced.open) renderAdvanced(); };
   command.onchange = () => {
     if (commands.get(command.value)?.when) when.value = commands.get(command.value).when;
@@ -183,7 +238,8 @@ export function mountHotkeys(root, { active, call, refresh, commands, escape, no
     combo = key;
     if (inspecting) {
       const prior = scopedBinding(key, when.value);
-      command.value = names.has(prior?.command) ? prior.command : '';
+      const action = hotkeyAction(prior?.command);
+      command.value = names.has(action) ? action : '';
       when.value = prior?.when || '';
     }
     updateEdit();
@@ -196,7 +252,7 @@ export function mountHotkeys(root, { active, call, refresh, commands, escape, no
     render();
   };
   $('[data-cancel-edit]').onclick = finish;
-  for (const action of ['bind', 'disable', 'reset']) $("[data-" + action + "]").onclick = () => persist(action, combo);
+  for (const action of ['bind', 'disable', 'reset']) $(`[data-${action}]`).onclick = () => persist(action, combo, when.value, expected);
   $('[data-reload]').onclick = async () => {
     try { await call('config:reload'); await refresh(); render(); updateEdit(); status.textContent = 'Hotkeys reloaded.'; }
     catch (failure) { error.textContent = failure.message; }
@@ -217,7 +273,11 @@ export function mountHotkeys(root, { active, call, refresh, commands, escape, no
     if (!control) return;
     const { addKey, editKey, keyScope, removeKey, resetKey, source, execHelp } = control.dataset;
     if (addKey || editKey) start(control, editKey, addKey, editKey ? keyScope : undefined);
-    else if (removeKey || resetKey) await persist(removeKey ? 'disable' : 'reset', removeKey || resetKey, keyScope || '');
+    else if (removeKey || resetKey) {
+      const key = removeKey || resetKey, binding = current(key) || null;
+      if (removeKey && binding?.bshrc && (binding.when || '') !== keyScope) start(control, key, '', keyScope);
+      else await persist(removeKey ? 'disable' : 'reset', key, keyScope, binding);
+    }
     else if (source) {
       root.closest('dialog').close();
       try { await openFile(source, await newTab()); } catch (failure) { notice(failure.message); }

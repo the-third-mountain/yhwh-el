@@ -1,6 +1,7 @@
 const { match } = require('./key-names.cjs');
 const { commandSource } = require('./bshrc-format.cjs');
 const panels = require('../../etc/default/panel-keys.json');
+const filesNavigationKeys = { 'alt/left': 'back', 'alt/right': 'forward', 'alt/up': 'parent' };
 
 // Portable key modules are ordinary ES modules as well. Exact matching keeps
 // custom renderer JavaScript in the renderer and works without evaluating it.
@@ -48,4 +49,4 @@ function effectiveKeys(config, context, options) {
   }));
 }
 
-module.exports = { bindingFor, commandFor, directions, effectiveKeys, isTabCommand, isWorkspaceNavigation, withinDirection };
+module.exports = { bindingFor, commandFor, directions, effectiveKeys, filesNavigationKeys, isTabCommand, isWorkspaceNavigation, withinDirection };
