@@ -130,6 +130,9 @@ async function verify(interfaceName) {
     await page.keyboard.type('ls');
     await command.press('Enter');
     await page.waitForFunction(() => document.activeElement.id === 'file-list');
+    assert.equal(await page.getByRole('button', { name: 'Parent directory', exact: true }).textContent(), '..');
+    assert.equal(await page.locator('#files :is(#files-cwd, [data-command="directory-actions"])').count(), 0);
+    assert.equal(await page.locator('#location-form').isVisible(), false);
     assert.equal(await page.getByRole('navigation', { name: 'File transfers' }).count(), 0);
     const fileList = page.getByRole('listbox', { name: 'Directory contents' });
     const height = await fileList.evaluate(list => list.clientHeight);

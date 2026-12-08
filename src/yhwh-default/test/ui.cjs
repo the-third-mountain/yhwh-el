@@ -605,7 +605,8 @@ process.stdin.on('data', chunk => {
     assert.equal(await page.evaluate(() => window.YHWH.active().cwd), directory);
     await nestedRow.locator('.file-name').dblclick();
     await page.waitForFunction(directory => window.YHWH.active().cwd === directory, nested);
-    assert.equal(await page.locator('#files-cwd').innerText(), '…/nested');
+    assert.equal(await page.locator('#files-cwd').count(), 0);
+    assert.ok(await page.locator('#location-form').isHidden());
     assert.equal(await page.locator('#location').inputValue(), nested);
     await page.waitForFunction(() => document.activeElement === document.querySelector('#file-list') && document.querySelector('#file-list .file-cursor .file-name')?.textContent === 'child.txt');
     assert.equal(await page.locator('#file-list [aria-selected="true"]').count(), 0);

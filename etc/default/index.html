@@ -54,11 +54,9 @@
       <section id="files" class="file-manager workspace-leaf" aria-label="File manager">
         <header class="navigation-buttons">
           <button type="button" data-command="toggle-hidden" title="Show hidden files" aria-label="Show hidden files" aria-pressed="false">-a</button>
-          <button data-command="files-back" data-file-icon="back" title="Back" aria-label="Back"></button><button data-command="forward" data-file-icon="forward" title="Forward" aria-label="Forward"></button><button data-command="parent" data-file-icon="parent" title="Parent directory" aria-label="Parent directory"></button>
-          <span id="files-cwd" dir="auto"></span>
-          <form id="location-form"><span class="location-dot" aria-hidden="true">.</span><input id="location" aria-label="Current directory" spellcheck="false"><span id="location-label" dir="auto" aria-hidden="true"></span></form>
+          <button data-command="files-back" data-file-icon="back" title="Back" aria-label="Back"></button><button data-command="forward" data-file-icon="forward" title="Forward" aria-label="Forward"></button><button type="button" class="files-parent" data-command="parent" title="Parent directory" aria-label="Parent directory">..</button>
+          <form id="location-form" hidden><span class="location-dot" aria-hidden="true">.</span><input id="location" dir="auto" aria-label="Current directory" spellcheck="false"></form>
           <button data-command="expand-files" data-file-icon="maximize" title="Expand or restore file manager (Ctrl+D)" aria-label="Expand file manager" aria-pressed="false"></button>
-          <button type="button" data-command="directory-actions" data-file-icon="more" title="Directory actions" aria-label="Directory actions" aria-haspopup="true" aria-expanded="false"></button>
         </header>
         <div class="file-filter">
           <label class="file-filter-command"><code>find | grep</code><input id="file-filter" type="text" spellcheck="false" autocomplete="off"></label>
@@ -71,7 +69,7 @@
           <button type="button" data-command="anchor-directory" aria-label="Go to working bookmark"><span aria-hidden="true">@</span><small dir="auto"></small></button>
           <button type="button" data-command="anchor-here">Set @ here</button>
         </footer>
-        <div id="directory-menu" class="directory-menu" popover="auto" role="menu" aria-label="Directory actions"></div>
+        <div id="directory-menu" class="directory-menu" popover="auto" role="menu" aria-label="File actions"></div>
       </section>
       <div class="resize-handle sidebar-resize" role="separator" aria-label="Resize file manager"></div>
     </div>

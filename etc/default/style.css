@@ -126,16 +126,10 @@ kbd { font: .8125rem monospace; padding: 2px 5px; background: var(--sidebar); bo
 .file-manager button:is(:hover, [aria-pressed='true']) { color: var(--purple); background: var(--purple-bg); }
 .navigation-buttons > button { flex-shrink: 0; }
 .navigation-buttons > [data-file-icon] { width: 26px; }
-#files-cwd { flex: 1; min-width: 0; padding-inline: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font: .8125rem ui-monospace, monospace; }
-#workspace:not([data-expanded='files']) #location-form,
-#workspace[data-expanded='files'] #files-cwd { display: none; }
+.navigation-buttons > .files-parent { width: 26px; height: 32px; padding: 0; color: var(--muted); font: .8125rem ui-monospace, monospace; }
 #location-form { position: relative; flex: 1; min-width: 0; font: .8125rem ui-monospace, monospace; }
 #location { width: 100%; background: var(--panel); padding: 6px 7px 6px 19px; color: var(--text); }
-#location-form:not(:focus-within) #location { color: transparent; }
-.location-dot, #location-label { position: absolute; top: 50%; transform: translateY(-50%); pointer-events: none; }
-.location-dot { left: 7px; color: var(--purple); }
-#location-label { left: 19px; right: 7px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text); }
-#location-form:focus-within #location-label { display: none; }
+.location-dot { position: absolute; top: 50%; left: 7px; transform: translateY(-50%); pointer-events: none; color: var(--purple); }
 .file-filter { display: flex; flex-wrap: wrap; margin: 2px 8px 6px; gap: 3px; }
 .file-filter-command { flex: 1 0 100px; min-width: 0; display: flex; align-items: center; gap: 6px; }
 .file-filter :is(.file-filter-command, .file-view-picker) code { white-space: nowrap; color: var(--muted); font: .75rem ui-monospace, monospace; }

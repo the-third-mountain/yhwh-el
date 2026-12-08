@@ -745,10 +745,6 @@ function renderLocation(tab) {
   location.dataset.current = spelling;
   location.title = spelling;
   location.setAttribute('aria-description', spelling);
-  $('#location-label').textContent = spelling;
-  const label = $('#files-cwd');
-  label.textContent = promptPath(tab.cwd, tab);
-  label.title = spelling;
   $('#files [data-command="expand-files"]').setAttribute('aria-pressed', String(paneLayout(tab).filesExpanded));
 }
 function fileRow(tab, entry, depth = 0) {
@@ -1626,28 +1622,17 @@ async function openFolderView(directory) {
     return tab;
   } catch (error) { await closeTab(tab.id); throw error; }
 }
-function directoryActions() {
-  const trigger = $('#files [data-command="directory-actions"]');
-  const tab = active();
-  const directories = [
-    [`Home · ${pathSpelling(homeDirectory(tab), tab)}`, 'home'],
-    ['Root · /', 'root-directory'],
-  ];
-  const actions = ['location', 'cwd-set', 'anchor-set', 'root-set', 'refresh', 'shell-directory-help'];
-  showDirectoryMenu('Directory actions', [...directories, ...actions.map(id => [commands.get(id).name, id])]
-    .map(([label, id]) => [label, () => run(id)]), { trigger });
-}
 function shellDirectoryHelp() {
   const tab = active();
   const directories = [
-    ['.', 'Current directory. Change it with cd or the expanded Files location field.', tab.cwd],
-    ['~', 'Home directory. Open it from directory actions.', homeDirectory(tab)],
+    ['.', 'Current directory. Change it with cd or the Edit Files location action.', tab.cwd],
+    ['~', 'Home directory. Use the Home directory action to open it.', homeDirectory(tab)],
     ['@', 'Working bookmark for this tab. Choose Set @ here in Files to update it.', tab.anchor],
     ['/', 'Root of this view. Use Open folder as / to open a folder view in a new tab.', tab.worldRoot || tab.systemRoot],
   ];
   const mobile = boot.interface === 'mobile';
   const note = mobile ? 'The Initial runs pipes, commands, and scripts in the folders you can access in Files.'
-    : 'The terminal runs under your operating-system account. You can also choose the Initial from the Terminal menu.';
+    : '/dev/tty runs under your operating-system account. Open ted for command tiles.';
   const dialog = modal('Shell directories', `<dl class="shell-directory-help">${directories.map(([symbol, label, directory]) =>
     `<dt><code>${symbol}</code> ${escape(label)}</dt><dd><code>${escape(pathSpelling(directory, tab))}</code></dd>`).join('')}</dl>
     <p>${escape(note)}</p><button type="button" data-open-shell>Open shell</button>`);
@@ -2117,16 +2102,11 @@ function chooseViewMode() {
     button.onclick = () => { dialog.close(); changeMarkdownMode(tab, button.dataset.mode); };
   }
 }
-function showDirectoryMenu(title, items, { trigger, point } = {}) {
+function showDirectoryMenu(title, items, point) {
   const menu = $('#directory-menu');
-  if (boot.interface === 'mobile' || !menu.showPopover || (!trigger && !point)) {
+  if (boot.interface === 'mobile' || !menu.showPopover || !point) {
     const dialog = modal(title, ui('template-5', items.map(([label, , checked], i) =>
       `<button data-menu="${i}"${checked === undefined ? '' : ` aria-pressed="${checked}"`}>${escape(label)}</button>`).join('')));
-    if (trigger?.hasAttribute('aria-expanded')) {
-      trigger.setAttribute('aria-haspopup', 'dialog');
-      trigger.setAttribute('aria-expanded', 'true');
-      dialog.addEventListener('close', () => trigger.setAttribute('aria-expanded', 'false'), { once: true });
-    }
     for (const button of dialog.querySelectorAll('[data-menu]')) button.onclick = () => {
       dialog.addEventListener('close', () => invoke(Number(button.dataset.menu)), { once: true });
       dialog.close();
@@ -2155,11 +2135,7 @@ function showDirectoryMenu(title, items, { trigger, point } = {}) {
     buttons[step ? (current + step + buttons.length) % buttons.length : event.key === 'Home' ? 0 : buttons.length - 1].focus();
   };
   menu.showPopover();
-  if (trigger) {
-    trigger.setAttribute('aria-expanded', 'true');
-    menu.addEventListener('beforetoggle', () => trigger.setAttribute('aria-expanded', 'false'), { once: true });
-  }
-  const bounds = trigger?.getBoundingClientRect(), { x, y } = point || { x: bounds.left, y: bounds.bottom + 3 };
+  const { x, y } = point;
   menu.style.left = `${Math.max(8, Math.min(x, innerWidth - menu.offsetWidth - 8))}px`;
   menu.style.top = `${Math.max(8, Math.min(y, innerHeight - menu.offsetHeight - 8))}px`;
   buttons[0].focus({ preventScroll: true });
@@ -2198,7 +2174,7 @@ async function fileMenu(filename = active()?.file?.path, { folder = false, point
       if (stdout || stderr || code) modal(label, `<pre class="key-output">${escape(stdout || '')}${escape(stderr || '')}${code ? `\nExit ${code}` : ''}</pre>`);
     }]);
   }
-  showDirectoryMenu(basename(filename), items, { point });
+  showDirectoryMenu(basename(filename), items, point);
 }
 function palette() {
   const dialog = modal(ui("commands"), ui("template-6"));
@@ -2810,7 +2786,6 @@ const definitions = [
   ...Object.entries(panelKeys).map(([id, spec]) => [id.replaceAll('_', '-'), spec.label, '', () => moveSplit(spec)]),
   ['parent', ui("parent-directory"), '', () => navigateFiles(parent(active().cwd))],
   ['home', ui("home-directory"), '', () => navigateFiles(homeDirectory(active()))],
-  ['directory-actions', 'Shell directory actions', '', directoryActions],
   ['shell-directory-help', 'Shell directories (~ . @ /)', '', shellDirectoryHelp],
   ['cwd-directory', '. · Current directory', '', () => navigateFiles(active().cwd)],
   ['anchor-directory', 'Go to working bookmark', '', () => goToAnchor(active())],
@@ -2825,7 +2800,11 @@ const definitions = [
   ['location', 'Edit Files location', '', () => {
     const tab = active();
     const layout = paneLayout(tab);
-    layout.showFiles = true; layout.expanded = 'files'; update(); $('#location').focus(); $('#location').select();
+    layout.showFiles = true; layout.expanded = 'files'; update();
+    $('#location-form').hidden = false;
+    const input = $('#location');
+    input.focus();
+    input.select();
   }],
   ['clear-terminal', 'Clear terminal', '', () => {
     const tab = active(), session = paneSession(tab);
@@ -3598,7 +3577,7 @@ $('#file-list').oncontextmenu = event => {
   tab.clickedDirectory = null;
   if (row && !tab.selected.has(row.dataset.path)) selectFileRow(tab, row);
   if (fileRail) {
-    showDirectoryMenu('File transfers', fileRail.items(), { point });
+    showDirectoryMenu('File transfers', fileRail.items(), point);
     return;
   }
   const paths = selectedPaths(tab);
@@ -3610,7 +3589,7 @@ $('#file-list').oncontextmenu = event => {
       ['Copy', () => { clipboardFiles = { paths, cut: false }; }],
       ['Cut', () => { clipboardFiles = { paths, cut: true }; }],
       ['Move to Trash…', () => trashFiles(paths)],
-    ], { point });
+    ], point);
   } else fileMenu(row.dataset.path, { folder: row.dataset.directory === 'true', point }).catch(error => notice(error.message));
 };
 let typeAhead = '', typeTimer;
@@ -3709,7 +3688,16 @@ $('#location-form').onsubmit = event => {
   else if (directory.startsWith('/') && root !== '/' && !withinPath(directory, root)) directory = join(root, '.' + directory);
   navigateFiles(directory, tab).catch(error => notice(error.message));
 };
-$('#location').onblur = event => { event.target.value = event.target.dataset.current; };
+$('#location').onblur = event => {
+  event.currentTarget.value = event.currentTarget.dataset.current;
+  $('#location-form').hidden = true;
+};
+$('#location').onkeydown = event => {
+  if (event.key !== 'Escape') return;
+  event.preventDefault();
+  event.stopPropagation();
+  focusFileManager();
+};
 $('#file-filter').oninput = () => { active().clickedDirectory = null; renderFiles(); };
 $('#file-view').onchange = event => setFilesView(event.currentTarget.value, false);
 $('#file-title').onkeydown = event => { if (event.key === ui("enter")) { event.preventDefault(); event.target.blur(); } if (event.key === ui("escape")) { event.target.value = active().file.name; event.target.blur(); } };
