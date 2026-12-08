@@ -91,19 +91,23 @@ function populate(surface, items) {
 export default function installWorkspaceCommands(app) {
   const host = () => window.YHWH;
   const call = (...args) => window.yhwh.call(...args);
+  const displayPath = path => {
+    const home = host()?.initial?.home?.replace(/\/$/, '');
+    return home && (path === home || path?.startsWith(home + '/')) ? '~' + path.slice(home.length) : path;
+  };
   const preview = app.workspaceCommandPreview;
   const streaming = app.workspaceCommandStreams || Boolean(preview);
   const dialog = element('dialog');
   dialog.id = 'workspace-commands';
-  dialog.setAttribute('aria-label', 'Workspace commands');
+  dialog.setAttribute('aria-label', 'Shell prompt');
   const surface = element('section');
   surface.className = 'workspace-command-surface';
-  surface.setAttribute('aria-label', 'Workspace commands');
+  surface.setAttribute('aria-label', 'Shell prompt');
   const input = element('input');
   input.type = 'text';
   input.spellcheck = false;
   input.autocomplete = 'off';
-  input.placeholder = 'Type a command';
+  input.placeholder = 'Type a shell command';
   input.setAttribute('aria-label', 'Workspace command');
   input.setAttribute('role', 'combobox');
   input.setAttribute('aria-autocomplete', 'list');
@@ -111,7 +115,7 @@ export default function installWorkspaceCommands(app) {
   input.setAttribute('aria-expanded', 'false');
   const close = element('button', '×');
   close.type = 'button';
-  close.setAttribute('aria-label', 'Close workspace commands');
+  close.setAttribute('aria-label', 'Close shell prompt');
   close.title = 'Close (Esc)';
   close.onclick = () => closeSurface();
   const stop = element('button', 'Stop');
@@ -129,6 +133,8 @@ export default function installWorkspaceCommands(app) {
   output.className = 'workspace-command-output';
   output.setAttribute('role', 'region');
   output.setAttribute('aria-label', 'Standard output');
+  output.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown PageUp PageDown Home End');
+  output.tabIndex = 0;
   output.hidden = true;
   const hint = element('p');
   hint.className = 'workspace-command-hint';
@@ -193,6 +199,7 @@ export default function installWorkspaceCommands(app) {
     .workspace-matches :is(small, span), .workspace-command-hint { color: var(--muted); font-size: .81rem; }
     .workspace-command-hint { margin: 6px 0; min-height: 1.4em; }
     .workspace-command-output { min-height: 0; overflow: auto; max-height: 44vh; }
+    .workspace-command-output:focus-visible { outline-offset: -1px; }
     .workspace-command-surface[data-docked] .workspace-command-output { flex: 1; max-height: none; }
     .workspace-command-output pre { margin: 0; padding: 8px 0; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; font: .91rem/1.5 ui-monospace, monospace; }
     .workspace-command-output .stderr { color: var(--danger); }
@@ -223,13 +230,20 @@ export default function installWorkspaceCommands(app) {
       }
     }
   `);
-  const welcomeButton = element('button', 'Commands');
+  const welcomeButton = element('button', 'Shell');
   welcomeButton.type = 'button';
   welcomeButton.className = 'workspace-command-button';
-  welcomeButton.title = 'Workspace commands (Ctrl+/)';
+  welcomeButton.title = 'Shell prompt (Ctrl+/)';
   welcomeButton.append(element('kbd', 'Ctrl+/'));
   welcomeButton.onclick = () => open();
   document.querySelector('.document-toolbar')?.append(welcomeButton);
+  const directoryButton = element('button', 'cd');
+  directoryButton.type = 'button';
+  directoryButton.className = 'ribbon-file-tool';
+  directoryButton.title = 'Change directory (c)';
+  directoryButton.setAttribute('aria-label', 'Change directory');
+  directoryButton.onclick = () => open('c ');
+  document.querySelector('.ribbon [data-command="grep"]')?.before(directoryButton);
   let original, command, tab, locationPromise, linkContext;
   const transcripts = new Map(), catalogs = new WeakMap();
   const visible = () => !!tab && (dialog.open || (!tab.file && !tab.initialView && tab.focusView === 'document'
@@ -267,7 +281,7 @@ export default function installWorkspaceCommands(app) {
 
   function register() {
     original = host().commands.get('slash-commands');
-    command = { id: 'slash-commands', name: 'Workspace commands', run: open };
+    command = { id: 'slash-commands', name: 'Shell prompt', run: open };
     app.addCommand(command);
     const badge = document.querySelector('.eternal-actions [data-command="slash-commands"] kbd');
     if (badge?.textContent === '/') badge.textContent = 'Ctrl+/';
@@ -295,21 +309,24 @@ export default function installWorkspaceCommands(app) {
     return prefix ? prefix + value.slice(key.length) : join(current.cwd, value);
   }
 
-  async function directories(query, current) {
+  async function directories(query, current, prefixCommand = '/cd') {
     const aliases = await locationPromise;
     const last = query.lastIndexOf('/');
     const prefix = query.slice(0, last + 1);
     const directory = prefix ? resolveDirectory(prefix, current, aliases) : current.cwd;
     const needle = lower(query.slice(last + 1));
     const entries = await call('directory:list', current.id, directory, { hidden: needle.startsWith('.') }).catch(() => []);
-    const names = prefix ? [] : [...aliases].filter(([name, path]) => path && lower(name).includes(needle))
-      .map(([label, path]) => ({ label, detail: path, path, completion: label.replace(/\/$/, '') + '/', depth: 0 }));
+    const complete = name => prefixCommand === 'c' ? displayPath(name) : displayPath(name).replace(/\/$/, '') + '/';
+    const names = [...aliases].filter(([name, path]) => path && (!prefix ? lower(name).includes(needle) : lower(name).startsWith(lower(query))))
+      .map(([label, path]) => ({ label, detail: displayPath(path), path, completion: complete(label), depth: 0 }));
+    const shadowed = new Set(names.map(item => item.completion));
     const rows = entries.filter(item => item.directory && !item.broken && lower(item.name).includes(needle))
-      .map(item => ({ label: item.name, detail: item.path, path: item.path, completion: prefix + item.name + '/', depth: 1 }));
-    if (prefix && !needle) rows.unshift({ label: basename(directory), detail: directory, path: directory, depth: -1 });
+      .map(item => ({ label: item.name, detail: displayPath(item.path), path: item.path, completion: complete(prefix + item.name), depth: 1 }))
+      .filter(item => !shadowed.has(item.completion));
+    if (prefix && !needle) rows.unshift({ label: basename(directory), detail: displayPath(directory), path: directory, depth: -1 });
     if (!names.length && !rows.length && query) {
       const path = resolveDirectory(query, current, aliases);
-      return [{ label: 'Go to ' + query, detail: path, path }];
+      return [{ label: 'Go to ' + displayPath(query), detail: displayPath(path), path }];
     }
     return rank([...names, ...rows], needle);
   }
@@ -404,13 +421,15 @@ export default function installWorkspaceCommands(app) {
 
   function setOutput(job) {
     output.hidden = !job;
-    if (job && job.transcript.parentNode !== output) output.replaceChildren(job.transcript);
+    if (job && job.transcript.parentNode !== output) {
+      output.replaceChildren(job.transcript);
+      output.scrollTop = job.follow ? output.scrollHeight : 0;
+    }
     stop.hidden = !job?.running || !streaming;
   }
 
   function appendOutput(job, stream, data) {
     if (!data) return;
-    const atBottom = output.scrollHeight - output.scrollTop - output.clientHeight <= 16;
     const last = job.transcript.lastElementChild;
     if (last?.className === stream) last.firstChild.appendData(data);
     else {
@@ -418,7 +437,7 @@ export default function installWorkspaceCommands(app) {
       chunk.className = stream;
       job.transcript.append(chunk);
     }
-    if (atBottom && job.transcript.parentNode === output) output.scrollTop = output.scrollHeight;
+    if (job.follow && job.transcript.parentNode === output) output.scrollTop = output.scrollHeight;
   }
 
   async function runShell(source) {
@@ -429,11 +448,10 @@ export default function installWorkspaceCommands(app) {
     cancel(palette);
     populate(palette, []);
     const job = { id: crypto.randomUUID(), transcript: element('pre'), running: true, source, status: 'Running…' };
-    job.transcript.tabIndex = 0;
     transcripts.set(current.id, job);
     setOutput(job);
-    input.select();
-    hint.textContent = job.status;
+    output.focus({ preventScroll: true });
+    hint.textContent = 'Running… · PgUp/PgDn page';
     mist();
     try {
       if (streaming) {
@@ -452,7 +470,7 @@ export default function installWorkspaceCommands(app) {
       job.running = false;
       if (tab === current && visible()) {
         stop.hidden = true;
-        if (input.value.trim() === source || input.value === '/stop') hint.textContent = job.status || '/find · /grep · /cd';
+        if (input.value.trim() === source || input.value === '/stop') hint.textContent = job.status || 'PgUp/PgDn page · Esc returns to prompt';
       }
       if (host()?.tabs.includes(current)) host().refresh(current).catch(error => app.notice(error.message));
     }
@@ -471,7 +489,7 @@ export default function installWorkspaceCommands(app) {
     setOutput(job);
     palette.list.removeAttribute('data-output');
     if (!prefix) {
-      hint.textContent = job?.status || 'Tab completes · / commands · @ places · + alias';
+      hint.textContent = job?.status || 'c directories · / shell tools · @ places · + alias';
       return;
     }
     if (job?.source === value) { hint.textContent = job.status || '/find · /grep · /cd'; return; }
@@ -500,30 +518,31 @@ export default function installWorkspaceCommands(app) {
   function suggestPlaces(value, generation) {
     setOutput(null);
     const current = tab, query = value.slice(1).trim();
-    const anchor = current.anchor && { label: '@', detail: current.anchor, path: current.anchor, bookmark: true };
+    const anchor = current.anchor && { label: '@', detail: displayPath(current.anchor), path: current.anchor, bookmark: true };
     if (!query && anchor) populate(palette, [anchor]);
     hint.textContent = query ? 'Finding places…' : 'Enter returns to @ · type a place name';
     locationPromise.then(aliases => {
       if (generation !== palette.generation || current !== tab || !visible()) return;
       const needle = lower(query);
       const rows = [...aliases].filter(([name, path]) => name !== '@' && path && lower(name).startsWith(needle))
-        .map(([name, path]) => ({ label: '@' + name, detail: path, path, bookmark: true, depth: 1 }));
+        .map(([name, path]) => ({ label: '@' + name, detail: displayPath(path), path, bookmark: true, depth: 1 }));
       const choices = rank(rows, '@' + query);
       populate(palette, !query && anchor ? [anchor, ...choices] : choices);
       if (query) hint.textContent = choices.length ? '↑ ↓ choose · Tab completes · Enter goes there and sets @' : 'No matching places';
     }).catch(error => { if (generation === palette.generation) hint.textContent = error.message; });
   }
 
-  function appCommands(verb, running) {
+  function shellCommands(verb, running) {
     const builtins = commands.filter(([name]) => name.startsWith(verb) && (name !== 'agent' || currentAgent()) && (name !== 'stop' || running))
       .map(([name, detail]) => ({ label: '/' + name, detail, verb: name }));
+    if (builtins.length || !verb) return builtins;
     const matches = [...host().commands.values()].filter(item => item.inPalette !== false && !commands.some(([name]) => name === item.id)
       && (item.id.startsWith(verb) || lower(item.name).includes(verb)))
-      .map(item => ({ label: '/' + item.id, detail: item.name, action: item.id, depth: 0 }));
-    return [...builtins, ...rank(matches, '/' + verb)].slice(0, 40);
+      .map(item => ({ label: '/' + item.id, detail: 'App action · ' + item.name, action: item.id, depth: 0 }));
+    return rank(matches, '/' + verb);
   }
 
-  function refresh() {
+  function refresh({ submit = false } = {}) {
     const generation = cancel(palette);
     palette.picked = false;
     populate(palette, []);
@@ -532,6 +551,7 @@ export default function installWorkspaceCommands(app) {
     aliasForm.hidden = value !== '+';
     if (!aliasForm.hidden) { setOutput(null); hint.textContent = ''; aliasForm.elements.name.focus(); return; }
     if (value.startsWith('@')) return suggestPlaces(value, generation);
+    if (/^c\s/.test(value)) return suggestDirectories(value.slice(2).trim(), generation, 'c');
     if (!value.startsWith('/')) return shellSuggestions(input.value);
     setOutput(null);
     const hasJob = transcripts.get(tab.id)?.running && streaming;
@@ -539,10 +559,12 @@ export default function installWorkspaceCommands(app) {
     palette.list.removeAttribute('data-output');
     const match = value.match(/^\/*([a-z0-9-]*)(\s+([\s\S]*))?$/i);
     const verb = match?.[1].toLowerCase() || '';
-    const query = match?.[3]?.trimStart() || '';
+    const argument = match?.[3]?.trim() || '';
+    const defaultFind = verb === 'find' && (!argument || argument === '.');
+    const query = defaultFind ? '' : argument;
     const action = commands.find(([name]) => name === verb);
-    if (!action || !match?.[2] && verb !== 'ps') {
-      const rows = appCommands(verb, hasJob);
+    if (!action || (!match?.[2] && verb !== 'ps' && !(defaultFind && submit))) {
+      const rows = shellCommands(verb, hasJob);
       if (!rows.length && currentAgent() && input.value.startsWith('/')) {
         const forward = input.value.replace(/^\/+/, '/');
         rows.push({ label: forward, detail: 'Send to the current Eternal session', forward });
@@ -553,7 +575,7 @@ export default function installWorkspaceCommands(app) {
     }
     if (verb === 'ps') {
       populate(palette, host().tabs.map(item => ({ label: item.file?.name || basename(item.cwd),
-        detail: item.cwd, tabId: item.id })));
+        detail: displayPath(item.cwd), tabId: item.id })));
       hint.textContent = '↑ ↓ choose · Enter switches tabs';
       return;
     }
@@ -562,29 +584,39 @@ export default function installWorkspaceCommands(app) {
       return;
     }
     if (verb === 'grep' && !query.trim()) { hint.textContent = 'Type a regular expression to search file contents.'; return; }
-    if (verb === 'find' && !query.trim()) { hint.textContent = 'Type a filename or part of its path. Searching ' + tab.cwd; return; }
-    hint.textContent = verb === 'cd' ? 'Finding directories…' : 'Searching ' + tab.cwd + '…';
+    if (defaultFind && !submit) { hint.textContent = 'Enter lists files under .'; return; }
+    if (verb === 'cd') return suggestDirectories(query, generation, '/cd');
+    hint.textContent = 'Searching ' + displayPath(tab.cwd) + '…';
     const current = tab;
-    if (verb !== 'cd') {
-      palette.list.setAttribute('data-output', '');
-      palette.progress = { current, verb, query, matches: [] };
-    }
+    palette.list.setAttribute('data-output', '');
+    palette.progress = { current, verb, query, matches: [] };
     palette.startPending = async () => {
       clearTimeout(palette.timer);
       palette.startPending = undefined;
       try {
-        const response = verb === 'cd' ? null : await search(palette, current, query, verb === 'grep' ? 'contents' : 'path', true);
-        const rows = response ? matchRows(response.matches, current.cwd, verb === 'grep') : await directories(query, current);
+        const response = await search(palette, current, query, verb === 'grep' ? 'contents' : 'path', true);
+        const rows = matchRows(response.matches, current.cwd, verb === 'grep');
         if (generation !== palette.generation || !visible() || current !== host().active()) return;
         const count = displayMatches(rows, verb, query);
-        hint.textContent = count
-          ? (verb === 'cd' ? '↑ ↓ choose · Tab completes the path · Enter goes there' : '↑ ↓ choose · Enter opens · Esc closes')
-          : 'No matches in ' + current.cwd;
+        hint.textContent = count ? '↑ ↓ choose · PgUp/PgDn page · Enter opens' : 'No matches in ' + displayPath(current.cwd);
       } catch (error) {
         if (generation === palette.generation) hint.textContent = error.message.replace(/^Error invoking remote method '[^']+': Error: /, '');
       }
     };
-    palette.timer = setTimeout(palette.startPending, 130);
+    if (submit) void palette.startPending();
+    else palette.timer = setTimeout(palette.startPending, 130);
+  }
+
+  function suggestDirectories(query, generation, prefixCommand) {
+    const current = tab;
+    setOutput(null);
+    palette.list.removeAttribute('data-output');
+    hint.textContent = 'Finding directories…';
+    directories(query, current, prefixCommand).then(rows => {
+      if (generation !== palette.generation || !visible() || current !== tab) return;
+      populate(palette, rows.map(item => ({ ...item, verb: 'cd', prefixCommand })));
+      hint.textContent = 'Tab completes · Enter changes directory';
+    }).catch(error => { if (generation === palette.generation) hint.textContent = error.message; });
   }
 
   function displayMatches(rows, verb, query) {
@@ -655,7 +687,13 @@ export default function installWorkspaceCommands(app) {
       if (job?.running) { setInput(job.source); stopCommand(); }
       return;
     }
-    if (!item.path && ['find', 'grep', 'cd'].includes(item.verb)) return setInput('/' + item.verb + ' ');
+    if (!item.path && item.verb === 'find') {
+      input.value = '/find';
+      input.focus();
+      refresh({ submit: true });
+      return;
+    }
+    if (!item.path && ['grep', 'cd'].includes(item.verb)) return setInput('/' + item.verb + ' ');
     if (item.verb === 'cd' || item.bookmark) {
       const entry = await call('path:stat', item.path);
       if (!entry.directory) throw new Error('Choose a directory.');
@@ -665,7 +703,7 @@ export default function installWorkspaceCommands(app) {
       if (item.bookmark && item.label !== '@') await host().setAnchor(current, current.cwd);
       if (docked && current === tab && visible()) {
         setInput('');
-        hint.textContent = item.bookmark ? `@ ${current.anchor}` : current.cwd;
+        hint.textContent = item.bookmark ? `@ ${displayPath(current.anchor)}` : displayPath(current.cwd);
       }
       return;
     }
@@ -693,16 +731,58 @@ export default function installWorkspaceCommands(app) {
   }
   palette.choose = item => chooseCommand(item).catch(error => { if (visible()) hint.textContent = error.message; else app.notice(error.message); });
 
+  function completeDirectory() {
+    const current = tab, value = input.value.trimStart(), query = value.slice(1).trim();
+    if (value === 'c') return setInput('c ');
+    const complete = item => {
+      if (tab !== current || input.value.trimStart() !== value || !item?.completion) return;
+      const name = item.completion;
+      setInput('c ' + (name === query && !query.endsWith('/') ? name + '/' : name));
+    };
+    const item = palette.items[palette.index];
+    if (item?.prefixCommand === 'c') return complete(item);
+    directories(query, current, 'c').then(([first]) => complete(first))
+      .catch(error => { if (tab === current) hint.textContent = error.message; });
+  }
+
+  const isPage = key => key === 'PageUp' || key === 'PageDown';
+  const pageDirection = key => key === 'PageUp' ? -1 : 1;
   function navigateKeys(event, surface) {
     if (!surface.items.length || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return false;
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    if (isPage(event.key)) {
+      const rows = [...surface.list.children], direction = pageDirection(event.key);
+      const step = app.pageItem || host()?.pageItem;
+      const index = step ? step(rows, surface.index, direction, surface.list.clientHeight)
+        : Math.max(0, Math.min(rows.length - 1, surface.index + direction));
+      select(surface, index);
+      surface.picked = true;
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       select(surface, (surface.index + (event.key === 'ArrowDown' ? 1 : -1) + surface.items.length) % surface.items.length);
       surface.picked = true;
     } else if (event.key === 'Enter' || event.key === 'Tab' && !event.shiftKey) {
       const item = surface.items[surface.index];
       if (event.key === 'Tab' && surface === palette && item.bookmark) setInput(item.label);
-      else if (event.key === 'Tab' && surface === palette && item.completion) setInput('/cd ' + item.completion);
+      else if (event.key === 'Tab' && surface === palette && item.completion) setInput((item.prefixCommand || '/cd') + ' ' + item.completion);
       else surface.choose(item);
+    } else return false;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    return true;
+  }
+
+  function pageOutput(event) {
+    if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return false;
+    const { key } = event;
+    const job = transcripts.get(tab?.id);
+    if (!job || output.hidden) return false;
+    if (key === 'Home' || key === 'End') {
+      job.follow = key === 'End';
+      output.scrollTop = job.follow ? output.scrollHeight : 0;
+    } else if (isPage(key) || key === ' ' || key === 'ArrowDown' || key === 'ArrowUp') {
+      const up = key === 'PageUp' || key === 'ArrowUp' || key === ' ' && event.shiftKey;
+      const distance = isPage(key) || key === ' ' ? output.clientHeight * .9 : 32;
+      job.follow = false;
+      output.scrollTop += up ? -distance : distance;
     } else return false;
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -716,6 +796,17 @@ export default function installWorkspaceCommands(app) {
       closeSurface();
       return;
     }
+    if (output.contains(event.target)) {
+      if (pageOutput(event)) return;
+      if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
+      if (['Escape', 'Enter'].includes(event.key) || [...event.key].length === 1) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (['Escape', 'Enter'].includes(event.key)) input.select();
+        else setInput(event.key);
+      }
+      return;
+    }
     if (event.target === input) {
       if (event.key === 'Escape' && !event.isComposing) {
         event.preventDefault();
@@ -724,11 +815,29 @@ export default function installWorkspaceCommands(app) {
         return;
       }
       const submit = event.key === 'Enter' && !event.ctrlKey && !event.altKey && !event.metaKey && !event.isComposing;
-      if (submit && !palette.picked && /^\s*\/(?:find|grep)\s+\S/i.test(input.value)) {
+      if (!event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && !event.isComposing
+          && event.key === 'Tab' && /^\s*c(?:\s|$)/.test(input.value)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return completeDirectory();
+      }
+      if (submit && !palette.picked && /^\s*\/(?:find(?:\s|$)|grep\s+\S)/i.test(input.value)) {
         event.preventDefault();
         event.stopImmediatePropagation();
         if (palette.startPending) void palette.startPending();
-        else if (!palette.request && !palette.items.length) { refresh(); void palette.startPending?.(); }
+        else if (!palette.request && (!palette.list.hasAttribute('data-output') || !palette.items.length)) refresh({ submit: true });
+        return;
+      }
+      if (submit && /^\s*c(?:\s|$)/.test(input.value)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        const current = tab, value = input.value.trimStart(), query = value.slice(1).trim();
+        if (value === 'c') return setInput('c ');
+        const item = palette.items[palette.index];
+        if (item?.prefixCommand === 'c') return palette.choose(item);
+        directories(query, current, 'c').then(([match]) => {
+          if (tab === current && input.value.trimStart() === value && match) palette.choose({ ...match, verb: 'cd', prefixCommand: 'c' });
+        }).catch(error => { hint.textContent = error.message; });
         return;
       }
       const bare = !/^[\s]*[@/]/.test(input.value);
@@ -740,6 +849,7 @@ export default function installWorkspaceCommands(app) {
         else runShell(input.value);
         return;
       }
+      if (isPage(event.key) && !palette.items.length && pageOutput(event)) return;
       return navigateKeys(event, palette);
     }
     if (!popup.hidden && linkContext?.editor.contentDOM.contains(event.target)) {
@@ -787,7 +897,13 @@ export default function installWorkspaceCommands(app) {
         if (!host()?.tabs.some(tab => tab.id === id)) transcripts.delete(id);
       }
     })),
-    app.on('shell-commands', current => catalogs.delete(current)),
+    app.on('shell-commands', current => {
+      catalogs.delete(current);
+      if (current === tab && visible() && /^(?:c\s|\/cd\s|@)/.test(input.value.trimStart())) {
+        locationPromise = namedPlaces(tab);
+        refresh();
+      }
+    }),
     app.on('navigate', state => {
       if (visible() && tab.id === state.id) { locationPromise = namedPlaces(tab); refresh(); }
     }),
@@ -810,6 +926,7 @@ export default function installWorkspaceCommands(app) {
     dialog.remove();
     popup.remove();
     welcomeButton.remove();
+    directoryButton.remove();
     removeCSS();
   };
 }

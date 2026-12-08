@@ -215,6 +215,8 @@ function mountImage(root, tools, url, file, heading, error, adjacent, signal) {
       }
       case 'ArrowUp': case 'ArrowDown':
         stage.scrollTop += event.key === 'ArrowUp' ? -60 : 60; break;
+      case 'PageUp': case 'PageDown':
+        stage.scrollTop += (event.key === 'PageUp' ? -.9 : .9) * stage.clientHeight; break;
       case '+': case '=': changeZoom(1); break;
       case '-': changeZoom(-1); break;
       case '0': layout(null); break;

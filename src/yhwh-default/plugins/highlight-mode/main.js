@@ -341,6 +341,16 @@ export default function installHighlightMode(app) {
     else if (ctrl && !alt && (key === '/' || key === '?')) action = () => contextPanel(key === '?');
     else if (key in directions && !shift) action = plain
       ? () => highlight(neighbor(selection, choices, key)) : () => resize(key);
+    else if (plain && !shift && (key === 'PageUp' || key === 'PageDown')) action = () => {
+      const direction = key === 'PageUp' ? 'ArrowUp' : 'ArrowDown';
+      let last = selection;
+      const seen = new Set([last]);
+      for (let next = neighbor(last, choices, direction); next && !seen.has(next); next = neighbor(last, choices, direction)) {
+        seen.add(next);
+        last = next;
+      }
+      highlight(last);
+    };
     else if (plain && key === 'Tab') action = () => {
       const next = (choices.indexOf(selection) + (shift ? -1 : 1) + choices.length) % choices.length;
       highlight(choices[next]);

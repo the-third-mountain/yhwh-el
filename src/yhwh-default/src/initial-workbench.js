@@ -1,5 +1,6 @@
 import { gridSize, gridSource } from '../../lib/initial-grid.mjs';
 import { asText, tokenize } from '../../lib/initial.mjs';
+import { pageDirection, pageHeight, pageItem } from '../../lib/page-navigation.mjs';
 
 const kinds = [
   ['Atomics', 'Atomics', '/bin'], ['Builtins', 'Builtins', '/usr/bin'],
@@ -122,10 +123,20 @@ export function createWorkbench({ catalog, token, run, runShell, details, save, 
   };
   shell.addEventListener('keydown', event => {
     if (event.defaultPrevented || event.isComposing) return;
-    const direction = navigationKey(event, 'terminal');
-    if (!direction) return;
     const target = event.target;
     const gridCell = target.closest('[data-cell]');
+    const page = pageDirection(event);
+    if (page && (gridCell || target === search || shelf.contains(target))) {
+      const region = gridCell ? screen : shelf;
+      const items = [...region.querySelectorAll(gridCell ? '[data-cell]' : '.initial-tile')];
+      if (!items.length) return;
+      const index = Math.max(0, items.indexOf(gridCell || target.closest('.initial-tile')));
+      items[pageItem(items, index, page, pageHeight(region))]?.focus();
+      event.preventDefault();
+      return;
+    }
+    const direction = navigationKey(event, 'terminal');
+    if (!direction) return;
     const step = direction === 'up' || direction === 'left' ? -1 : 1;
     if (gridCell) {
       const index = Number(gridCell.dataset.cell);

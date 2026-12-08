@@ -1,3 +1,5 @@
+import { pageDirection, pageHeight, pageItem } from './page-navigation.mjs';
+
 export function mountSongPicker(host, playlist, select, { external = false, current } = {}) {
   const document = host.ownerDocument;
   const list = document.createElement('ul');
@@ -23,6 +25,12 @@ export function mountSongPicker(host, playlist, select, { external = false, curr
   list.addEventListener('keydown', event => {
     if (event.ctrlKey || event.altKey || event.metaKey) return;
     const index = rows.indexOf(event.target);
+    const page = pageDirection(event);
+    if (page) {
+      event.preventDefault();
+      rows[pageItem(rows, index, page, pageHeight(list))]?.focus();
+      return;
+    }
     const next = { ArrowUp: index - 1, k: index - 1, ArrowDown: index + 1, j: index + 1, Home: 0, End: rows.length - 1 }[event.key];
     if (next === undefined) return;
     event.preventDefault();

@@ -39,18 +39,14 @@
       <span class="developer-mode-glyphs" aria-hidden="true"><span class="xp">χρ</span><span class="ix">ιχ</span></span>
     </label>
   </header>
-  <div class="tab-strip"><nav id="tabs" role="tablist" aria-label="Workspace tabs"></nav><nav id="binnamon-tabs" role="tablist" aria-label="Native applications" hidden></nav><button data-command="new-tab" title="New tab (Ctrl+T)" aria-label="New tab">＋</button><button class="quiet" data-command="palette" title="Command palette (Ctrl+P)">:</button></div>
+  <div class="tab-strip"><nav id="tabs" role="tablist" aria-label="Workspace tabs"></nav><nav id="binnamon-tabs" role="tablist" aria-label="Native applications" hidden></nav><button data-command="new-tab" title="New tab (Ctrl+T)" aria-label="New tab">＋</button><button class="quiet" data-command="palette" title="App actions (Ctrl+P)">App actions</button></div>
   <div class="workspace workspace-split mod-root" id="workspace">
     <nav class="ribbon side-dock-ribbon" aria-label="Tools">
-      <button data-command="toggle-files" title="File manager (Ctrl+Shift+E)" aria-label="Toggle file manager">▤</button>
+      <button type="button" class="ribbon-file-tool" data-command="toggle-files" title="File manager (Ctrl+Shift+E)" aria-label="Toggle file manager">ls</button>
       <button class="ribbon-file-tool" data-command="grep" title="grep · Search paths or file contents">grep</button>
       <button class="ribbon-file-tool" data-command="sed" title="sed · Preview and rename files">sed</button>
-      <button type="button" class="ribbon-file-tool" data-command="ask" title="Try the app with YHWH" hidden>ask</button>
-      <button data-command="toggle-terminal" title="Toggle terminal (Ctrl+`)" aria-label="Toggle terminal">›_</button>
-      <button data-command="palette" title="Command palette (Ctrl+P)" aria-label="Command palette">:</button>
-      <button data-command="margins" title="In the margins" aria-label="In the margins">≡</button>
-      <button data-command="inbox" title="Inbox" aria-label="Open Inbox">✉</button>
-      <button data-command="focus-document" title="Document" aria-label="Focus document">▱</button>
+      <button type="button" class="ribbon-file-tool" data-command="toggle-terminal" title="Toggle terminal (Ctrl+`)" aria-label="Toggle terminal">sh</button>
+      <button data-command="palette" title="App actions (Ctrl+P)" aria-label="App actions">:</button>
       <div class="ribbon-spacer"></div>
       <button data-command="settings" title="Settings (Ctrl+,)" aria-label="Settings">☷</button>
     </nav>
@@ -112,7 +108,7 @@
           <div id="eternal-sessions"></div>
           <div class="eternal-bar" aria-label="Eternal controls">
             <div id="eternal-context"><strong id="eternal-mode"></strong><span id="eternal-agent"></span><span class="muted" id="eternal-access"></span></div>
-            <div class="eternal-actions"><button type="button" data-command="slash-commands"><kbd>/</kbd> Commands</button><button type="button" data-command="shortcut-guide"><kbd>Ctrl+?</kbd> Shortcuts</button></div>
+            <div class="eternal-actions"><button type="button" data-command="slash-commands"><kbd>Ctrl+/</kbd> Shell</button><button type="button" data-command="shortcut-guide"><kbd>Ctrl+?</kbd> Shortcuts</button></div>
           </div>
         </div>
       </section>

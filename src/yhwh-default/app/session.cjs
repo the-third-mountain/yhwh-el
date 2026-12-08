@@ -10,6 +10,7 @@ const files = require('../../lib/files.cjs');
 const { ruleFile, feedbackFile, languageRuleLine, languageFeedbackLine } = require('../../lib/editor-language.mjs');
 const { resolveConfig, configLocations, userDirectory, saveSettings, ancestors, settingsFile } = require('./config.cjs');
 const keys = require('../../lib/keys.cjs');
+const { listManuals, readManual } = require('./manuals.cjs');
 const { mail } = require('./mail.cjs');
 const { pieceOfferingDraft } = require('../../lib/mail-message.cjs');
 const { eternalCommand } = require('../../lib/eternal.cjs');
@@ -410,7 +411,8 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       for (let i = 0; i + 1 < records.length; i++) {
         const name = records[i], location = records[i + 1];
         if (!name.startsWith('directory-name=') || !location.startsWith('directory-path=')) continue;
-        const target = location.slice('directory-path='.length);
+        const value = location.slice('directory-path='.length);
+        const target = value === '~' || value.startsWith('~/') ? os.homedir() + value.slice(1) : value;
         if (target) locations.push([name.slice('directory-name='.length), path.resolve(runtime[0], target)]);
       }
       return Object.fromEntries(locations);
@@ -615,6 +617,8 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     });
     handle('shell:prefix', (id, action, request) => {
       const focus = focuses.get(id);
+      if (action === 'manuals' && focus) return listManuals();
+      if (action === 'read-manual' && focus) return readManual(request);
       if (action === 'write-alias' && focus) {
         if (process.platform === 'win32') throw new Error('Bash aliases require a Unix host.');
         return changeBshrc(bshrcFile(), text => updateAlias(text, request?.name, request?.source));
@@ -764,7 +768,9 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     handle('plugins', async (configuration, origins = {}) => {
       const directories = [path.join(root, 'plugins', 'hello-world')];
       if (interfaceName === 'default') directories.push(path.join(root, 'plugins', 'highlight-mode'));
-      if (interfaceName === 'default' || three) directories.push(path.join(root, 'plugins', 'workspace-commands'));
+      if (interfaceName === 'default' || three) {
+        for (const name of ['workspace-commands', 'man']) directories.push(path.join(root, 'plugins', name));
+      }
       let extra = [];
       try { extra = JSON.parse(configuration || '[]'); } catch { throw new Error(ui("plugins-must-be-a-json-array-of-plugin-directori")); }
       for (const value of extra) directories.push(path.resolve(origins.plugins || userDirectory(), value));

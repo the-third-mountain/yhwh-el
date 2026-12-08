@@ -15,6 +15,7 @@ import { createCircus } from './circus.js';
 import verseCopy from '../../../etc/default/text-verses.json';
 const verseText = interfaceText(verseCopy);
 import { canonical, fromEvent, keyLabel } from '../../lib/key-names.cjs';
+import { pageDirection, pageItem, terminalPage } from '../../lib/page-navigation.mjs';
 import panelKeys from '../../../etc/default/panel-keys.json';
 import workspaceSettings from '../../../etc/default/workspace-settings.json';
 import { mountTerminalSettings } from '../../lib/terminal-settings-view.mjs';
@@ -372,6 +373,11 @@ function createTerminal(tab, id, container = tab.terminalElement, runtime) {
     const fit = new FitAddon();
     terminal.loadAddon(fit);
     terminal.open(element);
+    terminal.attachCustomKeyEventHandler(event => {
+      if (!terminalPage(terminal, event)) return true;
+      event.preventDefault();
+      return false;
+    });
     loadTerminalImages(terminal);
     Object.assign(session, { terminal, fit });
     terminal.onData(data => {
@@ -2114,6 +2120,12 @@ function showDirectoryMenu(title, items, { trigger, point } = {}) {
   menu.onkeydown = event => {
     const directions = { ArrowDown: 1, ArrowUp: -1 };
     const step = directions[event.key], current = buttons.indexOf(document.activeElement);
+    const page = pageDirection(event);
+    if (page) {
+      event.preventDefault(); event.stopPropagation();
+      buttons[pageItem(buttons, current, page, menu.clientHeight)]?.focus();
+      return;
+    }
     if (!step && !['Home', 'End'].includes(event.key)) return;
     event.preventDefault(); event.stopPropagation();
     buttons[step ? (current + step + buttons.length) % buttons.length : event.key === 'Home' ? 0 : buttons.length - 1].focus();
@@ -2587,7 +2599,7 @@ addFocusView({ id: 'yhwh-song-video', title: 'YHWH song video', mount(host, { tr
 } });
 function pluginAPI() {
   return { words, notice, editWords, addCommand, addPanel, movePanel, addFocusView, showFocusView, openFile, navigate, showEternal, addName: options => names.add(options), address, currentLevel, getFocus: () => ({ id: active().id, cwd: active().cwd, file: active().file?.path }), getEditor: () => active()?.editor,
-    interface: boot.interface, workspaceCommandStreams: boot.workspaceCommandStreams,
+    interface: boot.interface, workspaceCommandStreams: boot.workspaceCommandStreams, pageItem,
     createCitation: verseUI.createCitation, showVerse: verseUI.browse,
     on(name, callback) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(callback); return () => listeners.get(name).delete(callback); },
     injectCSS(css) { const style = document.createElement('style'); style.textContent = css; document.head.append(style); return () => style.remove(); },
@@ -2692,7 +2704,7 @@ const definitions = [
   ['hotkeys', 'Hotkeys', '', openHotkeys],
   ['shortcut-guide', 'Show shortcuts', 'Ctrl+Shift+/', openHotkeys],
   ['recent-shortcuts', 'Help rebinding recently triggered key combos', '', recentShortcuts],
-  ['slash-commands', 'Slash commands', 'Ctrl+/', () => slashCommands()],
+  ['slash-commands', 'Shell prompt', 'Ctrl+/', () => slashCommands()],
   ['reload-keys', 'Reload configuration and keys', '', async () => { await call('config:reload'); await refreshKeySettings(); notice('Configuration and keys reloaded.'); }],
   ['terminal-copy', 'Copy terminal selection', 'Ctrl+Shift+C', () => {
     const session = paneSession(active());
@@ -3584,7 +3596,7 @@ function iconRowStep(rows, current, direction) {
   return best;
 }
 function handleFilesKey(event, target) {
-  const rows = [...$('#file-list').querySelectorAll('[data-path]')], tab = active();
+  const list = $('#file-list'), rows = [...list.querySelectorAll('[data-path]')], tab = active();
   let current = rows.findIndex(row => row.dataset.path === tab.fileCursor);
   if (current < 0) current = rows.findIndex(row => tab.selected.has(row.dataset.path));
   const row = target?.closest('[data-path]') || rows[current];
@@ -3595,6 +3607,7 @@ function handleFilesKey(event, target) {
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   const icons = tab.filesView === 'icons';
   const vertical = ['ArrowDown', 'ArrowUp'].includes(event.key);
+  const page = pageDirection(event);
   let action, selection;
   if (event.key === 'Escape' && (tab.selected.size || tab.fileSelectionMode)) action = () => {
     tab.selected.clear();
@@ -3604,6 +3617,7 @@ function handleFilesKey(event, target) {
   else if (event.key === 'ArrowLeft' && tab.folders.get(row?.dataset.path)?.open) action = () => toggleFolder(row, false);
   else if (event.key === 'Home') selection = rows[0];
   else if (event.key === 'End') selection = rows.at(-1);
+  else if (page) selection = rows[pageItem(rows, Math.max(0, current), page, list.clientHeight)];
   else if (vertical && icons) selection = iconRowStep(rows, current, event.key === 'ArrowDown' ? 1 : -1);
   else if (vertical || (icons && ['ArrowLeft', 'ArrowRight'].includes(event.key))) {
     const step = ['ArrowDown', 'ArrowRight'].includes(event.key) ? 1 : -1;
@@ -3851,7 +3865,6 @@ for (const [selector, area] of [['#navigation-area', 'left'], ['#right-panels', 
   boot = await call('bootstrap'); words = boot.words; $('#higher-help').textContent = words.helpButton;
   if (boot.interface === 'default') {
     addCommand({ id: 'ask', name: 'ask · Try the app with YHWH', run: () => showEternal(askPrompt) });
-    $('.ribbon [data-command="ask"]').hidden = false;
   }
   if (bridge.desktopWindow) {
     const { controls, reload, maximized } = await bridge.desktopWindow('state');

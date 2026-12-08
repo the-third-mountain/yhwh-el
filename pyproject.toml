@@ -25,7 +25,7 @@ package-dir = {yhwh_el = "."}
 include-package-data = false
 
 [tool.setuptools.package-data]
-yhwh_el = ["bin/*", "etc/**/*", "include/**/*", "lib/**/*", "mnt/**/*", "mnt/**/.@", "share/yhwh/**/*", "share/applications/*", "share/icons/**/*", "src/lib/**/*", "src/company/app/**/*", "src/company/docs/**/*", "src/company/reference/**/*", "src/company/package.json", "src/tools/**/*", "src/yhwh-default/app/**/*", "src/yhwh-default/src/**/*", "src/yhwh-default/plugins/**/*", "src/yhwh-default/package.json", "src/package.json", "src/package-lock.json", "var/declarative/*"]
+yhwh_el = ["bin/*", "etc/**/*", "include/**/*", "lib/**/*", "mnt/**/*", "mnt/**/.@", "share/yhwh/**/*", "share/man/**/*", "share/applications/*", "share/icons/**/*", "src/lib/**/*", "src/company/app/**/*", "src/company/docs/**/*", "src/company/reference/**/*", "src/company/package.json", "src/tools/**/*", "src/yhwh-default/app/**/*", "src/yhwh-default/src/**/*", "src/yhwh-default/plugins/**/*", "src/yhwh-default/package.json", "src/package.json", "src/package-lock.json", "var/declarative/*"]
 
 [tool.setuptools.data-files]
 "share/man/man1" = ["share/man/man1/yhwh-el.1"]

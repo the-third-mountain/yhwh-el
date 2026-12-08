@@ -1,4 +1,5 @@
 import { keyLabel } from '../../lib/key-names.cjs';
+import { pageDirection, pageHeight, pageItem } from '../../lib/page-navigation.mjs';
 
 export const publisherWebsiteButtons = `
   <button type="button" data-url="https://thedynamiclinker.com/">The Dynamic Linker ↗</button>
@@ -36,6 +37,13 @@ export function showRecentShortcuts({ modal, escape, history, edit, navigationKe
     for (const [index, button] of [...list.children].entries()) button.onclick = () => edit(entries[index]);
     list.onkeydown = event => {
       if (!event.target.matches('button')) return;
+      const page = pageDirection(event);
+      if (page) {
+        event.preventDefault();
+        const rows = [...list.children];
+        rows[pageItem(rows, rows.indexOf(event.target), page, pageHeight(list))]?.focus();
+        return;
+      }
       const direction = menuDirection(event, navigationKey);
       const next = direction === 'down' ? event.target.nextElementSibling : direction === 'up' ? event.target.previousElementSibling : null;
       if (next) { event.preventDefault(); next.focus(); }
@@ -69,10 +77,24 @@ function menuDirection(event, navigationKey) {
 export function menuKeys(search, results, navigationKey) {
   search.addEventListener('keydown', event => {
     if (event.isComposing || !results.firstElementChild) return;
+    const page = pageDirection(event);
+    if (page) {
+      event.preventDefault();
+      const rows = [...results.children];
+      rows[pageItem(rows, 0, page, pageHeight(results))]?.focus();
+      return;
+    }
     if (event.key === 'Enter') { event.preventDefault(); results.firstElementChild.click(); }
     if (menuDirection(event, navigationKey) === 'down') { event.preventDefault(); results.firstElementChild.focus(); }
   });
   results.addEventListener('keydown', event => {
+    const page = pageDirection(event);
+    if (page && event.target.matches('button')) {
+      event.preventDefault();
+      const rows = [...results.children];
+      rows[pageItem(rows, rows.indexOf(event.target), page, pageHeight(results))]?.focus();
+      return;
+    }
     const direction = menuDirection(event, navigationKey);
     if (event.isComposing || !event.target.matches('button') || !['up', 'down'].includes(direction)) return;
     event.preventDefault();

@@ -57,14 +57,14 @@ export function mountChat(element, { active, address, level, energy, mobile, arc
   element.innerHTML = `<div class="chat-header">
     <button type="button" data-history-toggle aria-expanded="false" aria-controls="yhwh-chat-history">History</button>
     <button type="button" data-new-chat>＋ New conversation</button>
-    ${mobile ? '<button type="button" data-command="slash-commands"><kbd>Ctrl+/</kbd> Commands</button><button type="button" data-command="shortcut-guide"><kbd>Ctrl+?</kbd> Shortcuts</button>' : ''}
+    ${mobile ? '<button type="button" data-command="slash-commands"><kbd>Ctrl+/</kbd> Slash commands</button><button type="button" data-command="shortcut-guide"><kbd>Ctrl+?</kbd> Shortcuts</button>' : ''}
     <button type="button" data-command="chat-close" aria-label="Close conversation" title="Close conversation">×</button>
   </div>
   <div class="chat-layout">
     <nav id="yhwh-chat-history" aria-label="Chat history" hidden></nav>
     <div class="chat-thread">
       <div class="chat-workspace"><strong data-chat-title></strong><small data-chat-directory></small></div>
-      <div class="conversation-log" role="log" aria-live="polite" aria-label="Conversation with YHWH"></div>
+      <div class="conversation-log" tabindex="0" role="log" aria-live="polite" aria-label="Conversation with YHWH"></div>
       <form id="yhwh-chat-form">
         <div class="chat-files" aria-label="Attached files" hidden></div>
         <textarea aria-label="Message YHWH" rows="2" maxlength="${limits.maxMessageLength}" aria-describedby="chat-hint"></textarea>
