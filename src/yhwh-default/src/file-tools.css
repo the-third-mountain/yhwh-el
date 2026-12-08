@@ -1,4 +1,7 @@
 .ribbon .ribbon-file-tool { font: 600 .75rem ui-monospace, monospace; }
+.ribbon-file-flags { display: flex; gap: 1px; }
+.ribbon .ribbon-file-flags button { width: 24px; padding-inline: 0; }
+.ribbon .ribbon-file-flags [data-command="toggle-hidden"][aria-pressed="true"] { background: #000; color: #fff; }
 .file-transfer-rail { display: flex; flex-direction: row; align-items: center; gap: 6px; padding: 3px 8px; }
 .file-transfer-rail button { width: 34px; height: 34px; padding: 2px; font: 600 .75rem ui-monospace, monospace; color: var(--muted); background: var(--rail); }
 .file-tool {

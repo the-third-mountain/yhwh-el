@@ -740,9 +740,7 @@ function renderFiles() {
   }
   renderFileSelection(tab);
   const hiddenFiles = tab.config.values.show_hidden === 'true';
-  const hiddenToggle = $('#files [data-command="toggle-hidden"]');
-  hiddenToggle.setAttribute('aria-pressed', String(hiddenFiles));
-  hiddenToggle.innerHTML = fileIcons[hiddenFiles ? 'visible' : 'hidden'];
+  $('.ribbon [data-command="toggle-hidden"]').setAttribute('aria-pressed', String(hiddenFiles));
   renderBookmark(tab);
   renderLocation(tab);
   $('#shell-state').textContent = ui("-files");

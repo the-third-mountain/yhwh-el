@@ -42,7 +42,10 @@
   <div class="tab-strip"><nav id="tabs" role="tablist" aria-label="Workspace tabs"></nav><nav id="binnamon-tabs" role="tablist" aria-label="Native applications" hidden></nav><button data-command="new-tab" title="New tab (Ctrl+T)" aria-label="New tab">＋</button><button class="quiet" data-command="palette" title="App actions (Ctrl+P)">App actions</button></div>
   <div class="workspace workspace-split mod-root" id="workspace">
     <nav class="ribbon side-dock-ribbon" aria-label="Tools">
-      <button type="button" class="ribbon-file-tool" data-command="toggle-files" title="File manager (Ctrl+Shift+E)" aria-label="Toggle file manager">ls</button>
+      <div class="ribbon-file-flags" role="group" aria-label="File manager controls">
+        <button type="button" class="ribbon-file-tool" data-command="toggle-files" title="File manager (Ctrl+Shift+E)" aria-label="Toggle file manager">ls</button>
+        <button type="button" class="ribbon-file-tool" data-command="toggle-hidden" title="Show hidden files" aria-label="Show hidden files" aria-pressed="false">-a</button>
+      </div>
       <button class="ribbon-file-tool" data-command="grep" title="grep · Search paths or file contents">grep</button>
       <button class="ribbon-file-tool" data-command="sed" title="sed · Preview and rename files">sed</button>
       <button type="button" class="ribbon-file-tool" data-command="toggle-terminal" title="Toggle terminal (Ctrl+`)" aria-label="Toggle terminal">sh</button>
@@ -59,7 +62,7 @@
           <button data-command="expand-files" data-file-icon="maximize" title="Expand or restore file manager (Ctrl+D)" aria-label="Expand file manager" aria-pressed="false"></button>
           <button type="button" data-command="directory-actions" data-file-icon="more" title="Directory actions" aria-label="Directory actions" aria-haspopup="true" aria-expanded="false"></button>
         </header>
-        <div class="file-filter"><input id="file-filter" placeholder="Filter files…" aria-label="Filter files"><div class="file-views" role="group" aria-label="Files view"><button type="button" data-command="files-view-icons" data-file-icon="grid" title="Icon view" aria-label="Icon view" aria-pressed="false"></button><button type="button" data-command="files-view-list" data-file-icon="list" title="List view" aria-label="List view" aria-pressed="true"></button></div><button data-command="toggle-hidden" data-file-icon="hidden" title="Show hidden files" aria-label="Show hidden files"></button><button type="button" data-command="files-select-mode" data-file-icon="select" title="Select files" aria-label="Select files" aria-pressed="false" hidden></button></div>
+        <div class="file-filter"><input id="file-filter" placeholder="Filter files…" aria-label="Filter files"><div class="file-views" role="group" aria-label="Files view"><button type="button" data-command="files-view-icons" data-file-icon="grid" title="Icon view" aria-label="Icon view" aria-pressed="false"></button><button type="button" data-command="files-view-list" data-file-icon="list" title="List view" aria-label="List view" aria-pressed="true"></button></div><button type="button" data-command="files-select-mode" data-file-icon="select" title="Select files" aria-label="Select files" aria-pressed="false" hidden></button></div>
         <div id="file-list" role="listbox" tabindex="0" aria-label="Directory contents" aria-multiselectable="true"></div>
         <p id="file-count" role="status" hidden></p>
         <footer class="directory-footer" aria-label="Working bookmark">

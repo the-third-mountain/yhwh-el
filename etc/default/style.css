@@ -10,7 +10,7 @@
   --text-muted: #93919f; --text-accent: #b7a1ef; --interactive-accent: #332b45;
   --background-modifier-border: #303037; --active-line: #ffffff03;
   --editor-size: 18px; --editor-font: 'Noto Sans', 'Noto Sans Hebrew', 'Noto Sans Phoenician', system-ui, sans-serif; --line-width: 820px;
-  --sidebar-width: 258px; --terminal-height: 240px;
+  --sidebar-width: 258px; --terminal-height: 240px; --ribbon-width: 58px;
   font: var(--ui-size, 16px)/1.5 Inter, 'Segoe UI', system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
@@ -64,7 +64,7 @@ kbd { font: .8125rem monospace; padding: 2px 5px; background: var(--sidebar); bo
 .setting-row.profile-setting { justify-content: start; flex-wrap: wrap; gap: 8px; }
 .profile-setting .profile-picture { width: 44px; height: 44px; }
 .profile-setting strong { margin-inline-end: auto; }
-.tab-strip { height: 39px; min-height: 39px; display: flex; align-items: center; background: var(--sidebar); border-bottom: 1px solid var(--line); padding: 0 8px 0 48px; gap: 6px; }
+.tab-strip { height: 39px; min-height: 39px; display: flex; align-items: center; background: var(--sidebar); border-bottom: 1px solid var(--line); padding: 0 8px 0 calc(var(--ribbon-width) + 4px); gap: 6px; }
 .tab-strip > [data-command="new-tab"] { cursor: default; }
 #tabs, #binnamon-tabs { display: flex; min-width: 0; overflow: auto; scrollbar-width: none; gap: 3px; }
 #tabs::-webkit-scrollbar, #binnamon-tabs::-webkit-scrollbar { display: none; }
@@ -95,7 +95,7 @@ kbd { font: .8125rem monospace; padding: 2px 5px; background: var(--sidebar); bo
 .tab-drag-preview.tab-drag-outside { opacity: .65; }
 .quiet { margin-left: auto; color: var(--muted); }
 .workspace { min-height: 0; flex: 1; display: flex; background-size: cover; background-position: center; }
-.ribbon { width: 44px; min-width: 44px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 4px; background: var(--rail); border-right: 1px solid var(--line); }
+.ribbon { width: var(--ribbon-width); min-width: var(--ribbon-width); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 4px; background: var(--rail); border-right: 1px solid var(--line); }
 .ribbon button { font-size: 18px; color: var(--muted); width: 34px; height: 34px; padding: 2px; }
 .ribbon-spacer { flex: 1; }
 .navigation-area { display: flex; width: var(--sidebar-width); flex-shrink: 0; min-width: 180px; position: relative; }
