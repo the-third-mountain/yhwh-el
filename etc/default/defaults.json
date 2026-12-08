@@ -5,6 +5,8 @@
   "genesis_background": "wadi-el-hol",
   "font_size": "18",
   "show_hidden": "false",
+  "file_type_icons": "false",
+  "thumbnails": "false",
   "ask_at": "false",
   "sidebar_width": "258",
   "terminal_height": "240",

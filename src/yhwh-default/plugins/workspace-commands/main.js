@@ -331,7 +331,7 @@ export default function installWorkspaceCommands(app) {
   directoryButton.setAttribute('aria-label', 'Change directory');
   directoryButton.onclick = () => open('c ');
   document.querySelector('.ribbon [data-command="toggle-files"]')?.after(directoryButton);
-  let original, originalNameAction, command, removeWorkspaceShell, tab, locationPromise, linkContext, welcomeForeground;
+  let original, originalWorkspaceShell, originalNameAction, command, workspaceShell, tab, locationPromise, linkContext, welcomeForeground;
   const transcripts = new Map(), catalogs = new WeakMap();
   const visible = () => !!tab && (dialog.open || (!tab.file && !tab.initialView && tab.focusView === 'document'
     && surface.parentElement === tab.document));
@@ -363,11 +363,13 @@ export default function installWorkspaceCommands(app) {
 
   function register() {
     original = host().commands.get('slash-commands');
+    originalWorkspaceShell = host().commands.get('workspace-shell');
     originalNameAction = host().nameWorkspaceAction;
     host().nameWorkspaceAction = nameWorkspaceAction;
     command = { id: 'slash-commands', name: 'Shell prompt', run: open };
     app.addCommand(command);
-    removeWorkspaceShell = app.addCommand({ id: 'workspace-shell', name: 'Open workspace shell', run: openWorkspaceShell });
+    workspaceShell = { id: 'workspace-shell', name: 'Open workspace shell', run: openWorkspaceShell };
+    app.addCommand(workspaceShell);
     const badge = document.querySelector('.eternal-actions [data-command="slash-commands"] kbd');
     if (badge?.textContent === '/') badge.textContent = 'Ctrl+/';
   }
@@ -648,7 +650,7 @@ export default function installWorkspaceCommands(app) {
     const prefix = value.trimStart();
     setOutput(job);
     palette.list.removeAttribute('data-output');
-    prompt.textContent = `${displayPath(current.cwd) || '~'} $`;
+    prompt.textContent = surface.hasAttribute('data-docked') ? '$' : `${displayPath(current.cwd) || '~'} $`;
     if (!prefix) {
       hint.textContent = job?.status || '';
       return;
@@ -1220,7 +1222,10 @@ export default function installWorkspaceCommands(app) {
     }
     hideLinks();
     for (const stop of stops) stop();
-    removeWorkspaceShell?.();
+    if (host()?.commands.get('workspace-shell') === workspaceShell) {
+      if (originalWorkspaceShell) host().commands.set('workspace-shell', originalWorkspaceShell);
+      else host().commands.delete('workspace-shell');
+    }
     if (host()?.commands.get('slash-commands') === command && original) host().commands.set('slash-commands', original);
     if (host()?.nameWorkspaceAction === nameWorkspaceAction) {
       if (originalNameAction) host().nameWorkspaceAction = originalNameAction;

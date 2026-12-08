@@ -39,7 +39,9 @@ async function verify(interfaceName) {
     const page = await app.firstWindow();
     page.setDefaultTimeout(10000);
     await page.waitForFunction(() => window.YHWH?.nameWorkspaceAction && window.YHWH.definitionFiles);
-    await page.getByRole('button', { name: '/dev/lord', exact: true }).waitFor();
+    const device = page.getByRole('button', { name: '/dev', exact: true });
+    await device.waitFor();
+    assert.match(await device.evaluate(button => getComputedStyle(button).fontFamily), /monospace/);
     await page.evaluate(place => window.yhwh.call('prefix:set', window.YHWH.active().id, place, true), place);
     await page.evaluate(() => window.YHWH.run('focus-document'));
     const command = page.getByRole('combobox', { name: 'Workspace command' });
@@ -52,7 +54,26 @@ async function verify(interfaceName) {
       && Math.abs(button.parentElement.getBoundingClientRect().right - button.getBoundingClientRect().right - 8) < 1), true);
     assert.equal(await topLibrary.evaluate(button => getComputedStyle(button).fontFamily
       === getComputedStyle(button.parentElement.querySelector('.tab-namespace')).fontFamily), true);
-    await page.locator('.statusbar').getByRole('button', { name: '~/.global', exact: true }).waitFor();
+    const footer = page.locator('.statusbar');
+    for (const [label, position] of [['/opt', .25], ['~/.global', .5], ['/mnt/sinai', .75]]) {
+      const button = footer.getByRole('button', { name: label, exact: true });
+      await button.waitFor();
+      const fraction = await button.evaluate(element => {
+        const bounds = element.getBoundingClientRect(), bar = element.closest('.statusbar').getBoundingClientRect();
+        return (bounds.left - bar.left + bounds.width / 2) / bar.width;
+      });
+      assert.ok(Math.abs(fraction - position) < .06, `${label} is at ${fraction}`);
+    }
+    assert.equal(await footer.getByRole('button', { name: 'Ready', exact: true }).count(), 0);
+    await footer.getByRole('button', { name: '/opt', exact: true }).click();
+    const support = footer.getByRole('group', { name: '/opt', exact: true });
+    await support.getByRole('button', { name: 'Seed Funding', exact: true }).waitFor();
+    assert.match(await support.locator('#merch-shortcut').textContent(), /yhwh merch!/i);
+    await page.keyboard.press('Escape');
+    await support.waitFor({ state: 'hidden' });
+    await footer.getByRole('button', { name: '/mnt/sinai', exact: true }).click();
+    await page.getByRole('heading', { name: 'Help from a higher power', exact: true }).waitFor();
+    await page.keyboard.press('Escape');
     assert.equal(await page.getByRole('navigation', { name: 'Prefix directories' }).count(), 0);
     const etc = page.locator('.ribbon').getByRole('button', { name: '/etc · Settings', exact: true });
     assert.equal(await etc.textContent(), '/etc');
@@ -60,6 +81,12 @@ async function verify(interfaceName) {
     await page.getByRole('heading', { name: '/etc', exact: true }).waitFor();
     await page.keyboard.press('Escape');
     const titlebar = page.locator('.titlebar');
+    const media = titlebar.getByRole('button', { name: '/media', exact: true });
+    await media.click();
+    await page.getByRole('list', { name: 'Playlist' }).waitFor();
+    assert.equal(await media.getAttribute('aria-expanded'), 'true');
+    await media.click();
+    assert.equal(await media.getAttribute('aria-expanded'), 'false');
     assert.equal(await titlebar.getByRole('slider', { name: 'YHWH-ness', exact: true }).count(), 0);
     const levelButton = page.locator('.statusbar #energy-button');
     assert.equal(await levelButton.textContent(), '𐤉');
@@ -70,7 +97,49 @@ async function verify(interfaceName) {
     assert.equal(await levelButton.getAttribute('aria-expanded'), 'true');
     await levelSlider.press('Escape');
     await levelSlider.waitFor({ state: 'hidden' });
-    assert.equal(await titlebar.getByRole('button', { name: '/var/mail', exact: true }).count(), 1);
+    const varButton = titlebar.getByRole('button', { name: '/var', exact: true });
+    assert.equal(await varButton.locator('#inbox-count').count(), 1);
+    const varMenu = page.getByRole('menu', { name: '/var', exact: true });
+    const varItem = name => varMenu.getByRole('menuitem', { name: `/var/${name}`, exact: true });
+    await varButton.click();
+    assert.deepEqual(await varMenu.getByRole('menuitem').allTextContents(), ['/var/mail', '/var/cache', '/var/lib', '/var/run', '/var/cups']);
+    await varItem('mail').press('ArrowDown');
+    await varItem('cache').press('Enter');
+    const funding = page.locator('#dialog').filter({ has: page.getByRole('heading', { name: 'Seed funding', exact: true }) });
+    await funding.waitFor();
+    assert.match(await funding.locator('blockquote').textContent(), /He needs money/);
+    assert.equal(await funding.getByRole('link', { name: 'Watch the George Carlin clip on YouTube' }).getAttribute('href'), 'https://www.youtube.com/watch?v=_BFIRgn9OLI&t=77s');
+    await page.keyboard.press('Escape');
+    await varButton.click();
+    await varItem('cups').click();
+    await page.getByRole('heading', { name: 'YHWH Merch!', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Set cups listing URL', exact: true }).click();
+    await page.getByLabel('YHWH cups URL').waitFor();
+    await page.keyboard.press('Escape');
+    await app.evaluate(({ shell }) => {
+      const original = shell.openExternal;
+      globalThis.varLibraryURL = new Promise(resolve => {
+        const timeout = setTimeout(() => resolve(null), 3000);
+        shell.openExternal = async url => {
+          clearTimeout(timeout);
+          shell.openExternal = original;
+          resolve(url);
+        };
+      });
+    });
+    await varButton.click();
+    await varItem('lib').click();
+    assert.equal(await app.evaluate(() => globalThis.varLibraryURL), 'https://thedynamiclinker.com/');
+    await page.route('https://fukkot.com/**', route => route.abort());
+    await varButton.click();
+    await varItem('run').click();
+    await page.locator('.reading-view:visible').getByRole('heading', { name: /Scene 1.*Welcome back/ }).waitFor();
+    assert.equal(await page.locator('.reading-view:visible video').count(), 9);
+    await page.evaluate(() => window.YHWH.run('close-tab'));
+    await varButton.click();
+    await varItem('mail').click();
+    await page.locator('#inbox-view').waitFor();
+    await page.evaluate(() => window.YHWH.run('focus-document'));
     await titlebar.getByRole('button', { name: 'alias · Keyboard shortcuts', exact: true }).click();
     await page.getByRole('heading', { name: 'Hotkeys', exact: true }).waitFor();
     assert.equal(await page.locator('[data-category="hotkeys"]').getAttribute('aria-pressed'), 'true');
@@ -125,13 +194,13 @@ async function verify(interfaceName) {
     assert.equal(await page.locator('.ribbon [data-command="toggle-files"]').textContent(), 'ls');
     const rail = page.getByRole('navigation', { name: 'Tools', exact: true });
     assert.equal(await rail.locator(':is([data-command="ask"], [data-command="margins"], [data-command="inbox"], [data-command="focus-document"])').count(), 0);
-    assert.equal(await page.locator('.titlebar [data-command="inbox"]').count(), 1);
+    assert.equal(await titlebar.locator('#var-button').count(), 1);
     const typeSize = button => button.evaluate(element => getComputedStyle(element).fontSize);
     const sh = rail.getByRole('button', { name: 'Open workspace shell', exact: true });
     assert.equal(await typeSize(sh), await typeSize(rail.locator('[data-command="toggle-files"]')));
     await sh.click();
     await dock.waitFor();
-    assert.equal(await dock.locator('.workspace-command-prompt').textContent(), '~/work $');
+    assert.equal(await dock.locator('.workspace-command-prompt').textContent(), '$');
     assert.equal(await command.getAttribute('placeholder'), null);
     assert.equal(await dock.getByRole('button', { name: 'Close shell prompt' }).count(), 0);
     assert.equal(await page.locator('#terminal-panel').isVisible(), false);

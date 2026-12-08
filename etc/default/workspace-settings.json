@@ -1,6 +1,8 @@
 {
   "files": {
     "show_hidden": { "label": "Hidden files", "description": "Show names beginning with a dot.", "type": "boolean" },
+    "file_type_icons": { "label": "File type icons", "description": "Use different icons for documents, media, code, and archives.", "type": "boolean" },
+    "thumbnails": { "label": "Thumbnails", "description": "Preview images in the Files icon view.", "type": "boolean" },
     "ask_at": { "label": "Confirm bookmark changes", "description": "Ask before setting the working bookmark in Files.", "type": "boolean" },
     "file_manager": { "label": "Show file manager at startup", "description": "Open new tabs with Files visible.", "type": "boolean" },
     "autosave": { "label": "Autosave", "description": "Save edits after a short pause. Conflicts pause autosave for review.", "type": "boolean" },

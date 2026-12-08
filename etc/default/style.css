@@ -54,12 +54,14 @@ kbd { font: .8125rem monospace; padding: 2px 5px; background: var(--sidebar); bo
 #mode-song-width svg { width: 12px; height: 12px; pointer-events: none; }
 .mode-song-player button { display: grid; place-items: center; flex: none; width: 28px; height: 30px; padding: 0; color: var(--muted); font-size: .8125rem; }
 .mode-song-player button:is(:hover, :focus-visible) { color: var(--text); }
+#mode-song-list { width: auto; padding-inline: 4px; font-family: ui-monospace, monospace; }
 #mode-song-list[aria-expanded="true"] { color: var(--purple); }
 .mode-song-player button[data-repeat] { color: var(--purple); }
 #mode-song-position { width: clamp(46px, calc(20vw - 100px), 154px); min-width: 28px; max-width: min(50vw, 640px); height: 24px; margin: 0; padding: 0; border: 0; background: none; accent-color: var(--purple); touch-action: none; }
 #mode-song-position:disabled { opacity: .4; }
 .edition-glyph { min-width: 32px; padding: 3px 6px; color: var(--purple); font-family: "YHWH Han", system-ui, sans-serif; }
 #inbox-count { display: inline-block; inline-size: 4ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; font-variant-numeric: tabular-nums; }
+#var-button, #var-menu button { font-family: ui-monospace, monospace; }
 #mode-song[hidden] { display: grid !important; visibility: hidden; }
 #upgrade-button[hidden] { display: inline-block !important; visibility: hidden; }
 #profile-avatar { display: grid; place-items: center; padding: 0; flex: none; }
@@ -182,6 +184,7 @@ kbd { font: .8125rem monospace; padding: 2px 5px; background: var(--sidebar); bo
 #file-list.dragging-files { -webkit-touch-callout: none; user-select: none; }
 #file-list.dragging-files .selected { opacity: .6; }
 .file-row .file-icon { display: grid; place-items: center; flex-shrink: 0; width: 24px; height: 24px; padding: 0; color: var(--muted); }
+.file-thumbnail { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 4px; }
 .file-row .file-control-icon { width: 15px; height: 15px; }
 .file-row.directory .file-name { font-weight: 600; }
 .file-row.directory:not(.parent-row) .file-icon { color: var(--purple); }
@@ -293,6 +296,7 @@ body:not(.is-mobile) #file-list[data-view='icons'] .file-name { font-size: .8125
 .inline-edit { opacity: .3; font-size: .8125rem; padding: 2px 5px; color: var(--muted); vertical-align: middle; }
 .inline-edit:hover { opacity: 1; }
 .welcome-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 26px 0 32px; }
+.welcome-actions .welcome-device { font: 600 1.125rem/1.2 ui-monospace, monospace; }
 .primary { background: var(--purple-bg); color: var(--purple); border: 1px solid #b7a1ef25; padding: 8px 14px; }
 .shortcut-list { border-top: 1px solid var(--line); padding: 15px 0; }
 .shortcut-list div { display: flex; justify-content: space-between; padding: 5px 0; color: var(--faint); font-size: .9375rem; }
@@ -430,18 +434,29 @@ body:not(.is-mobile) #file-list[data-view='icons'] .file-name { font-size: .8125
 #workspace[data-expanded='document'] .right-panels { display: none; }
 #workspace[data-expanded='terminal'] #reading-stack { display: none; }
 #workspace[data-expanded='terminal'] .terminal-panel { height: 100%; max-height: none; flex: 1; }
-.statusbar { min-height: 26px; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 4px 12px; border-top: 1px solid var(--line); color: var(--faint); padding: 0 12px; font-size: .8125rem; background: var(--sidebar); }
+.statusbar { min-height: 26px; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 4px 12px; border-top: 1px solid var(--line); color: var(--faint); padding: 0 12px; font-size: .8125rem; background: var(--sidebar); }
 .statusbar button { font-size: .8125rem; padding: 2px 4px; }
 .status-start, .status-end { display: flex; align-items: center; gap: clamp(4px, 1vw, 12px); min-width: 0; }
 .status-start { grid-column: 1; }
-.status-end { grid-column: 3; justify-content: flex-end; }
+.status-start #divine-footnote { max-inline-size: none; }
+.status-end { grid-column: 7; justify-content: flex-end; flex-wrap: wrap; }
 .status-start > :not(#divine-footnote), .status-end > :not(#highlight-mode-status) { flex: none; white-space: nowrap; }
-#global-directory { grid-column: 2; font-family: ui-monospace, monospace; color: var(--muted); }
+#support-menu-button { grid-column: 2; }
+#global-directory { grid-column: 4; }
+#higher-help { grid-column: 6; }
+.statusbar > :is(#support-menu-button, #global-directory, #higher-help) { justify-self: center; font-family: ui-monospace, monospace; color: var(--muted); }
+#support-menu { inset: auto auto var(--support-bottom, 34px) min(var(--support-left, 8px), calc(100vw - 160px)); width: 152px; }
+#support-menu .merch-links, #support-menu > button { padding: 5px 9px; }
+#support-menu .merch-links { text-transform: capitalize; }
+#support-menu .merch-links button { display: inline; width: auto; padding: 0; }
 #lost-found-button { align-self: stretch; border-inline-start: 1px solid var(--line); border-radius: 0; padding-inline: .75rem 0; color: var(--green); font-family: ui-monospace, monospace; }
 @media (max-width: 760px) {
-  .statusbar { padding: 0 8px; }
+  .statusbar { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0 8px; }
   .status-start { grid-column: 1 / -1; flex-wrap: wrap; }
-  .status-end { flex-wrap: wrap; }
+  #support-menu-button { grid-column: 1; }
+  #global-directory { grid-column: 2; }
+  #higher-help { grid-column: 3; }
+  .status-end { grid-column: 1 / -1; }
 }
 #dialog { color: var(--text); background: var(--panel); border: 1px solid #48434f; border-radius: 12px; width: min(650px, 92vw); padding: 0; max-height: 85vh; box-shadow: 0 20px 100px #0008; }
 #dialog::backdrop { background: #0008; backdrop-filter: blur(3px); }
@@ -626,7 +641,6 @@ body:not(.is-mobile) #file-list[data-view='icons'] .file-name { font-size: .8125
 
 .right-panels:has([data-panel=yhwh-chat]:not([hidden])) { max-width:360px; }
 
-#higher-help, .quiet-support { color: var(--muted); font-size: .75rem; font-weight: 400; white-space: nowrap; }
 .seed-proclamation { color: #ef7777; font-variant-caps: small-caps; }
 .seed-proclamation p { color: inherit; }
 .divine-aside { margin-top: 24px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 6px; }

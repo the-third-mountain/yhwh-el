@@ -714,6 +714,13 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     });
     handle('grep:cancel', grepJobs.cancel);
     handle('chat', () => { throw new Error('Choose Eternal from the terminal pane menu to start a conversation.'); });
+    handle('file:info', async (filename, thumbnail) => {
+      const logical = path.resolve(filename);
+      const target = await fs.realpath(await sourcePath(logical));
+      const info = await files.info(target);
+      const url = thumbnail === true && info.viewer === 'image' ? await mediaURL(target, info.mime) : undefined;
+      return { name: path.basename(logical), mime: info.mime, viewer: info.viewer, language: info.language, url };
+    });
     handle('file:read', async filename => {
       const logical = path.resolve(filename);
       // The target supplies relative links and language detection; the tab keeps the path the user opened.

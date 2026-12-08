@@ -1,4 +1,4 @@
-import { createElement, GripVertical, ListMusic, Pause, Play, Repeat, Repeat1, Shuffle, SquarePlay } from 'lucide';
+import { createElement, GripVertical, Pause, Play, Repeat, Repeat1, Shuffle, SquarePlay } from 'lucide';
 import { levels, songs } from '../../lib/levels.cjs';
 import { songRepeatModes } from '../../lib/song-playback.cjs';
 
@@ -70,7 +70,6 @@ export function createModeSongPlayer(host, { send, openVideo, notice, setCommand
   const playingTrack = () => songs.find(track => track.id === state?.id);
 
   installWidthGrip(host.querySelector('#mode-song-width'), position);
-  setIcon(host.querySelector('#mode-song-list'), ListMusic);
   setIcon(video, SquarePlay);
   video.onclick = () => {
     const track = playingTrack();

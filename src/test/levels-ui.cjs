@@ -16,7 +16,7 @@ module.exports = async function checkLevels(page, screenshot) {
   const layout = () => page.evaluate(() => {
     const selectors = [
       '.titlebar .brand', '.titlebar .edition-mark', '.titlebar .separate-mark', '.window-title', '#energy-button',
-      '#mode-name', '#energy', '#mode-song', '#upgrade-button', '.titlebar [data-command="inbox"]',
+      '#mode-name', '#energy', '#mode-song', '#upgrade-button', '#var-button',
       '#files', '#file-filter', '.document-toolbar', '.document-toolbar > div', '#documents',
       '.document-content:not([hidden]) .welcome .logo-signature', '.document-content:not([hidden]) .welcome h1',
       '.document-content:not([hidden]) .welcome-intro', '.document-content:not([hidden]) .welcome-actions',

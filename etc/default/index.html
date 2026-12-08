@@ -26,12 +26,12 @@
           <button id="mode-song-video" type="button" title="Open current song video" aria-label="Open current song video"></button>
         </div>
         <button id="mode-song" type="button" data-command="play-mode-song" aria-controls="mode-song-controls" hidden></button>
-        <button id="mode-song-list" type="button" data-command="yhwh-songs" title="YHWH songs" aria-label="YHWH songs" aria-expanded="false"></button>
+        <button id="mode-song-list" type="button" data-command="yhwh-songs" aria-expanded="false">/media</button>
       </div>
       <button id="mode-name" data-command="modes">Genesis</button>
     </div>
     <button id="upgrade-button" class="edition-glyph" data-command="upgrade" title="Upgrade to YHWH Pro!" aria-label="Upgrade to YHWH Pro!">曰</button>
-    <button data-command="inbox" title="/var/mail" aria-label="/var/mail">/var/mail<span id="inbox-count"></span></button>
+    <button type="button" id="var-button" data-command="var-directory" aria-label="/var" aria-describedby="inbox-count" aria-haspopup="menu" aria-controls="var-menu" aria-expanded="false">/var<span id="inbox-count"></span></button>
     <button type="button" class="shortcut-trigger" data-command="help" data-shortcut-label="alias" aria-label="alias · Keyboard shortcuts">alias <kbd aria-hidden="true" hidden></kbd></button>
     <button id="profile-avatar" type="button" data-command="profiles" aria-label="Profiles"><img class="profile-picture" alt=""></button>
     <label class="developer-mode" title="χρ user mode / ιχ developer mode">
@@ -125,13 +125,12 @@
     <div class="status-start">
       <button type="button" id="divine-footnote" data-command="edit-footer"></button>
       <button type="button" id="house-reminder" data-command="house-setup">/home</button>
-      <button type="button" id="higher-help" data-command="higher-help">help</button>
-      <button type="button" class="quiet-support" data-command="seed-funding">Seed funding</button>
-      <div id="merch-shortcut"></div>
     </div>
+    <button type="button" id="support-menu-button" popovertarget="support-menu" aria-controls="support-menu" aria-expanded="false">/opt</button>
     <button type="button" id="global-directory" data-command="global-directory" title="Open ~/.global in Files">~/.global</button>
+    <button type="button" id="higher-help" data-command="higher-help">/mnt/sinai</button>
     <div class="status-end">
-      <button type="button" data-command="focus-editor" id="cursor-position">Ready</button><span id="file-encoding"></span><div id="language-controls" hidden><select id="language-picker" aria-label="Syntax highlighting language"><option value="auto">Auto</option></select><button id="language-why" data-command="language-why" hidden>Why?</button></div>
+      <span id="cursor-position" hidden></span><span id="file-encoding"></span><div id="language-controls" hidden><select id="language-picker" aria-label="Syntax highlighting language"><option value="auto">Auto</option></select><button id="language-why" data-command="language-why" hidden>Why?</button></div>
       <div class="energy-control">
         <button type="button" id="energy-button" popovertarget="energy-popover" aria-label="Adjust YHWH-ness" aria-expanded="false" title="YHWH-ness">𐤉</button>
         <div id="energy-popover" popover>
@@ -141,7 +140,12 @@
       </div>
       <button type="button" id="lost-found-button" data-command="lost-found" aria-haspopup="menu" aria-controls="lost-found-menu" aria-expanded="false">lost+found</button>
     </div>
+    <div id="support-menu" class="directory-menu" popover="auto" role="group" aria-label="/opt">
+      <div id="merch-shortcut"></div>
+      <button type="button" data-command="seed-funding">Seed Funding</button>
+    </div>
   </footer>
+  <div id="var-menu" class="directory-menu" popover="auto" role="menu" aria-label="/var"></div>
   <div id="lost-found-menu" class="directory-menu" popover="auto" role="menu" aria-label="lost+found"></div>
   <dialog id="dialog"></dialog><div id="toast" role="status" aria-live="polite"></div>
   <style id="user-theme"></style>

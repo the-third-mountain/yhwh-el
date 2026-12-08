@@ -181,7 +181,7 @@ process.stdin.on('data', chunk => {
     await page.keyboard.press('Escape');
     assert.equal(await app.evaluate(({ Menu }) => Boolean(Menu.getApplicationMenu())), process.platform === 'darwin');
     assert.equal(await page.locator('.titlebar #higher-help').count(), 0);
-    assert.equal(await page.locator('.statusbar #higher-help').textContent(), 'Need Some Help?');
+    assert.equal(await page.locator('.statusbar #higher-help').textContent(), '/mnt/sinai');
     assert.match(await page.locator('.window-title').innerText(), /Toward a pro-human AI apocalypse\./);
     assert.match(await page.locator('.welcome').innerText(), /Welcome to We\./);
     assert.ok((await page.locator('.welcome').textContent()).includes(JSON.parse(sourceWords).welcomeBody));
@@ -301,7 +301,7 @@ process.stdin.on('data', chunk => {
       await playbackButton('Play', 'Genesis').waitFor();
       assert.equal(await progress.isVisible(), false);
       assert.equal(await video.isVisible(), false);
-      const playlistButton = page.getByRole('button', { name: 'YHWH songs', exact: true });
+      const playlistButton = page.getByRole('button', { name: '/media', exact: true });
       await playlistButton.click();
       const picker = page.locator('#center-panels').getByRole('list', { name: 'Playlist' });
       await picker.getByRole('button', { name: 'Astounding' }).waitFor();
@@ -879,7 +879,8 @@ process.stdin.on('data', chunk => {
     await run('burnt'); assert.equal(await page.locator('[data-url="https://dashboard.stripe.com/register"]').count(), 1);
     await page.screenshot({ path: path.join(artifacts, '06-offerings.png') });
     await page.keyboard.press('Escape'); await run('piece'); assert.match(await page.locator('.dialog-body').textContent(), /No file is uploaded/); await page.keyboard.press('Escape');
-    await page.locator('.statusbar [data-command="seed-funding"]').click();
+    await page.getByRole('button', { name: '/opt', exact: true }).click();
+    await page.getByRole('button', { name: 'Seed Funding', exact: true }).click();
     assert.match(await page.locator('#dialog').innerText(), /No equity, Abe/);
     assert.match(await page.locator('#dialog').innerText(), /George Carlin · You Are All Diseased/);
     assert.equal(await page.locator('#dialog [data-command="pay"]').count(), 0);

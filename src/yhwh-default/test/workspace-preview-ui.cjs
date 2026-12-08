@@ -12,9 +12,11 @@ async function verify(interfaceName) {
     const working = path.join(home, 'work');
     await fs.mkdir(working);
     const image = path.join(working, 'image.svg');
+    const extensionless = path.join(working, 'cover');
     const note = path.join(working, 'note.txt');
     const video = path.join(working, 'video.webm');
     await fs.writeFile(image, '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"><rect width="400" height="200" fill="#478"/></svg>');
+    await fs.copyFile(path.join(__dirname, '../../../share/yhwh/assets/icon.png'), extensionless);
     await fs.writeFile(note, 'A preview is read-only.');
     await fs.copyFile(path.join(__dirname, '../../test/fixtures/preview.webm'), video);
     const env = { ...process.env, HOME: home, HISTFILE: '/dev/null', XDG_RUNTIME_DIR: home,
@@ -32,6 +34,23 @@ async function verify(interfaceName) {
     const list = page.getByRole('listbox', { name: 'Directory contents' });
     const row = filename => list.getByRole('option').filter({ hasText: filename });
     const shell = page.locator('#documents .workspace-command-surface[data-docked]').getByRole('combobox', { name: 'Workspace command' });
+    const view = page.getByRole('combobox', { name: 'Files view' });
+    await view.selectOption('icons');
+    assert.equal(await list.locator('.file-thumbnail').count(), 0);
+    const appearance = async values => {
+      await page.evaluate(async values => {
+        await window.yhwh.call('settings:save', values, '/');
+        await window.YHWH.refresh();
+      }, values);
+    };
+    await appearance({ file_type_icons: 'true' });
+    assert.equal(await list.locator('.file-thumbnail').count(), 0);
+    await appearance({ thumbnails: 'true', file_type_icons: 'false' });
+    await row('image.svg').locator('.file-thumbnail').waitFor();
+    await row('cover').locator('.file-thumbnail').waitFor();
+    assert.equal(await row('note.txt').locator('.file-thumbnail').count(), 0);
+    await view.selectOption('list');
+    assert.equal(await list.locator('.file-thumbnail').count(), 0);
     await row('image.svg').click();
     await page.locator('.image-stage img').waitFor();
     assert.equal(await list.evaluate(list => document.activeElement === list), true);

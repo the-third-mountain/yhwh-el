@@ -40,7 +40,7 @@ async function detect(filename, buffer, config = {}, languageRules = '') {
   return type || fileType(filename, buffer, config, mime, languageRules);
 }
 
-async function read(filename, config, languageRules) {
+async function inspect(filename, config, languageRules) {
   filename = path.resolve(filename);
   const stat = await fs.stat(filename);
   if (!stat.isFile()) throw new Error('Open a regular file.');
@@ -49,10 +49,21 @@ async function read(filename, config, languageRules) {
   try { const buffer = Buffer.alloc(Math.min(stat.size, 8192)); const { bytesRead } = await handle.read(buffer); prefix = buffer.subarray(0, bytesRead); } finally { await handle.close(); }
   const type = await detect(filename, prefix, config, languageRules);
   const result = { path: filename, name: path.basename(filename), size: stat.size, modified: stat.mtimeMs, ...type };
-  if (mediaViewer(type.viewer)) return { ...result, kind: type.viewer };
-  if (type.external || (type.viewer === 'pdf' && config?.pdf_open === 'external')) return { ...result, kind: 'binary' };
-  if (type.viewer === 'pdf' && stat.size <= 64 * 1024 * 1024) return { ...result, kind: 'pdf', bytes: new Uint8Array(await fs.readFile(filename)) };
-  if (prefix.includes(0) || stat.size > 16 * 1024 * 1024 || type.viewer === 'pdf') return { ...result, kind: 'binary' };
+  return { stat, prefix, result };
+}
+
+async function info(filename, config, languageRules) {
+  return (await inspect(filename, config, languageRules)).result;
+}
+
+async function read(filename, config, languageRules) {
+  const { stat, prefix, result } = await inspect(filename, config, languageRules);
+  filename = result.path;
+  const { viewer, external } = result;
+  if (mediaViewer(viewer)) return { ...result, kind: viewer };
+  if (external || (viewer === 'pdf' && config?.pdf_open === 'external')) return { ...result, kind: 'binary' };
+  if (viewer === 'pdf' && stat.size <= 64 * 1024 * 1024) return { ...result, kind: 'pdf', bytes: new Uint8Array(await fs.readFile(filename)) };
+  if (prefix.includes(0) || stat.size > 16 * 1024 * 1024 || viewer === 'pdf') return { ...result, kind: 'binary' };
   try {
     const bytes = await fs.readFile(filename);
     if (bytes.includes(0)) return { ...result, kind: 'binary' };
@@ -102,4 +113,4 @@ async function move(source, destination, { rename = false } = {}) {
   return destination;
 }
 
-module.exports = { list, read, detect, save, create, move };
+module.exports = { list, info, read, detect, save, create, move };

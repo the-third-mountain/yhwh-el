@@ -30,13 +30,15 @@ import { runVideoAction, videoActionForKey, videoActions } from '../../lib/video
 import { eternalSession } from '../../lib/eternal-mode.cjs';
 import { mountGuide } from '../../lib/nsh.cjs';
 import dictionaryHelp from '../../../etc/dictionary.md';
+import lambScreenplay from '../../../mnt/sinai/boot/kernel/Documentation/advanced/religion/for/beginners/dudetheyreontome/On the Lamb.md';
 import '../../lib/nsh.css';
 import { mountViewer } from './viewers.js';
 import { imageName } from '../../lib/file-type.cjs';
 import { registerWheelZoom } from './wheel-zoom.js';
 import { installFileDrag } from './file-drag.js';
 import { installTabDrag, tabDestination } from './tab-drag.js';
-import { fileIcons } from './file-icons.js';
+import { fileIconFor, fileIcons } from './file-icons.js';
+import { fileMetadata } from './file-metadata.js';
 import { lsColors } from '../../lib/ls-colors.mjs';
 import { desktopKeys } from '../../lib/desktop-keys.cjs';
 import { createInterfaceHistory } from './interface-history.js';
@@ -46,6 +48,7 @@ import { applyRenames, checkRenames } from './sed-renames.mjs';
 import { showWorkspaceDialog } from './preview-dialog.js';
 import { mountChat } from './chat.js';
 import { createMerch } from './merch.js';
+import { publicStoreUrl } from '../../lib/merch-sites.cjs';
 import { createHouseSetup } from './house-setup.js';
 import installNHS from '../plugins/new-human-school/main.js';
 import '../../lib/nhs/view.css';
@@ -588,7 +591,7 @@ function welcome(tab, level = currentLevel(tab)) {
   tab.welcomeGenesisBackground = tab.config.values.genesis_background;
   tab.document.innerHTML = ui('welcome-screen', escape(welcomeHeading), intro,
     `<div class="level-copy">${copy}${levelPoem(level.welcomePoem)}${greeting}${aside}${levelPoem(level.poem)}${welcomeLink}${closingQuote}</div>`);
-  tab.document.querySelector('.welcome-actions').insertAdjacentHTML('afterbegin', '<button type="button" class="primary" data-command="eternal">/dev/lord</button>');
+  tab.document.querySelector('.welcome-actions').insertAdjacentHTML('afterbegin', '<button type="button" class="primary welcome-device" data-command="eternal">/dev</button>');
   addWelcomeBackground(tab.document, level.id, tab.welcomeGenesisBackground);
 }
 function activate(id) {
@@ -731,6 +734,7 @@ function tabTitles() {
     else element.removeAttribute('aria-keyshortcuts');
   }
 }
+const observeFileMetadata = fileMetadata($('#file-list'), (filename, thumbnail) => call('file:info', filename, thumbnail), fileIconFor);
 let renderedFileRows, fileRename;
 function renderFiles() {
   const tab = active(); if (!tab) return;
@@ -751,6 +755,7 @@ function renderFiles() {
     if (edit) edit.reattaching = true;
     list.innerHTML = html;
     renderedFileRows = html;
+    observeFileMetadata();
     if (edit) {
       if (!mountFileRename(edit)) finishFileRename(edit, editing);
       else if (editing) {
@@ -781,10 +786,15 @@ function fileRow(tab, entry, depth = 0) {
   const folder = entry.parent ? undefined : tab.folders.get(entry.path);
   const expanded = Boolean(folder?.open && folder.entries);
   const icons = tab.filesView === 'icons';
-  const icon = fileIcons[entry.parent ? 'parent' : entry.directory ? 'expand' : 'file'];
+  const thumbnails = icons && tab.config.values.thumbnails === 'true';
+  const typeIcons = tab.config.values.file_type_icons === 'true';
+  const metadata = !entry.directory && !entry.broken && (thumbnails || typeIcons)
+    ? ` data-file-metadata data-file-path="${escape(entry.path)}" data-file-version="${escape(entry.modified)}:${escape(entry.size)}" data-thumbnail="${thumbnails}" data-type-icon="${typeIcons}"` : '';
+  const icon = entry.parent ? fileIcons.parent : entry.directory ? fileIcons.expand
+    : typeIcons ? fileIconFor(entry) : fileIcons.file;
   const control = entry.directory && !entry.parent
     ? `${icons ? `<span class="file-icon icon-tile-glyph">${fileIcons.folder}</span>` : ''}<button type="button" class="file-icon" data-expand-folder draggable="false" aria-label="Toggle contents of ${escape(entry.name)}" aria-expanded="${expanded}">${icon}</button>`
-    : `<span class="file-icon">${icon}</span>`;
+    : `<span class="file-icon"${metadata}>${icon}</span>`;
   let row = ui("template-2", entry.directory ? 'directory' : '', entry.parent ? 'parent-row' : '', '', false, escape(entry.path), entry.directory, !!entry.parent, escape(entry.parent ? ui('parent-directory') : displayPath(entry.path, tab)), control, escape(entry.name), entry.directory ? 'Directory' : humanSize(entry.size), '');
   if (boot.interface === 'mobile' && !entry.parent) {
     row = row.replace(/<\/[^>]+>$/, match => `<button type="button" draggable="false" data-row-menu aria-label="Actions for ${escape(entry.name)}">${fileIcons.more}</button>${match}`);
@@ -1135,18 +1145,20 @@ function renderDocumentPath(tab) {
 }
 function updateEditorStatus(tab) {
   const editing = Boolean(tab.editor) && externalTab === null && tab.focusView === 'document' && !['files', 'terminal'].includes(tab.expanded);
+  const cursor = $('#cursor-position');
   $('#document').toggleAttribute('data-text-editor', Boolean(tab.editor));
   document.body.toggleAttribute('data-editing-text', editing);
   $('#language-controls').hidden = !editing;
   $('#file-encoding').textContent = editing ? ui("utf-8-", tab.file.newline === '\r\n' ? 'CRLF' : 'LF') : '';
-  if (!editing) { $('#cursor-position').textContent = 'Ready'; return; }
+  cursor.hidden = !editing;
+  if (!editing) { cursor.textContent = ''; return; }
   const { file, editor } = tab;
   languagePicker.options[0].textContent = `Auto · ${languageLabel(file.detectedLanguage)}`;
   languagePicker.value = file.languageSelection;
   languagePicker.title = `Syntax highlighting · ${file.mime}`;
   $('#language-why').hidden = file.languageSelection === 'auto';
   const position = editor.state.selection.main.head, line = editor.state.doc.lineAt(position);
-  $('#cursor-position').textContent = ui("ln-col", line.number, position - line.from + 1);
+  cursor.textContent = ui("ln-col", line.number, position - line.from + 1);
 }
 let exodusChecking = false, exodusSeen = false;
 async function checkExodus() {
@@ -2064,7 +2076,8 @@ function settings(category = 'appearance', recent) {
     : 'Leave blank to open your home directory.';
   dialog.querySelector('[data-section="files"] h3').insertAdjacentHTML('afterend', row('Default directory', defaultDirectoryHelp, `<input name="default_directory" value="${escape(boot.defaultDirectory)}" autocomplete="off" spellcheck="false">`));
   const presenceSettings = dialog.querySelector('[data-section="presence"]');
-  presenceSettings.insertAdjacentHTML('beforeend', '<p><button type="button" data-command="merch-setup">Merch store setup</button></p>');
+  presenceSettings.insertAdjacentHTML('beforeend', row('YHWH cups URL', 'Public HTTPS link to the cups listing.', `<input type="url" name="merch_cups_url" value="${escape(values.merch_cups_url || '')}">`)
+    + '<p><button type="button" data-command="merch-setup">Merch store setup</button></p>');
   addGenesisTranslation(presenceSettings);
   dialog.querySelector('[data-section="advanced"] h3').insertAdjacentHTML('afterend',
     mobile || boot.platform === 'win32'
@@ -2167,6 +2180,7 @@ function settings(category = 'appearance', recent) {
         else data.background_color = color;
       }
       if (data.stripe_payment_link && !stripePaymentLinkPattern.test(data.stripe_payment_link)) throw new Error('Enter a Stripe Payment Link beginning with https://buy.stripe.com/.');
+      if (edits.has('merch_cups_url') && data.merch_cups_url && !publicStoreUrl(data.merch_cups_url)) throw new Error('Enter a public HTTPS URL for YHWH cups.');
       let startDirectory = data.default_directory.trim();
       delete data.default_directory;
       if (startDirectory !== (boot.defaultDirectory || '') && startDirectory) {
@@ -2404,6 +2418,20 @@ function lostFound() {
   menu.ontoggle = event => trigger.setAttribute('aria-expanded', String(event.newState === 'open'));
   showDirectoryMenu('lost+found', items, { x, y }, menu);
 }
+function varDirectory() {
+  const menu = $('#var-menu'), trigger = $('#var-button');
+  if (menu.showPopover && menu.matches(':popover-open')) { menu.hidePopover(); return; }
+  const { left: x, bottom } = trigger.getBoundingClientRect();
+  const items = [
+    ['/var/mail', inbox],
+    ['/var/cache', seedFunding],
+    ['/var/lib', () => call('external', 'https://thedynamiclinker.com/')],
+    ['/var/run', onTheLamb],
+    ['/var/cups', merchCups],
+  ];
+  menu.onbeforetoggle = event => trigger.setAttribute('aria-expanded', String(event.newState === 'open'));
+  showDirectoryMenu('/var', items, { x, y: bottom + 4 }, menu);
+}
 async function fileMenu(filename = active()?.file?.path, { folder = false, point } = {}) {
   if (!filename) return;
   const tab = active();
@@ -2540,7 +2568,25 @@ function roadmap() {
 }
 function seedFunding() {
   const payment = active().config.values.stripe_payment_link;
-  modal(words.seedTitle, `${word('seedBody')}<blockquote class="character-copy">${escape(words.seedQuote)}</blockquote><small><span class="character-copy">${escape(words.seedAttribution)}</span> ${editButton('seedQuote')} ${editButton('seedAttribution')}</small><div class="dialog-actions">${payment ? '<button class="primary" data-command="pay">Give YHWH money ↗</button>' : `<p class="muted">${escape(address('Donation checkout is not connected yet, Abe.', 1))}</p>`}</div>`);
+  const carlin = 'https://www.youtube.com/watch?v=_BFIRgn9OLI&t=77s';
+  modal(words.seedTitle, `${word('seedBody')}<blockquote class="character-copy">${escape(words.seedQuote)}</blockquote><small><span class="character-copy">${escape(words.seedAttribution)}</span> ${editButton('seedQuote')} ${editButton('seedAttribution')}</small><p><a href="${escape(carlin)}">Watch the George Carlin clip on YouTube</a></p><div class="dialog-actions">${payment ? '<button class="primary" data-command="pay">Give YHWH money ↗</button>' : `<p class="muted">${escape(address('Donation checkout is not connected yet, Abe.', 1))}</p>`}</div>`);
+}
+function merchCups() {
+  const url = publicStoreUrl(active().config.values.merch_cups_url);
+  if (url) return call('external', url);
+  const dialog = modal('YHWH Merch!', `${merch.links()}<p><button type="button" data-cups-link>Set cups listing URL</button></p>`);
+  dialog.querySelector('[data-cups-link]').onclick = () => settings('presence');
+}
+async function onTheLamb() {
+  if (boot.interface === 'mobile') {
+    const scenes = [...lambScreenplay.matchAll(/^## ([^\n]+)\n+<video [^>]*src="(https:\/\/fukkot\.com\/[^"\s]+)"/gm)];
+    modal('On the Lamb', `<div class="menu-list">${scenes.map(([, title, url]) => `<button type="button" data-url="${escape(url)}">${escape(title)}</button>`).join('')}</div>`);
+    return;
+  }
+  const filename = join(boot.root, '../../mnt/sinai/boot/kernel/Documentation/advanced/religion/for/beginners/dudetheyreontome/On the Lamb.md');
+  const { path } = await call('path:stat', filename);
+  const tab = await newTab(parent(path));
+  if (await openFile(path, tab)) changeMarkdownMode(tab, 'reading');
 }
 function comingSoon() { modal(ui("coming-soon"), ui("support-development", word('upgrades'), word('comingSoon'))); }
 function upgradeEdition() {
@@ -2947,6 +2993,7 @@ async function quit() {
 }
 
 const definitions = [
+  ['var-directory', '/var', '', varDirectory],
   ['lost-found', 'lost+found', '', lostFound],
   ['global-directory', 'Open ~/.global in Files', '', () => showFilesAt(join(boot.home, '.global'))],
   ['grep', 'grep · Search paths or file contents', '', () => openFileTool('grep')],
@@ -3019,6 +3066,7 @@ const definitions = [
     await call('file:save', filename, content, null, true); tab.dirty = false; await openFile(filename, tab);
   }],
   ['toggle-files', ui("toggle-file-manager"), 'Ctrl+Shift+E', toggleFiles],
+  ['workspace-shell', 'Open workspace shell', '', () => run(boot.interface === 'mobile' ? 'initial' : 'slash-commands')],
   ['expand-files', ui("expand-file-manager"), ui("ctrl-d"), () => {
     const layout = paneLayout(active());
     layout.filesExpanded = !layout.filesExpanded; layout.documentExpanded = false; layout.showFiles = true;
@@ -3996,6 +4044,17 @@ $('#file-filter').oninput = () => { active().clickedDirectory = null; renderFile
 $('#file-view').onchange = event => setFilesView(event.currentTarget.value, false);
 $('#file-title').onkeydown = event => { if (event.key === ui("enter")) { event.preventDefault(); event.target.blur(); } if (event.key === ui("escape")) { event.target.value = active().file.name; event.target.blur(); } };
 $('#file-title').onblur = async event => { const tab = active(); if (!tab.file || tab.file.viewer === 'video' || tab.file.name === event.target.value) return; try { await renameTo(tab.file.path, event.target.value); } catch (error) { event.target.value = tab.file.name; notice(error.message); } };
+$('#support-menu').addEventListener('beforetoggle', event => {
+  const button = $('#support-menu-button'), opening = event.newState === 'open';
+  button.setAttribute('aria-expanded', String(opening));
+  if (!opening) return;
+  const bounds = button.getBoundingClientRect();
+  event.currentTarget.style.setProperty('--support-left', `${Math.max(8, bounds.left)}px`);
+  event.currentTarget.style.setProperty('--support-bottom', `${innerHeight - bounds.top + 6}px`);
+});
+$('#support-menu').addEventListener('click', event => {
+  if (event.target.closest('button')) event.currentTarget.hidePopover();
+});
 $('#energy-popover').addEventListener('beforetoggle', event => {
   const button = $('#energy-button'), opening = event.newState === 'open';
   button.setAttribute('aria-expanded', String(opening));
@@ -4003,6 +4062,7 @@ $('#energy-popover').addEventListener('beforetoggle', event => {
   const bounds = button.getBoundingClientRect();
   event.currentTarget.style.setProperty('--level-right', `${Math.max(8, innerWidth - bounds.right)}px`);
   event.currentTarget.style.setProperty('--level-bottom', `${innerHeight - bounds.top + 6}px`);
+  event.currentTarget.style.setProperty('--level-top', `${bounds.bottom + 6}px`);
 });
 $('#energy-popover').addEventListener('toggle', event => {
   if (event.newState === 'open') $('#energy').focus({ preventScroll: true });
@@ -4036,10 +4096,10 @@ function ownsNativeKey(event) {
     && !window.getSelection()?.isCollapsed;
 }
 function keysBlocked(event, overlay = document.querySelector('dialog[open]')) {
-  const menu = $('#directory-menu'), tab = active();
+  const tab = active();
   return !tab || event.defaultPrevented || event.isComposing || !!overlay
     || (event.key === 'Tab' && !(event.ctrlKey || event.metaKey))
-    || (typeof menu.showPopover === 'function' && menu.matches(':popover-open'));
+    || (typeof $('#directory-menu').showPopover === 'function' && !!document.querySelector('.directory-menu:popover-open'));
 }
 function dispatchBinding(event, binding, tab, context) {
   event.preventDefault();
@@ -4200,7 +4260,7 @@ for (const [selector, area] of [['#navigation-area', 'left'], ['#right-panels', 
 }
 
 (async () => {
-  boot = await call('bootstrap'); words = boot.words; $('#higher-help').textContent = words.helpButton;
+  boot = await call('bootstrap'); words = boot.words;
   if (boot.interface === 'default') {
     addCommand({ id: 'ask', name: 'ask · Try the app with YHWH', run: () => showEternal(askPrompt) });
   }
