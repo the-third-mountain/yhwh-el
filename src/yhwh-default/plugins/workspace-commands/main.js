@@ -5,10 +5,15 @@ const commands = [
   ['rc', 'Edit your app rc'],
   ['settings', 'Open Settings'],
   ['ps', 'Switch to an open workspace tab'],
+  ['stop', 'Stop the running command'],
   ['name', 'Add a skill or a named Unix thing'],
   ['place', 'Create or enable a place'],
   ['agent', 'Open the agent’s slash commands'],
 ];
+const shellExamples = new Map([
+  ['grep', 'Match text'], ['find', 'Find files'], ['sed', 'Transform text'], ['git', 'Work with a repository'],
+  ['gits', 'List Git repositories'], ['makes', 'Find Makefiles'], ['lord', 'Run Lord'],
+]);
 const lower = value => value.toLocaleLowerCase();
 const parts = path => path.split('/').filter(Boolean);
 const basename = path => parts(path).at(-1) || '/';
@@ -24,7 +29,7 @@ function relative(base, target) {
   return [...Array(left.length - common).fill('..'), ...right.slice(common)].join('/') || '.';
 }
 
-function rank(items, query) {
+function rank(items, query, limit = 40) {
   const word = lower(query);
   const score = item => {
     if (item.label === query) return 0;
@@ -36,7 +41,7 @@ function rank(items, query) {
     return 5;
   };
   return items.sort((a, b) => score(a) - score(b) || a.depth - b.depth
-    || a.label.localeCompare(b.label) || a.detail.localeCompare(b.detail)).slice(0, 40);
+    || a.label.localeCompare(b.label) || a.detail.localeCompare(b.detail)).slice(0, limit);
 }
 
 function element(tag, text) {
@@ -66,6 +71,7 @@ function select(surface, index, scroll = true) {
 function populate(surface, items) {
   surface.items = items;
   surface.index = 0;
+  surface.input?.setAttribute('aria-expanded', String(Boolean(items.length)));
   surface.list.replaceChildren(...items.map((item, index) => {
     const row = element('button');
     row.type = 'button';
@@ -85,31 +91,78 @@ function populate(surface, items) {
 export default function installWorkspaceCommands(app) {
   const host = () => window.YHWH;
   const call = (...args) => window.yhwh.call(...args);
+  const preview = app.workspaceCommandPreview;
+  const streaming = app.workspaceCommandStreams || Boolean(preview);
   const dialog = element('dialog');
   dialog.id = 'workspace-commands';
   dialog.setAttribute('aria-label', 'Workspace commands');
+  const surface = element('section');
+  surface.className = 'workspace-command-surface';
+  surface.setAttribute('aria-label', 'Workspace commands');
   const input = element('input');
   input.type = 'text';
   input.spellcheck = false;
   input.autocomplete = 'off';
-  input.placeholder = '/find, /grep, /cd, /rc';
+  input.placeholder = 'Type a command';
   input.setAttribute('aria-label', 'Workspace command');
   input.setAttribute('role', 'combobox');
   input.setAttribute('aria-autocomplete', 'list');
   input.setAttribute('aria-controls', 'workspace-command-results');
-  input.setAttribute('aria-expanded', 'true');
+  input.setAttribute('aria-expanded', 'false');
   const close = element('button', '×');
   close.type = 'button';
   close.setAttribute('aria-label', 'Close workspace commands');
-  close.onclick = () => dialog.close();
+  close.title = 'Close (Esc)';
+  close.onclick = () => closeSurface();
+  const stop = element('button', 'Stop');
+  stop.type = 'button';
+  stop.hidden = true;
+  stop.onclick = () => stopCommand();
+  const prompt = element('span', '›');
+  prompt.className = 'workspace-command-prompt';
+  prompt.setAttribute('aria-hidden', 'true');
   const header = element('div');
   header.className = 'workspace-command-input';
-  header.append(input, close);
+  header.append(prompt, input, stop, close);
   const palette = { ...results('workspace-command-results'), input };
+  const output = element('div');
+  output.className = 'workspace-command-output';
+  output.setAttribute('role', 'region');
+  output.setAttribute('aria-label', 'Standard output');
+  output.hidden = true;
   const hint = element('p');
   hint.className = 'workspace-command-hint';
   hint.setAttribute('role', 'status');
-  dialog.append(header, palette.list, hint);
+  const aliasForm = element('form');
+  aliasForm.className = 'workspace-command-alias';
+  aliasForm.hidden = true;
+  aliasForm.innerHTML = `<h3>New shell alias</h3>
+    <label>Name<input name="name" required autocomplete="off" spellcheck="false" placeholder="git-status"></label>
+    <label>Shell command<textarea name="source" required spellcheck="false" placeholder="git status --short"></textarea></label>
+    <div><button class="primary" type="submit">Save alias</button><button type="button" data-other-name>Add another kind of name</button></div>`;
+  aliasForm.querySelector('[data-other-name]').onclick = () => {
+    closeSurface();
+    host().run('add-name');
+  };
+  aliasForm.onsubmit = async event => {
+    event.preventDefault();
+    const current = tab, submit = aliasForm.querySelector('[type="submit"]');
+    const name = aliasForm.elements.name.value.trim(), source = aliasForm.elements.source.value;
+    submit.disabled = true;
+    try {
+      if (preview) await preview.writeAlias(current, { name, source });
+      else await call('shell:prefix', current.id, 'write-alias', { name, source });
+      catalogs.delete(current);
+      if (tab === current && visible()) {
+        aliasForm.reset();
+        setInput(name + ' ');
+        hint.textContent = `Saved ${name} in ~/.bshrc · Enter runs`;
+      }
+    } catch (error) { hint.textContent = error.message.replace(/^Error invoking remote method '[^']+': Error: /, ''); }
+    finally { submit.disabled = false; }
+  };
+  surface.append(header, palette.list, output, aliasForm, hint);
+  dialog.append(surface);
 
   const popup = element('div');
   popup.className = 'wiki-file-suggestions';
@@ -120,47 +173,90 @@ export default function installWorkspaceCommands(app) {
   popup.append(links.list, linkHint);
   document.body.append(dialog, popup);
   const removeCSS = app.injectCSS(`
-+    #workspace-commands, .wiki-file-suggestions { color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 36px #0005; }
-+    #workspace-commands { width: min(620px, calc(100vw - 24px)); margin-top: min(12vh, 104px); padding: 10px; }
-+    #workspace-commands::backdrop { background: #0006; }
-+    .workspace-command-input { display: flex; gap: 6px; }
-+    .workspace-command-input input { flex: 1; min-width: 0; }
-+    .workspace-matches { display: grid; gap: 2px; max-height: min(44vh, 360px); overflow-y: auto; margin-block: 6px; }
-+    .workspace-matches button { text-align: left; min-width: 0; padding: 5px 8px; display: grid; gap: 0; border-radius: 6px; }
-+    .workspace-matches button[aria-selected='true'] { color: var(--text); background: var(--active-line); }
-+    .workspace-matches :is(strong, small, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-+    .workspace-matches :is(small, span), .workspace-command-hint { color: var(--text-muted); font-size: .81rem; }
-+    .workspace-command-hint { margin: 5px 4px 0; }
-+    .wiki-file-suggestions { width: min(460px, calc(100vw - 18px)); padding: 5px; position: fixed; z-index: 30; }
-+    .wiki-file-suggestions .workspace-matches { max-height: min(31vh, 265px); margin: 0; }
-+    #documents .document-content[data-mode='live'][data-language='markdown'] .cm-gutters { display: none; }
-+    #documents .document-content[data-mode='live'][data-language='markdown'] { --write-active: transparent; }
+    #workspace-commands, .wiki-file-suggestions { color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 11px; box-shadow: 0 10px 28px #0004; }
+    #workspace-commands { width: min(680px, calc(100vw - 24px)); max-height: min(72vh, 650px); overflow: hidden; padding: 0; margin-top: var(--command-top, 68px); }
+    #workspace-commands::backdrop { background: transparent; }
+    .workspace-command-surface { display: flex; min-height: 0; flex-direction: column; padding: 6px 12px; position: relative; overflow: hidden; }
+    .workspace-command-surface[data-docked] { position: absolute; inset: 0; background: var(--bg); padding: 8px clamp(12px, 3vw, 40px); }
+    .workspace-command-input { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+    .workspace-command-prompt { font: 1.35rem ui-monospace, monospace; color: var(--purple); }
+    .workspace-command-input input { width: 0; flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); padding: .45em 0; font: inherit; }
+    .workspace-command-input input:focus { outline: 0; }
+    .workspace-command-input:focus-within { border-bottom-color: var(--focus-ring, var(--purple)); }
+    .workspace-command-input button { border: 0; background: transparent; color: var(--muted); }
+    .workspace-matches { display: grid; align-content: start; gap: 2px; max-height: min(42vh, 355px); overflow-y: auto; margin-block: 6px; }
+    .workspace-matches:empty { display: none; }
+    .workspace-command-surface[data-docked] .workspace-matches[data-output] { max-height: none; flex: 1; }
+    .workspace-matches button { text-align: left; min-width: 0; padding: 6px 8px; display: grid; gap: 1px; border-color: transparent; background: transparent; border-radius: 6px; }
+    .workspace-matches button[aria-selected='true'] { color: var(--text); background: var(--active-line, var(--purple-bg)); }
+    .workspace-matches :is(strong, small, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .workspace-matches :is(small, span), .workspace-command-hint { color: var(--muted); font-size: .81rem; }
+    .workspace-command-hint { margin: 6px 0; min-height: 1.4em; }
+    .workspace-command-output { min-height: 0; overflow: auto; max-height: 44vh; }
+    .workspace-command-surface[data-docked] .workspace-command-output { flex: 1; max-height: none; }
+    .workspace-command-output pre { margin: 0; padding: 8px 0; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; font: .91rem/1.5 ui-monospace, monospace; }
+    .workspace-command-output .stderr { color: var(--danger); }
+    .workspace-command-alias { width: min(420px, 100%); padding-block: 8px; }
+    .workspace-command-alias h3 { margin: 0 0 8px; font-size: 1rem; }
+    .workspace-command-alias label { display: grid; gap: 4px; margin-block: 8px; color: var(--muted); }
+    .workspace-command-alias textarea { min-height: 4.5em; resize: vertical; font: .9rem ui-monospace, monospace; }
+    .workspace-command-alias div { display: flex; flex-wrap: wrap; gap: 6px; }
+    .workspace-command-button kbd { margin-inline-start: 3px; }
+    .wiki-file-suggestions { width: min(460px, calc(100vw - 18px)); padding: 5px; position: fixed; z-index: 30; }
+    .wiki-file-suggestions .workspace-matches { max-height: min(31vh, 265px); margin: 0; }
+    #documents .document-content[data-mode='live'][data-language='markdown'] .cm-gutters { display: none; }
+    #documents .document-content[data-mode='live'][data-language='markdown'] { --write-active: transparent; }
     #documents .document-content[data-mode='live'][data-language='markdown'] .cm-activeLine { background: transparent !important; }
-+    .workspace-command-button { font-size: .83rem; color: var(--text-muted); }
-+
+    @media (prefers-reduced-motion: no-preference) {
+      #workspace-commands[open] { animation: workspace-command-drop 140ms ease-out; }
+      @keyframes workspace-command-drop { from { opacity: 0; transform: translateY(-7px); } }
+      .workspace-command-surface[data-mist]::after {
+        content: ''; pointer-events: none; position: absolute; inset: 0; z-index: 1;
+        background: radial-gradient(ellipse at 22% 24%, var(--bg) 0%, transparent 66%),
+          radial-gradient(ellipse at 72% 37%, color-mix(in srgb, var(--bg) 93%, var(--text)) 0%, transparent 59%),
+          radial-gradient(ellipse at 50% 71%, var(--bg) 12%, transparent 72%);
+        animation: workspace-command-mist 510ms ease-out both;
+      }
+      @keyframes workspace-command-mist {
+        from { opacity: .94; transform: translateY(3%) scale(1.18); }
+        to { opacity: 0; transform: translateY(-11%) scale(1.36); }
+      }
+    }
   `);
-  const welcomeButton = element('button', '/find · Ctrl+/');
+  const welcomeButton = element('button', 'Commands');
   welcomeButton.type = 'button';
   welcomeButton.className = 'workspace-command-button';
   welcomeButton.title = 'Workspace commands (Ctrl+/)';
-  welcomeButton.onclick = () => open('/find ');
+  welcomeButton.append(element('kbd', 'Ctrl+/'));
+  welcomeButton.onclick = () => open();
   document.querySelector('.document-toolbar')?.append(welcomeButton);
   let original, command, tab, locationPromise, linkContext;
+  const transcripts = new Map(), catalogs = new WeakMap();
+  const visible = () => !!tab && (dialog.open || (!tab.file && !tab.initialView && tab.focusView === 'document'
+    && surface.parentElement === tab.document));
 
   function cancel(surface) {
     clearTimeout(surface.timer);
-    if (surface.request) call('grep:cancel', surface.request).catch(() => {});
+    if (surface.request) {
+      if (surface === palette && preview) preview.stop(surface.request);
+      else call('grep:cancel', surface.request).catch(() => {});
+    }
     surface.request = undefined;
+    surface.progress = undefined;
+    surface.startPending = undefined;
     return ++surface.generation;
   }
 
-  async function search(surface, base, query, mode = 'path') {
+  async function search(surface, base, query, mode = 'path', stream = false) {
     const id = crypto.randomUUID?.() || String(Math.random());
     surface.request = id;
     const pattern = mode === 'path' ? query.trim().split(/\s+/).map(literal).join('.*') : query;
     try {
-      return await call('grep:search', { id, tabId: base.id, cwd: base.cwd, mode, type: 'file', pattern, ignoreCase: true,
-        hidden: base.config?.values.show_hidden === 'true' || mode === 'path' && /(?:^|\/)\./.test(query) });
+      const request = { id, tabId: base.id, cwd: base.cwd, mode, type: 'file', pattern, ignoreCase: true, stream,
+        ...(stream && mode === 'path' ? { quickPathQuery: query } : {}),
+        hidden: base.config?.values.show_hidden === 'true' || mode === 'path' && /(?:^|\/)\./.test(query) };
+      if (stream && preview) return await preview.search(base, request, matches => receive({ type: 'workspace-matches', id, matches }));
+      return await call('grep:search', request);
     } finally { if (surface.request === id) surface.request = undefined; }
   }
 
@@ -248,7 +344,7 @@ export default function installWorkspaceCommands(app) {
   function updateLinks() {
     hideLinks();
     const current = host()?.active(), editor = current?.editor;
-    if (dialog.open || current?.file?.language !== 'markdown' || current.file.mode !== 'live'
+    if (visible() || current?.file?.language !== 'markdown' || current.file.mode !== 'live'
         || !editor?.hasFocus || current.focusView !== 'document') return;
     const token = wikiToken(editor);
     if (!token) return;
@@ -298,16 +394,155 @@ export default function installWorkspaceCommands(app) {
     return session?.terminal && !session.exited && session.atPromptStart ? session.terminal : null;
   }
 
+  function mist() {
+    const values = tab?.config?.values || {};
+    if (app.interface !== 'three' || document.hidden || values.spatial_effects === 'false' || ['0', 'false'].includes(values.motion)) return;
+    surface.removeAttribute('data-mist');
+    void surface.offsetWidth;
+    surface.setAttribute('data-mist', '');
+  }
+
+  function setOutput(job) {
+    output.hidden = !job;
+    if (job && job.transcript.parentNode !== output) output.replaceChildren(job.transcript);
+    stop.hidden = !job?.running || !streaming;
+  }
+
+  function appendOutput(job, stream, data) {
+    if (!data) return;
+    const atBottom = output.scrollHeight - output.scrollTop - output.clientHeight <= 16;
+    const last = job.transcript.lastElementChild;
+    if (last?.className === stream) last.firstChild.appendData(data);
+    else {
+      const chunk = element('span', data);
+      chunk.className = stream;
+      job.transcript.append(chunk);
+    }
+    if (atBottom && job.transcript.parentNode === output) output.scrollTop = output.scrollHeight;
+  }
+
+  async function runShell(source) {
+    const current = tab;
+    source = source.trim();
+    if (!source || !current) return;
+    if (transcripts.get(current.id)?.running) { hint.textContent = 'A command is running. Use /stop to stop it.'; return; }
+    cancel(palette);
+    populate(palette, []);
+    const job = { id: crypto.randomUUID(), transcript: element('pre'), running: true, source, status: 'Running…' };
+    job.transcript.tabIndex = 0;
+    transcripts.set(current.id, job);
+    setOutput(job);
+    input.select();
+    hint.textContent = job.status;
+    mist();
+    try {
+      if (streaming) {
+        const result = preview ? await preview.run(current, job.id, source, (stream, data) => appendOutput(job, stream, data))
+          : await call('terminal:run', current.id, source, job.id);
+        job.status = result.cancelled ? 'Stopped' : result.code ? `Exited with status ${result.code}` : '';
+      } else {
+        const result = await call('keys:shell', current.id, "eval -- '" + source.replaceAll("'", "'\\''") + "' </dev/null");
+        appendOutput(job, 'stdout', result.stdout);
+        appendOutput(job, 'stderr', result.stderr);
+        job.status = result.code ? `Exited with status ${result.code}` : '';
+      }
+      if (!job.status && !job.transcript.firstChild) job.status = 'Completed with no output';
+    } catch (error) { job.status = error.message.replace(/^Error invoking remote method '[^']+': Error: /, ''); }
+    finally {
+      job.running = false;
+      if (tab === current && visible()) {
+        stop.hidden = true;
+        if (input.value.trim() === source || input.value === '/stop') hint.textContent = job.status || '/find · /grep · /cd';
+      }
+      if (host()?.tabs.includes(current)) host().refresh(current).catch(error => app.notice(error.message));
+    }
+  }
+
+  function stopCommand() {
+    const job = transcripts.get(tab?.id);
+    if (!job?.running || !streaming) return;
+    if (preview) return preview.stop(job.id);
+    call('terminal:close', tab.id, job.id).catch(error => { hint.textContent = error.message; });
+  }
+
+  function shellSuggestions(value) {
+    const current = tab, job = transcripts.get(current.id);
+    const prefix = value.trimStart();
+    setOutput(job);
+    palette.list.removeAttribute('data-output');
+    if (!prefix) {
+      hint.textContent = job?.status || 'Tab completes · / commands · @ places · + alias';
+      return;
+    }
+    if (job?.source === value) { hint.textContent = job.status || '/find · /grep · /cd'; return; }
+    const token = /^[\w.-]+$/.test(prefix);
+    let catalog = catalogs.get(current);
+    if (token && (!catalog || catalog.cwd !== current.cwd)) {
+      catalog = { cwd: current.cwd, names: [] };
+      catalogs.set(current, catalog);
+      const liveNames = call('shell:prefix', current.id, 'commands');
+      (preview ? Promise.all([liveNames, preview.aliases(current)]).then(names => names.flat()) : liveNames).then(names => {
+        catalog.names = names;
+        if (tab === current && visible() && /^[\w.-]+$/.test(input.value.trimStart())) refresh();
+      }).catch(() => {});
+    }
+    if (token) {
+      const needle = lower(prefix);
+      const names = [...new Set([...shellExamples.keys(), ...catalog.names])];
+      const hits = names.filter(name => lower(name).startsWith(needle));
+      if (!hits.length) hits.push(...names.filter(name => lower(name).includes(needle)));
+      const rows = hits.slice(0, 16).map(label => ({ label, detail: shellExamples.get(label) || 'Shell command', shell: true }));
+      populate(palette, rows);
+    }
+    hint.textContent = job?.running ? 'Running · /stop' : 'Enter runs · Tab completes';
+  }
+
+  function suggestPlaces(value, generation) {
+    setOutput(null);
+    const current = tab, query = value.slice(1).trim();
+    const anchor = current.anchor && { label: '@', detail: current.anchor, path: current.anchor, bookmark: true };
+    if (!query && anchor) populate(palette, [anchor]);
+    hint.textContent = query ? 'Finding places…' : 'Enter returns to @ · type a place name';
+    locationPromise.then(aliases => {
+      if (generation !== palette.generation || current !== tab || !visible()) return;
+      const needle = lower(query);
+      const rows = [...aliases].filter(([name, path]) => name !== '@' && path && lower(name).startsWith(needle))
+        .map(([name, path]) => ({ label: '@' + name, detail: path, path, bookmark: true, depth: 1 }));
+      const choices = rank(rows, '@' + query);
+      populate(palette, !query && anchor ? [anchor, ...choices] : choices);
+      if (query) hint.textContent = choices.length ? '↑ ↓ choose · Tab completes · Enter goes there and sets @' : 'No matching places';
+    }).catch(error => { if (generation === palette.generation) hint.textContent = error.message; });
+  }
+
+  function appCommands(verb, running) {
+    const builtins = commands.filter(([name]) => name.startsWith(verb) && (name !== 'agent' || currentAgent()) && (name !== 'stop' || running))
+      .map(([name, detail]) => ({ label: '/' + name, detail, verb: name }));
+    const matches = [...host().commands.values()].filter(item => item.inPalette !== false && !commands.some(([name]) => name === item.id)
+      && (item.id.startsWith(verb) || lower(item.name).includes(verb)))
+      .map(item => ({ label: '/' + item.id, detail: item.name, action: item.id, depth: 0 }));
+    return [...builtins, ...rank(matches, '/' + verb)].slice(0, 40);
+  }
+
   function refresh() {
     const generation = cancel(palette);
+    palette.picked = false;
     populate(palette, []);
-    const match = input.value.trimStart().match(/^\/*([a-z]*)(\s+([\s\S]*))?$/i);
+    if (!tab) return;
+    const value = input.value.trimStart();
+    aliasForm.hidden = value !== '+';
+    if (!aliasForm.hidden) { setOutput(null); hint.textContent = ''; aliasForm.elements.name.focus(); return; }
+    if (value.startsWith('@')) return suggestPlaces(value, generation);
+    if (!value.startsWith('/')) return shellSuggestions(input.value);
+    setOutput(null);
+    const hasJob = transcripts.get(tab.id)?.running && streaming;
+    stop.hidden = !hasJob;
+    palette.list.removeAttribute('data-output');
+    const match = value.match(/^\/*([a-z0-9-]*)(\s+([\s\S]*))?$/i);
     const verb = match?.[1].toLowerCase() || '';
     const query = match?.[3]?.trimStart() || '';
     const action = commands.find(([name]) => name === verb);
     if (!action || !match?.[2] && verb !== 'ps') {
-      const rows = commands.filter(([name]) => name.startsWith(verb) && (name !== 'agent' || currentAgent()))
-        .map(([name, detail]) => ({ label: '/' + name, detail, verb: name }));
+      const rows = appCommands(verb, hasJob);
       if (!rows.length && currentAgent() && input.value.startsWith('/')) {
         const forward = input.value.replace(/^\/+/, '/');
         rows.push({ label: forward, detail: 'Send to the current Eternal session', forward });
@@ -322,7 +557,7 @@ export default function installWorkspaceCommands(app) {
       hint.textContent = '↑ ↓ choose · Enter switches tabs';
       return;
     }
-    if (['rc', 'settings', 'agent', 'name', 'place'].includes(verb)) {
+    if (['rc', 'settings', 'agent', 'name', 'place', 'stop'].includes(verb)) {
       populate(palette, [{ label: '/' + verb, detail: action[1], verb }]);
       return;
     }
@@ -330,47 +565,111 @@ export default function installWorkspaceCommands(app) {
     if (verb === 'find' && !query.trim()) { hint.textContent = 'Type a filename or part of its path. Searching ' + tab.cwd; return; }
     hint.textContent = verb === 'cd' ? 'Finding directories…' : 'Searching ' + tab.cwd + '…';
     const current = tab;
-    palette.timer = setTimeout(async () => {
+    if (verb !== 'cd') {
+      palette.list.setAttribute('data-output', '');
+      palette.progress = { current, verb, query, matches: [] };
+    }
+    palette.startPending = async () => {
+      clearTimeout(palette.timer);
+      palette.startPending = undefined;
       try {
-        const response = verb === 'cd' ? null : await search(palette, current, query, verb === 'grep' ? 'contents' : 'path');
+        const response = verb === 'cd' ? null : await search(palette, current, query, verb === 'grep' ? 'contents' : 'path', true);
         const rows = response ? matchRows(response.matches, current.cwd, verb === 'grep') : await directories(query, current);
-        if (generation !== palette.generation || !dialog.open || current !== host().active()) return;
-        const matches = verb === 'find' ? rank(rows, query) : rows.slice(0, 40);
-        populate(palette, matches.map(item => ({ ...item, verb })));
-        hint.textContent = matches.length
+        if (generation !== palette.generation || !visible() || current !== host().active()) return;
+        const count = displayMatches(rows, verb, query);
+        hint.textContent = count
           ? (verb === 'cd' ? '↑ ↓ choose · Tab completes the path · Enter goes there' : '↑ ↓ choose · Enter opens · Esc closes')
           : 'No matches in ' + current.cwd;
       } catch (error) {
         if (generation === palette.generation) hint.textContent = error.message.replace(/^Error invoking remote method '[^']+': Error: /, '');
       }
-    }, 130);
+    };
+    palette.timer = setTimeout(palette.startPending, 130);
+  }
+
+  function displayMatches(rows, verb, query) {
+    const previous = palette.items[palette.index];
+    const limit = surface.hasAttribute('data-docked') && verb !== 'cd' ? 500 : 40;
+    const items = verb === 'find' ? rank(rows, query, limit) : rows.slice(0, limit);
+    populate(palette, items.map(item => ({ ...item, verb })));
+    const index = previous && items.findIndex(item => item.path === previous.path && item.line === previous.line);
+    if (index >= 0) select(palette, index, false);
+    return items.length;
+  }
+
+  function receive(message) {
+    if (message.type === 'workspace-stdout') {
+      const job = [...transcripts.values()].find(job => job.id === message.id);
+      if (job) appendOutput(job, message.stream, message.data);
+    } else if (message.type === 'workspace-matches' && message.id === palette.request && palette.progress && visible()) {
+      const { current, verb, query, matches } = palette.progress;
+      if (current !== host().active()) return;
+      matches.push(...message.matches);
+      displayMatches(matchRows(matches, current.cwd, verb === 'grep'), verb, query);
+      hint.textContent = `Searching… ${matches.length} ${matches.length === 1 ? 'match' : 'matches'}`;
+    }
   }
 
   function setInput(value) { input.value = value; input.focus(); refresh(); }
 
   function open(value = '/') {
     if (typeof value !== 'string') value = '/';
-    if (dialog.open) return setInput(value);
+    const current = host()?.active();
+    if (!current) return;
+    if (visible() && tab === current) return setInput(value);
     if (document.querySelector('dialog[open]')) return;
     hideLinks();
-    tab = host()?.active();
-    if (!tab) return;
+    tab = current;
     locationPromise = namedPlaces(tab);
-    dialog.showModal();
+    const docked = !tab.file && !tab.initialView && tab.focusView === 'document' && tab.document.getClientRects().length > 0;
+    surface.toggleAttribute('data-docked', docked);
+    if (docked) tab.document.append(surface);
+    else {
+      const top = document.querySelector('#center-panels')?.getBoundingClientRect().top;
+      dialog.style.setProperty('--command-top', `${Math.max(8, top || 62)}px`);
+      dialog.append(surface);
+      dialog.showModal();
+    }
     setInput(value);
+    mist();
+  }
+
+  function closeSurface({ restore = true } = {}) {
+    if (!tab) return;
+    const current = tab;
+    tab = undefined;
+    cancel(palette);
+    if (dialog.open) dialog.close();
+    else if (surface.parentElement === current.document) {
+      dialog.append(surface);
+      if (restore && current === host()?.active()) current.document.focus({ preventScroll: true });
+    }
   }
 
   async function chooseCommand(item) {
     const current = tab;
-    if (current !== host().active()) return dialog.close();
+    if (!current || current !== host().active()) return closeSurface();
+    if (item.shell) return setInput(item.label + ' ');
+    if (item.verb === 'stop') {
+      const job = transcripts.get(current.id);
+      if (job?.running) { setInput(job.source); stopCommand(); }
+      return;
+    }
     if (!item.path && ['find', 'grep', 'cd'].includes(item.verb)) return setInput('/' + item.verb + ' ');
-    if (item.verb === 'cd') {
+    if (item.verb === 'cd' || item.bookmark) {
       const entry = await call('path:stat', item.path);
       if (!entry.directory) throw new Error('Choose a directory.');
-      dialog.close();
-      return app.navigate(item.path, current);
+      const docked = surface.hasAttribute('data-docked');
+      if (!docked) closeSurface();
+      await app.navigate(item.path, current);
+      if (item.bookmark && item.label !== '@') await host().setAnchor(current, current.cwd);
+      if (docked && current === tab && visible()) {
+        setInput('');
+        hint.textContent = item.bookmark ? `@ ${current.anchor}` : current.cwd;
+      }
+      return;
     }
-    dialog.close();
+    closeSurface();
     if (item.tabId) return document.querySelector('#tabs [data-tab="' + CSS.escape(item.tabId) + '"]')?.click();
     if (item.forward || item.verb === 'agent') {
       const agent = currentAgent();
@@ -382,6 +681,7 @@ export default function installWorkspaceCommands(app) {
     }
     if (item.verb === 'rc') return host().run('edit-config');
     if (item.verb === 'settings') return host().run('settings');
+    if (item.action) return host().run(item.action);
     const { directory, agent } = current.eternalSession?.runtime || {};
     if (item.verb === 'name') return app.addName ? app.addName({ type: 'skill', directory, agent }) : host().run('add-name');
     if (item.verb === 'place') return app.addName ? app.addName({ kind: 'place', type: 'none', directory, agent }) : host().run('places');
@@ -391,15 +691,17 @@ export default function installWorkspaceCommands(app) {
       current.editor.dispatch({ selection: { anchor: line.from }, scrollIntoView: true });
     }
   }
-  palette.choose = item => chooseCommand(item).catch(error => { if (dialog.open) hint.textContent = error.message; else app.notice(error.message); });
+  palette.choose = item => chooseCommand(item).catch(error => { if (visible()) hint.textContent = error.message; else app.notice(error.message); });
 
   function navigateKeys(event, surface) {
     if (!surface.items.length || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return false;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       select(surface, (surface.index + (event.key === 'ArrowDown' ? 1 : -1) + surface.items.length) % surface.items.length);
+      surface.picked = true;
     } else if (event.key === 'Enter' || event.key === 'Tab' && !event.shiftKey) {
       const item = surface.items[surface.index];
-      if (event.key === 'Tab' && surface === palette && item.completion) setInput('/cd ' + item.completion);
+      if (event.key === 'Tab' && surface === palette && item.bookmark) setInput(item.label);
+      else if (event.key === 'Tab' && surface === palette && item.completion) setInput('/cd ' + item.completion);
       else surface.choose(item);
     } else return false;
     event.preventDefault();
@@ -408,47 +710,96 @@ export default function installWorkspaceCommands(app) {
   }
 
   function keys(event) {
-    if (event.target === input) return navigateKeys(event, palette);
+    if (aliasForm.contains(event.target) && event.key === 'Escape') {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      closeSurface();
+      return;
+    }
+    if (event.target === input) {
+      if (event.key === 'Escape' && !event.isComposing) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        closeSurface();
+        return;
+      }
+      const submit = event.key === 'Enter' && !event.ctrlKey && !event.altKey && !event.metaKey && !event.isComposing;
+      if (submit && !palette.picked && /^\s*\/(?:find|grep)\s+\S/i.test(input.value)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (palette.startPending) void palette.startPending();
+        else if (!palette.request && !palette.items.length) { refresh(); void palette.startPending?.(); }
+        return;
+      }
+      const bare = !/^[\s]*[@/]/.test(input.value);
+      if (bare && submit) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        const selected = palette.items[palette.index];
+        if (selected && !input.value.includes(' ') && input.value !== selected.label) setInput(selected.label + ' ');
+        else runShell(input.value);
+        return;
+      }
+      return navigateKeys(event, palette);
+    }
     if (!popup.hidden && linkContext?.editor.contentDOM.contains(event.target)) {
       if (navigateKeys(event, links)) return;
       if (event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); hideLinks(); }
       else if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) hideLinks();
       return;
     }
-    if (!['/', 'ArrowDown'].includes(event.key) || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || event.isComposing
+    if ((event.key !== 'ArrowDown' && [...event.key].length !== 1) || event.ctrlKey || event.altKey || event.metaKey || event.isComposing
         || document.querySelector('dialog[open], :popover-open, .highlight-mode-selected')) return;
     const current = host()?.active();
     const target = event.target;
     const files = document.querySelector('#file-list');
-    const emptyDocument = current && !current.file && current.focusView === 'document';
-    const welcome = emptyDocument && !target.closest?.('input, textarea, select, [contenteditable], #terminal-panel, #file-list');
+    const emptyDocument = current && !current.file && !current.initialView && current.focusView === 'document';
+    const welcome = emptyDocument && current.document.getClientRects().length > 0
+      && !target.closest?.('input, textarea, select, [contenteditable], #terminal-panel, #file-list, .workspace-command-surface');
     if (event.key === 'ArrowDown') {
-      if (!welcome || !files?.getClientRects().length) return;
+      if (event.shiftKey || !welcome || !files?.getClientRects().length) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       files.focus({ preventScroll: true });
       host().run('move-down');
       return;
     }
-    const agentPrompt = target.closest?.('#eternal-sessions') && currentAgent();
+    const agentPrompt = event.key === '/' && target.closest?.('#eternal-sessions') && currentAgent();
     if (!agentPrompt && !welcome) return;
+    if (event.key === ' ' && target.closest?.('button, a, summary, [role="button"]')) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    open();
+    open(event.key);
   }
 
   input.addEventListener('input', refresh);
-  dialog.addEventListener('close', () => cancel(palette));
+  dialog.addEventListener('close', () => { if (!dialog.open && surface.parentElement === dialog) closeSurface(); });
   const outsideLinks = event => { if (!popup.hidden && !popup.contains(event.target)) hideLinks(); };
   window.addEventListener('keydown', keys, true);
   window.addEventListener('scroll', outsideLinks, true);
   window.addEventListener('resize', hideLinks);
-  const stops = [app.on('change', () => queueMicrotask(updateLinks)), ...['tab', 'focus', 'open', 'view', 'close'].map(name =>
-    app.on(name, () => { hideLinks(); showHint(); }))];
+  const stops = [window.yhwh.on('terminal', receive), app.on('change', () => queueMicrotask(updateLinks)),
+    ...['tab', 'focus', 'open', 'view', 'close'].map(name => app.on(name, () => {
+      hideLinks();
+      showHint();
+      if (tab && (tab !== host()?.active() || !visible())) closeSurface({ restore: false });
+      if (name === 'close') for (const id of transcripts.keys()) {
+        if (!host()?.tabs.some(tab => tab.id === id)) transcripts.delete(id);
+      }
+    })),
+    app.on('shell-commands', current => catalogs.delete(current)),
+    app.on('navigate', state => {
+      if (visible() && tab.id === state.id) { locationPromise = namedPlaces(tab); refresh(); }
+    }),
+  ];
   if (host()) register();
   else window.addEventListener('yhwh:ready', register, { once: true });
   return () => {
-    cancel(palette);
+    closeSurface({ restore: false });
+    for (const [tabId, job] of transcripts) if (job.running) {
+      if (preview) preview.stop(job.id);
+      else if (app.workspaceCommandStreams) call('terminal:close', tabId, job.id).catch(() => {});
+    }
     hideLinks();
     for (const stop of stops) stop();
     if (host()?.commands.get('slash-commands') === command && original) host().commands.set('slash-commands', original);

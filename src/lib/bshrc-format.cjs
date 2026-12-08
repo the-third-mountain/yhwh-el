@@ -59,4 +59,20 @@ function updateBinding(text, value, action, command, when = '') {
   return output + `# yhwh-key ${combo} ${binding}${newline}`;
 }
 
-module.exports = { bindingScopes, commandSource, parseBindings, updateBinding };
+const aliasName = /^[a-zA-Z_][a-zA-Z0-9_.-]*$/;
+const aliasLine = /^alias ([a-zA-Z_][a-zA-Z0-9_.-]*)=\$'.*' # yhwh-alias\s*$/;
+const aliasNames = text => text.split('\n').flatMap(line => aliasLine.exec(line)?.[1] || []);
+
+function updateAlias(text, name, source) {
+  if (typeof name !== 'string' || !aliasName.test(name)) throw new Error('Use a shell name such as today or git-status.');
+  if (typeof source !== 'string' || !source.trim() || source.includes('\0') || source.length > 16000) {
+    throw new Error('Enter a shell command up to 16 KB.');
+  }
+  const newline = text.includes('\r\n') ? '\r\n' : '\n';
+  let updated = text.split(/(?<=\n)/).filter(line => aliasLine.exec(line.trimEnd())?.[1] !== name).join('');
+  if (updated && !updated.endsWith('\n')) updated += newline;
+  const script = source.replaceAll('\\', '\\\\').replaceAll("'", "\\'").replaceAll('\r', '\\r').replaceAll('\n', '\\n');
+  return `${updated}alias ${name}=$'${script}' # yhwh-alias${newline}`;
+}
+
+module.exports = { bindingScopes, commandSource, parseBindings, updateBinding, aliasNames, updateAlias };

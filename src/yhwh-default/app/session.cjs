@@ -16,14 +16,15 @@ const { eternalCommand } = require('../../lib/eternal.cjs');
 const { isSamuelRuntime } = require('../../lib/runtime-mode.cjs');
 const { userPrefix, initPrefix, installPath } = require('../../lib/user-prefix.cjs');
 const { installPaths } = require('../../lib/installation.cjs');
-const { bshrcStatus, installBshrc } = require('../../lib/bshrc.cjs');
+const { bshrcFile, bshrcStatus, readBshrc, changeBshrc, installBshrc } = require('../../lib/bshrc.cjs');
+const { aliasNames, updateAlias } = require('../../lib/bshrc-format.cjs');
 const paths = require('../../lib/paths.cjs');
 const tabAnchor = require('../../lib/tab-anchor.cjs');
 const { openWindow } = require('../../lib/tab-sessions.cjs');
 const folderMenu = require('./folder-menu.cjs');
 const { createName } = require('../../lib/names.cjs');
 const { listPrefixes, setPrefix } = require('../../lib/prefixes.cjs');
-const { terminalSettings, saveTerminalSettings, editStartup, changeLoginShell } = require('../../lib/terminal-settings.cjs');
+const { terminalSettings, saveTerminalSettings, editStartup, changeLoginShell, terminalShell } = require('../../lib/terminal-settings.cjs');
 const { elevated, firstRoot } = require('./exodus.cjs');
 const { pictures, setPicture, resetPicture } = require('./avatars.cjs');
 const { ghosttyAppearance } = require('./terminal-appearance.cjs');
@@ -75,6 +76,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
   let host, samuel = false, loaded = false, quitting = false, quitAttempt;
   const focuses = new Map();
   const grepJobs = createGrepJobs();
+  const workspaceJobs = new Map();
   let windowSession, activeTab;
   let tabOrder = [];
   let nativeTabs = new Set();
@@ -298,8 +300,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     return path.join(await worlds.physical(focus, path.dirname(filename)), path.basename(filename));
   }
 
-  async function startTerminal(focus, id, { eternal = false, external = false, prompt } = {}) {
-    if (typeof id !== 'string' || !id || terminals.has(id)) throw new Error('Invalid terminal.');
+  async function terminalContext(focus, external = false) {
     const { cwd: directory, worldRoot, worldName } = focus;
     const config = await configFor(directory);
     const cwd = await worlds.physical({ cwd: directory, worldRoot, worldName });
@@ -311,6 +312,41 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       YHWH_EXTERNAL_TAB_ANCHOR: external ? focus.anchor.filename : '',
       PATH: shellPath(config.environment.PATH),
     };
+    return { cwd, directory, config, env };
+  }
+
+  async function runWorkspaceCommand(focus, id, source) {
+    if (typeof id !== 'string' || !id || id.length > 128 || workspaceJobs.has(id) || terminals.has(id)) {
+      throw new Error('Invalid command ID.');
+    }
+    if ([...workspaceJobs.values()].some(job => job.owner === focus.id)) throw new Error('Stop the running command first.');
+    const controller = new AbortController();
+    workspaceJobs.set(id, { owner: focus.id, controller });
+    try {
+      const { cwd, env } = await terminalContext(focus);
+      const file = terminalShell({ ...process.env, ...env });
+      const name = path.parse(file).name;
+      let args = ['-c', source];
+      if (name === 'bash') args = ['--noprofile', '--norc', '-c', `
+        shopt -s expand_aliases
+        if [[ \${YHWH_NO_SHELL_RC:-} != 1 ]]; then
+          if [[ \${yhwh_home_rc:-yes} != no && -r ~/.bashrc ]]; then . ~/.bashrc; fi
+          if [[ \${__yhwh_bshrc_loaded:-} != 1 && -r ~/.bshrc ]]; then . ~/.bshrc; fi
+        fi
+        eval "$("$3" "$2")"
+        eval "$1"
+      `, 'yhwh-commands', source, path.join(paths.root, 'src/tools/prefix-shell.cjs'), process.env.YHWH_NODE || 'node'];
+      if (/^(powershell|pwsh)$/i.test(name)) args = ['-NoLogo', '-NonInteractive', '-Command', source];
+      return await keys.program(file, args, { cwd, env: { ...process.env, ...env, TERM: 'dumb', PWD: cwd },
+        timeout: 0, signal: controller.signal,
+        onData: (stream, data) => send('terminal', { type: 'workspace-stdout', id, stream, data }),
+      });
+    } finally { workspaceJobs.delete(id); }
+  }
+
+  async function startTerminal(focus, id, { eternal = false, external = false, prompt } = {}) {
+    if (typeof id !== 'string' || !id || terminals.has(id)) throw new Error('Invalid terminal.');
+    const { cwd, directory, config, env } = await terminalContext(focus, external);
     const { backend_agent: agent, backend_permissions: permissions, backend_reasoning: reasoning } = config.values;
     const program = eternal ? await eternalCommand(cwd, env, {
       agent, permissions, reasoning, confined: samuel, prompt,
@@ -403,7 +439,8 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     }
     const ensure = directory => fs.mkdir(directory, { recursive: true }).then(() => directory);
     if (action === 'commands') {
-      const names = new Set(['alias', 'function', 'builtin'].flatMap(shellNames));
+      const storedAliases = aliasNames(await readBshrc(bshrcFile()).catch(() => null) || '');
+      const names = new Set([...storedAliases, ...['alias', 'function', 'builtin'].flatMap(shellNames)]);
       const folders = pathValue === '' && !live ? [] : [...new Set(pathValue.split(path.delimiter))];
       await Promise.all(folders.map(async folder => {
         const location = path.resolve(live ? runtime[0] : focus.cwd, folder);
@@ -480,7 +517,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       loaded = true;
       const opening = reloadOpening || initial;
       reloadOpening = undefined;
-      return { root, interface: interfaceName, binnamon: Boolean(binnamon), nativeTerminal: Boolean(nativeDirectory), externalTerminal: Boolean(systemTerminals), samuel, uid: process.geteuid?.(), profileRole: await elevated() ? 'root' : 'user', effectsURL: three && effects ? pathToFileURL(effects).href : null, initial: opening, defaultDirectory: configured, pending: pendingOpens.splice(0), words: JSON.parse(await fs.readFile(require('../../lib/paths.cjs').etc('default', 'words.json'), 'utf8')), home: os.homedir(), platform: process.platform, terminalAppearance, song: modeSongs.state() };
+      return { root, interface: interfaceName, workspaceCommandStreams: true, binnamon: Boolean(binnamon), nativeTerminal: Boolean(nativeDirectory), externalTerminal: Boolean(systemTerminals), samuel, uid: process.geteuid?.(), profileRole: await elevated() ? 'root' : 'user', effectsURL: three && effects ? pathToFileURL(effects).href : null, initial: opening, defaultDirectory: configured, pending: pendingOpens.splice(0), words: JSON.parse(await fs.readFile(require('../../lib/paths.cjs').etc('default', 'words.json'), 'utf8')), home: os.homedir(), platform: process.platform, terminalAppearance, song: modeSongs.state() };
     });
     handle('binnamon:sync', (layout, action) => binnamon ? binnamon.sync(layout, action) : null);
     handle('avatar:get', pictures);
@@ -570,11 +607,20 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     });
     handle('terminal:layout', (id, bounds, focus) => systemTerminals?.layout(id, bounds, focus));
     handle('terminal:close', (id, terminalId) => {
+      const job = workspaceJobs.get(terminalId);
+      if (job?.owner === id) { job.controller.abort(); return; }
       if (terminals.get(terminalId) !== id) return;
       forgetTerminal(terminalId, focuses.get(id));
       sendTerminal({ type: 'close', id: terminalId });
     });
-    handle('shell:prefix', (id, action) => shellPrefix(focuses.get(id), action));
+    handle('shell:prefix', (id, action, request) => {
+      const focus = focuses.get(id);
+      if (action === 'write-alias' && focus) {
+        if (process.platform === 'win32') throw new Error('Bash aliases require a Unix host.');
+        return changeBshrc(bshrcFile(), text => updateAlias(text, request?.name, request?.source));
+      }
+      return shellPrefix(focus, action);
+    });
     handle('shell:settings', (action, request) => {
       if (process.platform === 'win32') throw new Error('Login shells and Unix startup files require a Unix host.');
       if (action === 'read') return terminalSettings();
@@ -583,10 +629,11 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       if (action === 'change') return changeLoginShell(request);
       throw new Error('Unknown Terminal setting.');
     });
-    handle('terminal:run', async (id, source) => {
+    handle('terminal:run', async (id, source, capture) => {
       const focus = focuses.get(id);
-      if (!focus?.terminalId) throw new Error('Open this tab’s shell first.');
       if (typeof source !== 'string' || !source.trim() || source.includes('\0') || Buffer.byteLength(source) > 16000) throw new Error('Enter a shell command up to 16 KB.');
+      if (capture !== undefined && focus) return runWorkspaceCommand(focus, capture, source);
+      if (!focus?.terminalId) throw new Error('Open this tab’s shell first.');
       sendTerminal({ type: 'run', id: focus.terminalId, source });
     });
     handle('world:enter', async (id, name) => {
@@ -636,7 +683,8 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       const focus = focuses.get(request?.tabId);
       if (!focus) throw new Error('That tab has closed.');
       const { id, cwd, worldRoot, worldName } = focus;
-      return grepJobs.start(request.id, id, signal => grep.search({ cwd, worldRoot, worldName }, request, signal));
+      const progress = request.stream === true ? matches => send('terminal', { type: 'workspace-matches', id: request.id, matches }) : undefined;
+      return grepJobs.start(request.id, id, signal => grep.search({ cwd, worldRoot, worldName }, request, signal, progress));
     });
     handle('grep:cancel', grepJobs.cancel);
     handle('chat', () => { throw new Error('Choose Eternal from the terminal pane menu to start a conversation.'); });
@@ -715,9 +763,8 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     });
     handle('plugins', async (configuration, origins = {}) => {
       const directories = [path.join(root, 'plugins', 'hello-world')];
-      if (interfaceName === 'default') {
-        for (const name of ['highlight-mode', 'workspace-commands']) directories.push(path.join(root, 'plugins', name));
-      }
+      if (interfaceName === 'default') directories.push(path.join(root, 'plugins', 'highlight-mode'));
+      if (interfaceName === 'default' || three) directories.push(path.join(root, 'plugins', 'workspace-commands'));
       let extra = [];
       try { extra = JSON.parse(configuration || '[]'); } catch { throw new Error(ui("plugins-must-be-a-json-array-of-plugin-directori")); }
       for (const value of extra) directories.push(path.resolve(origins.plugins || userDirectory(), value));
@@ -752,6 +799,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
 
   function closeFocus(id) {
     grepJobs.cancelTab(id);
+    for (const job of workspaceJobs.values()) if (job.owner === id) job.controller.abort();
     const focus = focuses.get(id); focus?.watcher?.close(); clearTimeout(focus?.watchTimer); focuses.delete(id);
     focus?.anchor?.close();
     publishTabs();
@@ -795,6 +843,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     systemTerminals?.stop();
     modeSongs.stop();
     grepJobs.cancelAll();
+    for (const job of workspaceJobs.values()) job.controller.abort();
     windowSession?.close();
     windowSession = undefined;
     for (const focus of focuses.values()) {

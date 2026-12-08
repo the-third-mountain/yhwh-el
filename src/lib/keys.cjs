@@ -114,17 +114,28 @@ async function load(config) {
   } catch (error) { warnings.push(`${home}: ${error.message}`); }
   return { bindings: [...effective.values()].sort((a, b) => a.combo.localeCompare(b.combo)), directories, warnings };
 }
-function program(executable, args, { cwd, env, input = '', timeout = 30000 }) {
+function program(executable, args, { cwd, env, input = '', timeout = 30000, signal, onData }) {
+  if (signal?.aborted) return Promise.resolve({ cancelled: true });
   return new Promise((resolve, reject) => {
     const child = spawn(executable, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'], detached: process.platform !== 'win32', windowsHide: true });
     let stdout = '', stderr = '', size = 0, settled = false;
     const stop = () => { try { if (process.platform !== 'win32' && child.pid) process.kill(-child.pid, 'SIGKILL'); else child.kill('SIGKILL'); } catch {} };
-    const finish = (error, value) => { if (settled) return; settled = true; clearTimeout(timer); error ? reject(error) : resolve(value); };
-    const timer = setTimeout(() => { stop(); finish(new Error('Key command exceeded 30 seconds.')); }, timeout);
-    for (const [stream, name] of [[child.stdout, 'stdout'], [child.stderr, 'stderr']]) stream.on('data', bytes => {
-      size += bytes.length;
-      if (size > 1024 * 1024) { stop(); finish(new Error('Key command output exceeds 1 MiB.')); return; }
-      if (name === 'stdout') stdout += bytes; else stderr += bytes;
+    const cancel = () => { stop(); finish(null, { cancelled: true }); };
+    const finish = (error, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', cancel);
+      error ? reject(error) : resolve(value);
+    };
+    const timer = timeout > 0 && setTimeout(() => { stop(); finish(new Error('Key command exceeded 30 seconds.')); }, timeout);
+    signal?.addEventListener('abort', cancel, { once: true });
+    for (const name of ['stdout', 'stderr']) child[name].setEncoding('utf8').on('data', chunk => {
+      if (settled) return;
+      size += Buffer.byteLength(chunk);
+      if (size > 1024 * 1024) { stop(); finish(new Error(onData ? 'Command output exceeds 1 MiB.' : 'Key command output exceeds 1 MiB.')); return; }
+      if (name === 'stdout') stdout += chunk; else stderr += chunk;
+      onData?.(name, chunk);
     });
     child.stdin.on('error', () => {}); child.stdin.end(input);
     child.on('error', error => finish(error));

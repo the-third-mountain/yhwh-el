@@ -25,10 +25,10 @@ async function grepEngine(signal) {
   throw new Error('Install ripgrep with PCRE2 support (rg -P) or GNU grep (grep -P) to search on this host.');
 }
 
-function filterOutput({ command, input, args, parse, state, signal }) {
+function filterOutput({ command, input, args, parse, state, signal, cwd }) {
   if (signal.aborted) return;
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { windowsHide: true, stdio: [input == null ? 'ignore' : 'pipe', 'pipe', 'pipe'] });
+    const child = spawn(command, args, { cwd, windowsHide: true, stdio: [input == null ? 'ignore' : 'pipe', 'pipe', 'pipe'] });
     const stop = () => child.kill('SIGKILL');
     signal.addEventListener('abort', stop, { once: true });
     let remaining = Buffer.alloc(0), stderr = '', outputSize = 0, parseError;
@@ -123,7 +123,56 @@ function filterContents(batch, options, program, state, add, signal) {
   return filterOutput({ ...program, input: sources.size ? null : '', args, parse, state, signal });
 }
 
-async function search(focus, request, signal) {
+async function quickSearch(options, request, signal, progress) {
+  const { cwd, mode, ignoreCase, hidden, pattern } = options;
+  const args = ['--no-config', '--no-ignore', '--glob', '!.git'];
+  if (hidden) args.push('--hidden');
+  if (ignoreCase) args.push('--ignore-case');
+  const state = { matches: [], skipped: 0, truncated: false };
+  let reported = 0, timer;
+  const report = () => {
+    clearTimeout(timer);
+    timer = undefined;
+    if (progress && !signal.aborted && reported < state.matches.length) {
+      progress(state.matches.slice(reported));
+      reported = state.matches.length;
+    }
+  };
+  const add = (filename, line, text) => {
+    if (state.matches.length >= resultLimit) { state.truncated = true; return; }
+    const match = { path: path.resolve(cwd, filename), directory: false };
+    if (line != null) Object.assign(match, { line, text: text.replace(/\r?\n$/, '').slice(0, 1000) });
+    state.matches.push(match);
+    if (progress && !timer) timer = setTimeout(report, 40);
+  };
+  let parse;
+  if (mode === 'path') {
+    args.push('--files', '--null');
+    const terms = request.quickPathQuery.trim().toLowerCase().split(/\s+/);
+    parse = delimitedRecords(0, name => {
+      const haystack = name.toLowerCase();
+      let offset = 0;
+      for (const term of terms) {
+        const index = haystack.indexOf(term, offset);
+        if (index === -1) return;
+        offset = index + term.length;
+      }
+      add(name);
+    }, state);
+  } else {
+    args.push('--json', '--line-buffered', '--no-messages', '--threads', '2', '-P', '-e', pattern, '--', '.');
+    const jsonText = value => value.text ?? Buffer.from(value.bytes, 'base64').toString('utf8');
+    parse = delimitedRecords(10, record => {
+      const { type, data } = JSON.parse(record);
+      if (type === 'match') add(jsonText(data.path), data.line_number, jsonText(data.lines));
+    }, state);
+  }
+  try { await filterOutput({ command: 'rg', cwd, args, parse, state, signal }); }
+  finally { report(); }
+  return { ...state, engine: mode === 'path' ? 'rg --files' : 'rg -P' };
+}
+
+async function search(focus, request, signal, progress) {
   const options = grepRequest(request, { cwd: focus.cwd, resolve(filename, cwd) {
     const home = os.homedir();
     const absolute = path.resolve(cwd, filename === '~' ? home : filename.startsWith('~/') ? path.join(home, filename.slice(2)) : filename);
@@ -132,6 +181,11 @@ async function search(focus, request, signal) {
         !worlds.searchRoots(focus).some(root => inside(root, absolute))) throw new Error('Choose a path inside the current folder view.');
     return resolved;
   } });
+  if (request.stream === true && !focus.worldRoot && options.type === 'file'
+      && (options.mode === 'contents' || typeof request.quickPathQuery === 'string')) {
+    try { return await quickSearch(options, request, signal, progress); }
+    catch (error) { if (error.code !== 'ENOENT') throw error; }
+  }
   const state = { matches: [], skipped: 0, truncated: false };
   const program = options.pattern ? await grepEngine(signal) : { engine: 'find' };
   if (!program) return state;
@@ -172,16 +226,24 @@ async function search(focus, request, signal) {
   };
   const candidates = await findGrepCandidates(options, adapter, state, signal, 100_000);
   const filter = options.mode === 'contents' ? filterContents : filterPaths;
-  let batch = [], searched = false;
+  let batch = [], searched = false, reported = 0;
+  const report = () => {
+    if (progress && !signal.aborted && reported < state.matches.length) {
+      progress(state.matches.slice(reported));
+      reported = state.matches.length;
+    }
+  };
   for await (const entry of candidates) {
     batch.push(entry);
     if (batch.length >= batchSize) {
       await filter(batch, options, program, state, add, signal);
+      report();
       searched = true;
       batch = [];
     }
   }
   if (!signal.aborted && !state.truncated && (batch.length || !searched)) await filter(batch, options, program, state, add, signal);
+  report();
   const { scanLimitReached, ...result } = state;
   return { ...result, truncated: result.truncated || scanLimitReached, engine: program.engine };
 }
