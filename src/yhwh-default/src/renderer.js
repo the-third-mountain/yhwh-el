@@ -577,7 +577,6 @@ function welcome(tab, level = currentLevel(tab)) {
   tab.document.innerHTML = ui('welcome-screen', escape(welcomeHeading), intro,
     `<div class="level-copy">${copy}${levelPoem(level.welcomePoem)}${greeting}${aside}${levelPoem(level.poem)}${welcomeLink}${closingQuote}</div>`);
   tab.document.querySelector('.welcome-actions').insertAdjacentHTML('afterbegin', '<button type="button" class="primary" data-command="eternal">Talk to YHWH</button>');
-  tab.document.querySelector('[data-command="open-file"]').classList.remove('primary');
   addWelcomeBackground(tab.document, level.id, tab.welcomeGenesisBackground);
 }
 function activate(id) {
