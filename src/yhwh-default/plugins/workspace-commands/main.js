@@ -327,7 +327,7 @@ export default function installWorkspaceCommands(app) {
   directoryButton.setAttribute('aria-label', 'Change directory');
   directoryButton.onclick = () => open('c ');
   document.querySelector('.ribbon [data-command="toggle-files"]')?.after(directoryButton);
-  let original, originalWorkspaceShell, originalNameAction, command, workspaceShell, tab, locationPromise, linkContext, welcomeForeground;
+  let original, originalWorkspaceShell, originalNameAction, command, workspaceShell, tab, promptAgent, locationPromise, linkContext, welcomeForeground;
   const transcripts = new Map(), catalogs = new WeakMap();
   const visible = () => !!tab && (dialog.open || (!tab.file && !tab.initialView && tab.focusView === 'document'
     && surface.parentElement === tab.document));
@@ -783,9 +783,11 @@ export default function installWorkspaceCommands(app) {
     const action = commands.find(([name]) => name === verb);
     if (!action || (!match?.[2] && verb !== 'ps' && !(defaultFind && submit))) {
       const rows = shellCommands(verb, hasJob);
-      if (!rows.length && currentAgent() && input.value.startsWith('/')) {
+      const agent = currentAgent();
+      const exact = rows.some(item => item.verb === verb || item.action === verb);
+      if (agent && (!rows.length || agent === promptAgent && verb && !exact) && input.value.startsWith('/')) {
         const forward = input.value.replace(/^\/+/, '/');
-        rows.push({ label: forward, detail: 'Send to the current Eternal session', forward });
+        rows.unshift({ label: forward, detail: 'Send to the current Eternal session', forward, agent });
       }
       populate(palette, rows);
       hint.textContent = rows.length ? '↑ ↓ choose · Enter opens · Esc closes' : 'Try /find, /grep, /cd, or /rc.';
@@ -896,6 +898,7 @@ export default function installWorkspaceCommands(app) {
     if (document.querySelector('dialog[open]')) return;
     hideLinks();
     tab = current;
+    promptAgent = document.activeElement?.closest('#eternal-sessions') ? currentAgent() : undefined;
     locationPromise = undefined;
     const docked = !tab.file && !tab.initialView && tab.focusView === 'document' && tab.document.getClientRects().length > 0;
     surface.toggleAttribute('data-docked', docked);
@@ -921,6 +924,7 @@ export default function installWorkspaceCommands(app) {
     if (!tab) return;
     const current = tab;
     tab = undefined;
+    promptAgent = undefined;
     if (welcomeForeground) {
       welcomeForeground.inert = false;
       welcomeForeground = undefined;
@@ -965,7 +969,7 @@ export default function installWorkspaceCommands(app) {
     if (item.tabId) return document.querySelector('#tabs [data-tab="' + CSS.escape(item.tabId) + '"]')?.click();
     if (item.forward || item.verb === 'agent') {
       const agent = currentAgent();
-      if (!agent) return;
+      if (!agent || item.forward && item.agent !== agent) return;
       agent.focus();
       agent.input(item.forward || '/', true);
       if (item.forward) agent.input('\r', true);
