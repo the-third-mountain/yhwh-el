@@ -2,9 +2,10 @@ import { filter, fromEvent, keyLabel, match } from '../../lib/key-names.cjs';
 import { effectiveKeys, filesNavigationKeys } from '../../lib/workspace-keys.cjs';
 import { matchesShortcut, publisherWebsiteButtons, shortcutQuery } from './shell-controls.js';
 
-export const hotkeyAction = id => ['help', 'shortcut-guide'].includes(id) ? 'hotkeys' : id;
+const actionAliases = { help: 'hotkeys', 'shortcut-guide': 'hotkeys', 'files-back': 'undo-interface', forward: 'redo-interface' };
+export const hotkeyAction = id => Object.hasOwn(actionAliases, id) ? actionAliases[id] : id;
 
-export function mountHotkeys(root, { active, call, refresh, commands, escape, notice, openFile, newTab, mobile, videoKeys }) {
+export function mountHotkeys(root, { active, call, refresh, commands, escape, notice, openFile, newTab, mobile, videoKeys, workspaceKeys }) {
   const actions = [...commands.values()]
     .filter(command => hotkeyAction(command.id) === command.id)
     .filter(command => !mobile || !/^(terminal-|clear-terminal$|close-terminal$)/.test(command.id))
@@ -73,6 +74,10 @@ export function mountHotkeys(root, { active, call, refresh, commands, escape, no
     const files = result.get('files');
     for (const [combo, command] of Object.entries(filesNavigationKeys)) {
       if (!files.has(combo)) files.set(combo, { combo, command, kind: 'js', when: 'files' });
+    }
+    const global = result.get('');
+    for (const [combo, command] of Object.entries(workspaceKeys)) {
+      if (!global.has(combo)) global.set(combo, { combo, command, kind: 'js' });
     }
     const video = result.get('video');
     for (const { action, combos } of videoKeys()) for (const combo of combos) {

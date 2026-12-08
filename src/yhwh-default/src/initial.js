@@ -14,7 +14,7 @@ const locations = { Initials: '~/.initialrc', Words: '~/bin', Atomics: '/bin', B
 const gridDraftKey = 'yhwh:initial:grid';
 
 export function installInitial(app, options) {
-  const { mobile, platform, call, promptPath, displayPath, switchToUnix, navigationKey } = options;
+  const { mobile, platform, call, promptPath, displayPath, switchToUnix, navigationKey, changeWorld } = options;
   let dialog, liveTimer;
   const shelfTitle = mobile ? 'The Initial' : 'ted · Tile editor';
   const scratch = { source: '' };
@@ -85,8 +85,6 @@ export function installInitial(app, options) {
     chroot: async path => {
       const tab = app.active();
       await folderRoot(tab, path);
-      tab.history = [tab.cwd];
-      tab.historyIndex = 0;
       return tab.cwd;
     },
   };
@@ -643,9 +641,8 @@ export function installInitial(app, options) {
   }
 
   async function folderRoot(tab, path) {
-    const state = await call(path ? 'world:enter' : 'world:leave', tab.id, path || undefined);
-    Object.assign(tab, state);
-    await app.navigate(state.cwd, tab);
+    await changeWorld(tab, path);
+    await app.navigate(tab.cwd, tab);
   }
 
   async function showView(value) {

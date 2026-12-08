@@ -37,6 +37,7 @@ import { registerWheelZoom } from './wheel-zoom.js';
 import { installFileDrag } from './file-drag.js';
 import { installTabDrag, tabDestination } from './tab-drag.js';
 import { fileIcons } from './file-icons.js';
+import { createInterfaceHistory } from './interface-history.js';
 import { installFileRail } from './file-rail.js';
 import { namesUI } from './names.js';
 import { applyRenames, checkRenames } from './sed-renames.mjs';
@@ -148,6 +149,10 @@ const nextLevelAside = createLevelAsides();
 const address = (value, nameIndex = 0) => addressCopy(value, currentLevel(), nameIndex);
 const houseSetup = createHouseSetup({ modal, escape, call, address });
 const closedTabs = [], shortcutHistory = [];
+const interfaceHistory = createInterfaceHistory();
+const historyShortcuts = { 'ctrl/z': 'undo-interface', 'ctrl/y': 'redo-interface' };
+const historyChanges = [];
+let interfaceReplay;
 const keyModules = new Map();
 const externalLayouts = new Map();
 const nativeTabs = new Map();
@@ -342,7 +347,7 @@ async function newTab(directory = active()?.cwd || boot.home) {
   catch (error) { startingTerminals.delete(id); pendingTerminal.delete(id); throw error; }
   const tab = Object.assign(paneLayoutState(state.config.values.file_manager !== 'false', state.config.values.terminal === 'true'), {
     id, ...state, file: null, markdownEditMode: 'live', focusView: 'document', focusPath: [], focusRevision: 0,
-    selected: new Set(), folders: new Map(), filesView: 'list', history: [state.cwd], historyIndex: 0,
+    selected: new Set(), folders: new Map(), filesView: 'list',
   });
   tab.document = document.createElement('section'); tab.document.className = 'document-content'; tab.document.tabIndex = -1; tab.document.dataset.tab = id;
   $('#documents').append(tab.document);
@@ -851,6 +856,10 @@ function workspaceShortcuts(config) {
     if (bindingFor(config, combo, 'files')) continue;
     keys.set(action, [...(keys.get(action) || []), combo]);
   }
+  for (const [combo, action] of Object.entries(historyShortcuts)) {
+    if (['document', 'files'].some(context => !bindingFor(config, combo, context)))
+      keys.set(action, [...new Set([...(keys.get(action) || []), combo])]);
+  }
   return keys;
 }
 function customBinding(binding, config) {
@@ -1253,22 +1262,64 @@ async function refreshKeySettings() {
   await Promise.all(tabs.map(tab => refresh(tab)));
   tabTitles();
 }
-async function navigate(directory, tab = active(), history = true, focusFiles = false) {
+function updateInterfaceHistory() {
+  $('#interface-history [data-command="undo-interface"]').disabled = !!interfaceReplay || !interfaceHistory.canUndo;
+  $('#interface-history [data-command="redo-interface"]').disabled = !!interfaceReplay || !interfaceHistory.canRedo;
+}
+function recordLocation(tab, before, previousRoot) {
+  if (before === tab.cwd && previousRoot === tab.worldRoot) return;
+  const { id, cwd, worldRoot } = tab;
+  const record = () => {
+    if (previousRoot !== worldRoot) interfaceHistory.removeTab(id);
+    else interfaceHistory.recordNavigation(id, before, cwd);
+  };
+  if (interfaceReplay) historyChanges.push(record);
+  else { record(); updateInterfaceHistory(); }
+}
+async function changeWorld(tab, destination) {
+  if (interfaceReplay) await interfaceReplay.catch(() => {});
+  const { cwd, worldRoot } = tab;
+  Object.assign(tab, await call(destination ? 'world:enter' : 'world:leave', tab.id, destination));
+  recordLocation(tab, cwd, worldRoot);
+}
+function replayInterfaceHistory(action) {
+  if (interfaceReplay) return interfaceReplay.then(() => replayInterfaceHistory(action));
+  interfaceReplay = interfaceHistory[action](async ({ tabId, before, after }) => {
+    const tab = tabs.find(tab => tab.id === tabId);
+    if (!tab || tab.closing) return false;
+    const directory = action === 'undo' ? before : after;
+    if (!await navigate(directory, tab, false) || tab.cwd !== directory) return false;
+    if (tab !== active()) selectStripTab(tabId);
+    if (visible($('#files'))) focusFileManager();
+    return true;
+  }).finally(() => {
+    interfaceReplay = undefined;
+    for (const record of historyChanges.splice(0)) record();
+    updateInterfaceHistory();
+  });
+  updateInterfaceHistory();
+  return interfaceReplay;
+}
+async function navigate(directory, tab = active(), record = true, focusFiles = false) {
+  if (record && interfaceReplay) await interfaceReplay.catch(() => {});
+  if (!tabs.includes(tab)) return false;
   tab.clickedDirectory = null;
   const state = await call('navigate', tab.id, directory);
-  if (!state || !tabs.includes(tab)) return;
+  if (!state || !tabs.includes(tab)) return false;
+  const { cwd, worldRoot } = tab;
   Object.assign(tab, state); tab.selected.clear(); tab.filesFilter = ''; tab.filesScroll = 0;
   const session = tab.terminals.find(item => item.id === tab.terminalId); if (session) session.cwd = tab.cwd;
   tab.fileCursor = focusFiles ? tab.entries[0]?.path : undefined;
   tab.fileSelectionAnchor = undefined;
-  if (history && tab.history[tab.historyIndex] !== tab.cwd) { tab.history.splice(tab.historyIndex + 1); tab.history.push(tab.cwd); tab.historyIndex = tab.history.length - 1; }
+  if (record) recordLocation(tab, cwd, worldRoot);
   if (tab.id === activeId) {
     $('#file-filter').value = ''; update();
     if (focusFiles) { $('#file-list').focus(); $('#file-list').scrollTop = 0; }
   }
   emit('navigate', { id: tab.id, cwd: tab.cwd });
+  return true;
 }
-const navigateFiles = (directory, tab = active(), history = true) => navigate(directory, tab, history, true);
+const navigateFiles = (directory, tab = active()) => navigate(directory, tab, true, true);
 async function showFilesAt(directory, { tab = active(), newTab: separate = false } = {}) {
   if (!tabs.includes(tab)) return;
   const root = tab.worldRoot || tab.systemRoot;
@@ -1278,15 +1329,8 @@ async function showFilesAt(directory, { tab = active(), newTab: separate = false
   else if (visible($('#files'))) focusFileManager();
   else await focusWorkspacePane('files');
 }
-async function moveDirectoryHistory(offset) {
-  const tab = active(), index = tab.historyIndex + offset;
-  const directory = tab.history[index];
-  if (directory === undefined) return;
-  await navigateFiles(directory, tab, false);
-  if (tab.cwd === directory) tab.historyIndex = index;
-}
 function goBack() {
-  if (active().focusView !== 'inbox' || $('#files').contains(document.activeElement)) return moveDirectoryHistory(-1);
+  if (active().focusView !== 'inbox' || $('#files').contains(document.activeElement)) return replayInterfaceHistory('undo');
   const previous = $('#mail-content').querySelector('[data-mail-back], [data-catalog-back]');
   if (previous) previous.click();
   else focusView('document', true);
@@ -1492,6 +1536,7 @@ async function closeTab(id = activeId) {
   tab.closing = true;
   try {
     if (!await mayReplace(tab)) return;
+    if (interfaceReplay) await interfaceReplay.catch(() => {});
     await call('focus:close', id);
     const index = tabs.indexOf(tab);
     const order = visibleTabIds(), position = order.indexOf(id);
@@ -1505,6 +1550,8 @@ async function closeTab(id = activeId) {
     tab.document.remove();
     tab.terminalElement.remove();
     tabs.splice(index, 1);
+    interfaceHistory.removeTab(id);
+    updateInterfaceHistory();
     const selected = activeId === id;
     const right = tabs[index];
     const firstNative = boot.binnamon && !right && order.find(id => id !== 'desktop' && nativeTabs.has(id));
@@ -1615,9 +1662,7 @@ function selectedDirectory(tab) {
 async function openFolderView(directory) {
   const tab = await newTab(directory);
   try {
-    Object.assign(tab, await call('world:enter', tab.id, directory));
-    tab.history = [tab.cwd];
-    tab.historyIndex = 0;
+    await changeWorld(tab, directory);
     tab.showFiles = true;
     update();
     return tab;
@@ -1662,10 +1707,12 @@ async function remapMovedTabs(items, rename = false) {
     const item = items.find(({ source }) => withinPath(value, source));
     return item ? item.destination + value.slice(item.source.length) : value;
   };
+  if (interfaceReplay) await interfaceReplay.catch(() => {});
+  interfaceHistory.remapLocations(remap);
+  updateInterfaceHistory();
   for (const tab of tabs) {
     const selected = new Set([...tab.selected].map(remap));
     const cursor = remap(tab.fileCursor), selectionAnchor = remap(tab.fileSelectionAnchor);
-    tab.history = tab.history.map(remap);
     tab.folders = new Map([...tab.folders].map(([filename, folder]) => [remap(filename), folder]));
     const nextCwd = remap(tab.cwd);
     const cwdMoved = nextCwd !== tab.cwd;
@@ -1890,7 +1937,7 @@ function settings(category = 'appearance', recent) {
     if (name === 'hotkeys') {
       focusHotkeys ||= mountHotkeys(dialog.querySelector('.hotkeys'), {
         active, call, refresh: refreshKeySettings, commands, escape, notice, openFile, newTab, mobile,
-        videoKeys: () => videoShortcuts(active().config),
+        videoKeys: () => videoShortcuts(active().config), workspaceKeys: historyShortcuts,
       });
       focusHotkeys(recent);
       recent = undefined;
@@ -2416,8 +2463,8 @@ async function enterWorld(name) {
   if (choice !== 0) return;
   const tab = await newTab();
   try {
-    Object.assign(tab, await call('world:enter', tab.id, name));
-    tab.history = [tab.cwd]; tab.historyIndex = 0; tab.showFiles = true; update(); progressWalk('world');
+    await changeWorld(tab, name);
+    tab.showFiles = true; update(); progressWalk('world');
   } catch (error) { await closeTab(tab.id); throw error; }
 }
 async function fanMail() {
@@ -2732,7 +2779,10 @@ const definitions = [
   ['horeb', ui('horeb'), '', () => bookList('horeb')],
   ...['sinai', 'horeb'].map(name => [`edit-${name}`, ui('edit-feature-copy'), '', async () => { const library = await call('world:books', name); $('#dialog').close(); await openFile(library.filename, await newTab()); }]),
   ['edit-help-copy', ui('edit-feature-copy'), '', () => { $('#dialog').close(); return newTab().then(tab => openFile(join(boot.root, '../../etc/default/words.json'), tab)); }],
-  ['leave-world', ui('return-files'), '', async () => { Object.assign(active(), await call('world:leave', active().id)); active().history = [active().cwd]; active().historyIndex = 0; $('#dialog').close(); update(); }],
+  ['leave-world', ui('return-files'), '', async () => {
+    await changeWorld(active());
+    $('#dialog').close(); update();
+  }],
   ['files-select-all', 'Select all files', '', selectAllFiles],
   ['files-select-mode', 'Select files by touch', '', () => {
     const tab = active();
@@ -2837,8 +2887,10 @@ const definitions = [
   ['root-set', 'Open folder as /', '', () => openFolderView(selectedDirectory(active()))],
   ['root-directory', 'Root directory', '', () => { const tab = active(); return navigateFiles(tab.worldRoot || tab.systemRoot, tab); }],
   ['back', ui("back"), '', goBack],
-  ['files-back', 'Previous directory', '', () => moveDirectoryHistory(-1)],
-  ['forward', ui("forward"), '', () => moveDirectoryHistory(1)],
+  ['files-back', 'Undo workspace change', '', () => replayInterfaceHistory('undo')],
+  ['forward', 'Redo workspace change', '', () => replayInterfaceHistory('redo')],
+  ['undo-interface', 'Undo workspace change', 'Ctrl+Z', () => replayInterfaceHistory('undo')],
+  ['redo-interface', 'Redo workspace change', 'Ctrl+Y', () => replayInterfaceHistory('redo')],
   ['location', 'Edit Files location', '', () => {
     const tab = active();
     const layout = paneLayout(tab);
@@ -2955,7 +3007,7 @@ function updateInboxBadge() {
   $('#inbox-count').textContent = count ? ` · ${count}` : '';
 }
 const mailCommands = Object.entries({
-  files: 'new-file open-file open-directory toggle-files expand-files focus-files files-back back forward parent location add-name mobile-shared-storage mobile-app-files mobile-open-folder mobile-import',
+  files: 'new-file open-file open-directory toggle-files expand-files focus-files back forward parent location add-name mobile-shared-storage mobile-app-files mobile-open-folder mobile-import',
   editor: 'focus-editor focus-document view-mode reading-view markdown-source choose-view-mode mobile-undo mobile-redo mobile-bold mobile-link',
   save: 'save save-as',
   tabs: 'new-tab close-tab reopen-tab next-tab previous-tab move-tab-left move-tab-right tab-1 tab-2 tab-3 tab-4 tab-5 tab-6 tab-7 tab-8 tab-9 mobile-tabs',
@@ -3271,7 +3323,8 @@ function terminalMessage(message) {
 bridge.on('terminal', terminalMessage);
 bridge.on('navigation', state => {
   const tab = tabs.find(item => item.id === state.id); if (!tab) return;
-  const changedDirectory = tab.cwd !== state.cwd;
+  const { cwd, worldRoot } = tab;
+  const changedDirectory = cwd !== state.cwd;
   Object.assign(tab, state);
   if (changedDirectory) {
     tab.clickedDirectory = null;
@@ -3279,7 +3332,7 @@ bridge.on('navigation', state => {
     tab.selected.clear(); tab.filesFilter = ''; tab.filesScroll = 0;
     if (tab === active()) { $('#file-filter').value = ''; $('#file-list').scrollTop = 0; }
   }
-  if (tab.history[tab.historyIndex] !== tab.cwd) { tab.history.splice(tab.historyIndex + 1); tab.history.push(tab.cwd); tab.historyIndex = tab.history.length - 1; }
+  recordLocation(tab, cwd, worldRoot);
   if (tab.id === activeId) update(); emit('navigate', { id: tab.id, cwd: tab.cwd });
 });
 bridge.on('directory-changed', ({ id }) => { const tab = tabs.find(item => item.id === id); if (tab && !movingFiles) refreshWatchedDirectory(tab); });
@@ -3890,7 +3943,7 @@ document.addEventListener('keydown', event => {
     }
     return;
   }
-  const navigation = context === 'files' && filesNavigationKeys[combo];
+  const navigation = historyShortcuts[combo] || (context === 'files' && filesNavigationKeys[combo]);
   if (navigation) {
     event.preventDefault();
     if (!event.repeat) {
@@ -3993,7 +4046,7 @@ for (const [selector, area] of [['#navigation-area', 'left'], ['#right-panels', 
   window.YHWH.initial = installInitial(window.YHWH, {
     get home() { return boot.home; }, mobile, platform: boot.platform, call, promptPath, displayPath,
     switchToUnix: () => setTerminalMode('terminal'),
-    settings,
+    settings, changeWorld,
     navigationKey: event => navigationKey(event, 'document'),
   });
   installLogos(window.YHWH, { mobile: boot.interface === 'mobile', call, modal, openBin: (tab, directory) => showFilesAt(directory, { tab }) });

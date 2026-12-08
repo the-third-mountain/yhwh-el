@@ -39,7 +39,9 @@
       <span class="developer-mode-glyphs" aria-hidden="true"><span class="xp">χρ</span><span class="ix">ιχ</span></span>
     </label>
   </header>
-  <div class="tab-strip"><span class="tab-namespace">/bin</span><nav id="tabs" role="tablist" aria-label="Workspace tabs"></nav><nav id="binnamon-tabs" role="tablist" aria-label="Native applications" hidden></nav><button data-command="new-tab" title="New tab (Ctrl+T)" aria-label="New tab">＋</button><button class="quiet tab-library" data-command="palette" title="/lib (Ctrl+P)">/lib</button></div>
+  <div class="tab-strip"><span class="tab-namespace">/bin</span><nav id="tabs" role="tablist" aria-label="Workspace tabs"></nav><nav id="binnamon-tabs" role="tablist" aria-label="Native applications" hidden></nav><button data-command="new-tab" title="New tab (Ctrl+T)" aria-label="New tab">＋</button>
+    <div id="interface-history" role="group" aria-label="Workspace history"><button type="button" data-command="undo-interface" title="Undo workspace change (Ctrl+Z)" aria-label="Undo workspace change" aria-keyshortcuts="Control+Z" disabled>↶</button><button type="button" data-command="redo-interface" title="Redo workspace change (Ctrl+Y)" aria-label="Redo workspace change" aria-keyshortcuts="Control+Y" disabled>↷</button></div>
+    <button class="quiet tab-library" data-command="palette" title="/lib (Ctrl+P)">/lib</button></div>
   <div class="workspace workspace-split mod-root" id="workspace">
     <nav class="ribbon side-dock-ribbon" aria-label="Tools">
       <button type="button" class="ribbon-file-tool" data-command="toggle-files" title="File manager (Ctrl+Shift+E)" aria-label="Toggle file manager" aria-controls="navigation-area" aria-expanded="false">ls</button>
@@ -51,7 +53,6 @@
       <section id="files" class="file-manager workspace-leaf" aria-label="File manager">
         <header class="navigation-buttons">
           <button type="button" data-command="toggle-hidden" title="Show hidden files" aria-label="Show hidden files" aria-pressed="false">-a</button>
-          <button data-command="files-back" data-file-icon="back" title="Back" aria-label="Back"></button><button data-command="forward" data-file-icon="forward" title="Forward" aria-label="Forward"></button>
           <form id="location-form" hidden><span class="location-dot" aria-hidden="true">.</span><input id="location" dir="auto" aria-label="Current directory" spellcheck="false"></form>
           <button type="button" data-command="expand-files" title="Expand or restore file manager (Ctrl+D)" aria-label="Expand file manager" aria-pressed="false">-l</button>
         </header>

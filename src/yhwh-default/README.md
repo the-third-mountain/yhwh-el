@@ -206,6 +206,8 @@ inserts a relative link to the selected file. Tab and Shift+Tab move between
 visible working panes. In an editor or shell, use F6 or Shift+F6 to move
 between panes. Down on the welcome page selects a row in Files.
 
+The tab strip’s undo and redo arrows replay directory changes across open tabs. Use **Ctrl+Z** and **Ctrl+Y** outside text fields and the terminal. This experiment keeps the history for the current window session.
+
 ## Personality, help, and Offerings
 
 The bottom-right **𐤉** button opens a YHWH-ness slider that gives each unlocked level its own stop. Switching levels keeps the interface theme, branding, and layout in place. The `mode` setting selects the level and `theme` selects the palette. Older level names in `theme` still select the level if `mode` is unset. Settings → Presence also accepts a free YHWH-ness value through Exodus. **In the margins** starts hidden in Genesis. Its left-ribbon widget opens a focused reading surface showing a random Genesis verse, Nietzsche Family Circus in Nietzsche mode, and is hidden in Dawkins mode. The **Circus** button in the document toolbar also opens the pairing over the workspace. Circus fetches the original site's current cartoon and quote and credits the pairing. Network failure leaves the editor working.
