@@ -605,7 +605,7 @@ function activate(id) {
 let reportedTabOrder, shownSelectedTab;
 const renderedTabs = new WeakMap();
 const visibleTabIds = () => stripOrder.filter(id => id !== 'desktop' || nativeTabs.has(id));
-const tabTitle = tab => tab.customTitle || focusViews.get(tab.focusView)?.title || ({ margins: 'In the margins', inbox: 'Inbox', chat: 'Conversation' })[tab.focusView] || tab.file?.name || basename(tab.cwd);
+const tabTitle = tab => tab.customTitle || focusViews.get(tab.focusView)?.title || ({ margins: 'In the margins', inbox: '/var/mail', chat: 'Conversation' })[tab.focusView] || tab.file?.name || basename(tab.cwd);
 
 function renderTabList(list, html) {
   if (renderedTabs.get(list) === html) return;
@@ -1815,7 +1815,7 @@ function settings(category = 'appearance', recent) {
     return row(spec.label, spec.description, control);
   }).join('');
   const modeSetting = inSamuelMode() ? '<p>Samuel mode is active in this sandboxed session.</p>'
-    : row('Free YHWH-ness', 'Preview a voice in the workspace.', `<input type="range" name="energy" min="0" max="${freeMaximum}" value="${defaultEnergy(tab.config)}" aria-label="Free YHWH-ness">`);
+    : row('/root', 'Preview a voice in the workspace.', `<input type="range" name="energy" min="0" max="${freeMaximum}" value="${defaultEnergy(tab.config)}" aria-label="/root">`);
   const eternalSettings = mobile
     ? '<p>Use Eternal for local workspace help. Live agent sessions run on a Unix host.</p><div class="shell-settings-actions"><button type="button" data-command="eternal">Open Eternal</button><button type="button" data-command="mobile-connect">Desktop Eternal guide</button></div>'
     : `${fields('eternal')}<p class="muted">Changes apply to new Eternal sessions. Samuel uses Codex.${boot.samuel ? ' This host enforces read-only tools.' : ''}</p>`;
@@ -1974,7 +1974,7 @@ function settings(category = 'appearance', recent) {
       const changedEnergy = 'energy' in data && !inSamuelMode(tab) && selectedEnergy !== defaultEnergy(tab.config);
       if (changedEnergy) {
         if (!Number.isInteger(selectedEnergy) || selectedEnergy < 0 || selectedEnergy > freeMaximum)
-          throw new Error(`YHWH-ness must be between 0 and ${freeMaximum}.`);
+          throw new Error(`The /root value must be between 0 and ${freeMaximum}.`);
         data.mode = levelAt(selectedEnergy).id;
       } else delete data.energy;
       if (data.plugins) { const parsed = JSON.parse(data.plugins); if (!Array.isArray(parsed)) throw new Error(ui("plugins-must-be-a-json-array-")); }
@@ -3080,7 +3080,7 @@ function renderMailMessage(host, letter, state, { preview = false, back }) {
   const citation = verse ? `<div data-citation="${escape(verse)}"></div><footer class="mail-attribution">${escape(verseText('mail-attribution-prefix', verse))}<a href="${escape(verseCopy['mail-attribution-url'])}">${escape(verseCopy['mail-attribution-title'])}</a>.</footer>` : '';
   const sources = citation ? `<details class="mail-source"><summary>${escape(verseText('mail-sources'))}</summary>${citation}</details>` : '';
   const action = !preview && letter.command ? `<p><button data-command="${letter.command}">${escape(letter.action)}</button></p>` : '';
-  host.innerHTML = `<article class="mail-message" ${preview ? 'data-mail-preview' : ''}><button type="button" data-mail-back>${preview ? '← All emails' : '← Inbox'}</button><h1>${escape(title)}</h1><div class="mail-envelope"><strong>YHWH</strong><span class="mail-address">${senders.map(sender => `&lt;${escape(sender)}&gt;`).join(' or ')}</span>${recipients}${date}</div><div class="mail-body">${body}${source ? `<p><a href="${escape(source.url)}">${escape(source.label)}</a></p>` : ''}${shopLinks}${videoLink}</div>${attachment}${action}${sources}</article>`;
+  host.innerHTML = `<article class="mail-message" ${preview ? 'data-mail-preview' : ''}><button type="button" data-mail-back>${preview ? '← All emails' : '← /var/mail'}</button><h1>${escape(title)}</h1><div class="mail-envelope"><strong>YHWH</strong><span class="mail-address">${senders.map(sender => `&lt;${escape(sender)}&gt;`).join(' or ')}</span>${recipients}${date}</div><div class="mail-body">${body}${source ? `<p><a href="${escape(source.url)}">${escape(source.label)}</a></p>` : ''}${shopLinks}${videoLink}</div>${attachment}${action}${sources}</article>`;
   host.querySelector('[data-mail-back]').onclick = back;
   if (track) host.querySelector('[data-mail-video]').onclick = event => {
     event.preventDefault();
@@ -3113,7 +3113,7 @@ function renderMailPreview(host, tab) {
     const title = addressLetter(letter, message, letter.title);
     return `<button type="button" class="mail-row" data-preview-letter="${escape(letter.id)}"><span class="mail-sender">YHWH<small title="${escape(senders.join(' or '))}">${escape(senders[0])}</small></span><span class="mail-subject">${escape(title)}</span></button>`;
   }).join('');
-  host.innerHTML = `<section data-mail-preview aria-label="All emails"><div class="mail-catalog-tools"><button type="button" data-catalog-back>← Inbox</button><label>Preview mode <select>${options}</select></label></div><div class="mail-list" aria-label="Possible messages">${rows || '<p class="mail-empty muted">No letters in this mode.</p>'}</div></section>`;
+  host.innerHTML = `<section data-mail-preview aria-label="All emails"><div class="mail-catalog-tools"><button type="button" data-catalog-back>← /var/mail</button><label>Preview mode <select>${options}</select></label></div><div class="mail-list" aria-label="Possible messages">${rows || '<p class="mail-empty muted">No letters in this mode.</p>'}</div></section>`;
   host.querySelector('[data-catalog-back]').onclick = () => closeMailPreview(tab);
   host.querySelector('select').onchange = event => {
     preview.level = event.target.value;
@@ -3213,7 +3213,7 @@ addCommand({ id: 'chat-close', name: 'Close conversation', inPalette: false, run
 addCommand({ id: 'focus-document', name: 'Focus document', run: () => focusView('document') });
 addCommand({ id: 'margins', name: 'In the margins · Genesis', run: () => focusView(active().focusView === 'margins' ? 'document' : 'margins') });
 addCommand({ id: 'verses', name: 'Browse We The Nameless · chapter and verse', run: () => verseUI.browse() });
-addCommand({ id: 'inbox', name: 'Inbox · letters from YHWH', run: inbox });
+addCommand({ id: 'inbox', name: '/var/mail · letters from YHWH', run: inbox });
 addCommand({ id: 'narrative', name: 'Take a walk', inPalette: false, run: narrative });
 addCommand({ id: 'pause-walk', name: 'Pause the walk', inPalette: false, run: async () => { syncPresence(); presence.enabled = false; savePresence(); await call('settings:save', { narrative: 'false' }); await refresh(); } });
 listeners.set('open', new Set([() => progressWalk('open')]));

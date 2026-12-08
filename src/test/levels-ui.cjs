@@ -43,7 +43,7 @@ module.exports = async function checkLevels(page, screenshot) {
   };
   const choose = async (energy, id) => {
     await page.locator('#mode-name').click();
-    await dialog.getByRole('heading', { name: 'YHWH-ness' }).waitFor();
+    await dialog.getByRole('heading', { name: '/root', exact: true }).waitFor();
     await dialog.locator(`[data-energy="${energy}"]`).click();
     await level(id);
     assert.equal(await heading.innerText(), 'Welcome to We.');
@@ -110,8 +110,8 @@ module.exports = async function checkLevels(page, screenshot) {
   assert.equal(await welcome.locator('.level-copy > :last-child').innerText(), 'The old testament god is the most unpleasant character in all fiction.');
   assert.equal(await welcome.getByRole('link', { name: 'Help poor children in Uganda', exact: true }).getAttribute('href'), 'https://www.kuwasha.net/');
   assert.equal(await logo.isVisible(), true);
-  assert.equal(await slider.getAttribute('aria-label'), 'YHWH-ness');
-  assert.match(await page.locator('.titlebar').innerText(), /YHWH-ness/);
+  assert.equal(await slider.getAttribute('aria-label'), '/root');
+  assert.equal(await page.locator('.titlebar label[for="energy"]').innerText(), '/root');
   assert.equal(await page.locator('.titlebar .separate-mark').isVisible(), true);
   assert.deepEqual(await layout(), originalLayout);
   assert.equal(await page.evaluate(() => window.YHWH.commands.has('circus')), false);

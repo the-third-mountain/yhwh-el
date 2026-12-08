@@ -57,6 +57,13 @@ async function verify(interfaceName) {
     await etc.click();
     await page.getByRole('heading', { name: '/etc', exact: true }).waitFor();
     await page.keyboard.press('Escape');
+    const titlebar = page.locator('.titlebar');
+    assert.equal(await titlebar.getByRole('slider', { name: '/root', exact: true }).count(), 1);
+    assert.equal(await titlebar.getByRole('button', { name: '/var/mail', exact: true }).count(), 1);
+    await titlebar.getByRole('button', { name: 'alias · Keyboard shortcuts', exact: true }).click();
+    await page.getByRole('heading', { name: 'Hotkeys', exact: true }).waitFor();
+    assert.equal(await page.locator('[data-category="hotkeys"]').getAttribute('aria-pressed'), 'true');
+    await page.keyboard.press('Escape');
     await page.locator('.statusbar').getByRole('button', { name: '/home', exact: true }).click();
     await page.getByRole('heading', { name: 'YHWH needs a house', exact: true }).waitFor();
     await page.keyboard.press('Escape');
