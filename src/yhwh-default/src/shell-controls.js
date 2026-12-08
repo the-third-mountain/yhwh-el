@@ -14,6 +14,10 @@ const shortcutActions = [
 ];
 const directions = ['left', 'down', 'up', 'right'];
 
+export const publisherWebsiteButtons = `
+  <button type="button" data-url="https://thedynamiclinker.com/">The Dynamic Linker ↗</button>
+  <button type="button" data-url="https://wethenameless.com/">We The Nameless ↗</button>`;
+
 export function showShortcutGuide({ modal, escape, shortcuts, mobile, eternal, video, videoKeys, help = false }) {
   const tabs = Array.from({ length: 9 }, (_, index) => shortcuts.get(`tab-${index + 1}`) || []);
   const tabKeys = tabs[0].filter(combo => combo.endsWith('/1') && tabs.every((keys, index) => keys.includes(combo.slice(0, -1) + (index + 1))));
@@ -31,7 +35,7 @@ export function showShortcutGuide({ modal, escape, shortcuts, mobile, eternal, v
     return `<div><dt>${title}</dt><dd>${combinations.map(key => `<kbd>${escape(key)}</kbd>`).join(' ')}</dd></div>`;
   }).join('');
   return modal(help ? 'Help and shortcuts' : 'Keyboard shortcuts', `
-    ${help ? '<div class="key-toolbar"><button data-command="nsh-guide">NSH guide</button><button data-command="dictionary-help">Dictionary scopes</button><button data-command="shell-directory-help">Shell directories (~ . @ /)</button></div>' : ''}
+    ${help ? `<div class="key-toolbar"><button data-command="nsh-guide">NSH guide</button><button data-command="dictionary-help">Dictionary scopes</button><button data-command="shell-directory-help">Shell directories (~ . @ /)</button>${publisherWebsiteButtons}</div>` : ''}
     <dl class="shortcut-guide">${rows}</dl>
     ${video && videoKeys.length ? `<details><summary>Video shortcuts</summary><dl class="shortcut-guide">${videoKeys.map(({ label, combos }) =>
       `<div><dt>${escape(label)}</dt><dd>${combos.map(combo => `<kbd>${escape(keyLabel(combo))}</kbd>`).join(' ')}</dd></div>`).join('')}</dl></details>` : ''}

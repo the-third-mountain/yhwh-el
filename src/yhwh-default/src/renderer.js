@@ -22,7 +22,7 @@ import { mountUnixBasics } from '../../lib/unix-basics.mjs';
 import { bindingFor as workspaceBinding, commandFor, directions, effectiveKeys, isTabCommand, isWorkspaceNavigation, withinDirection } from '../../lib/workspace-keys.cjs';
 import { insertMarkdownLink } from '../../lib/markdown-edits.mjs';
 import { mountHotkeys } from './hotkeys.js';
-import { menuKeys, showRecentShortcuts, showShortcutGuide, showSlashCommands } from './shell-controls.js';
+import { menuKeys, publisherWebsiteButtons, showRecentShortcuts, showShortcutGuide, showSlashCommands } from './shell-controls.js';
 import { runVideoAction, videoActionForKey, videoActions } from '../../lib/video-keys.cjs';
 import { eternalSession } from '../../lib/eternal-mode.cjs';
 import { mountGuide } from '../../lib/nsh.cjs';
@@ -2235,7 +2235,7 @@ function showLdLm(level) {
   };
 }
 function aboutUs() {
-  modal('About Us', `<div class="publisher-signature"><span class="ld-mark" aria-hidden="true"></span><strong>The Dynamic Linker</strong></div><div class="menu-list"><button data-command="our-team">Our Team <span>Meet the people</span></button><button data-command="roadmap">Roadmap <span>A few very large promises</span></button><button data-url="https://thedynamiclinker.com">The Dynamic Linker ↗</button></div>`);
+  modal('About Us', `<div class="publisher-signature"><span class="ld-mark" aria-hidden="true"></span><strong>The Dynamic Linker</strong></div><div class="menu-list"><button data-command="our-team">Our Team <span>Meet the people</span></button><button data-command="roadmap">Roadmap <span>A few very large promises</span></button>${publisherWebsiteButtons}</div>`);
 }
 function ourTeam() {
   modal('About Us › Our Team', `${word('teamBody')}<button data-command="about-us">← About Us</button>`);

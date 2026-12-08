@@ -162,6 +162,19 @@ process.stdin.on('data', chunk => {
   try {
     await launch();
     await page.keyboard.press('F1');
+    const publisherWebsites = ['https://thedynamiclinker.com/', 'https://wethenameless.com/'];
+    await app.evaluate(({ shell }) => {
+      globalThis.openPublisherLink = shell.openExternal;
+      globalThis.publisherLinks = [];
+      shell.openExternal = async url => { globalThis.publisherLinks.push(url); };
+    });
+    try {
+      await page.getByRole('button', { name: 'The Dynamic Linker ↗', exact: true }).click();
+      await page.getByRole('button', { name: 'We The Nameless ↗', exact: true }).click();
+      assert.deepEqual(await app.evaluate(() => globalThis.publisherLinks), publisherWebsites);
+    } finally {
+      await app.evaluate(({ shell }) => { shell.openExternal = globalThis.openPublisherLink; });
+    }
     await page.getByRole('button', { name: 'NSH guide', exact: true }).click();
     await page.locator('.nsh-guide').getByRole('button', { name: 'YHWH', exact: true }).click();
     await page.getByRole('region', { name: 'Word meaning' }).getByRole('heading', { name: 'YHWH', exact: true }).waitFor();
@@ -870,6 +883,7 @@ process.stdin.on('data', chunk => {
     assert.match(await page.locator('#dialog').innerText(), /George Carlin · You Are All Diseased/);
     assert.equal(await page.locator('#dialog [data-command="pay"]').count(), 0);
     await run('about'); await page.locator('#dialog [data-command="about-us"]').click();
+    assert.deepEqual(await page.locator('#dialog [data-url]').evaluateAll(buttons => buttons.map(button => button.dataset.url)), publisherWebsites);
     await page.locator('#dialog [data-command="our-team"]').click();
     assert.match(await page.locator('#dialog').innerText(), /J, R, YHWH/);
     await page.locator('#dialog [data-command="about-us"]').click();
