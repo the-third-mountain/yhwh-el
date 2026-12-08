@@ -11,6 +11,8 @@ const { ruleFile, feedbackFile, languageRuleLine, languageFeedbackLine } = requi
 const { resolveConfig, configLocations, userDirectory, saveSettings, ancestors, settingsFile } = require('./config.cjs');
 const keys = require('../../lib/keys.cjs');
 const { listManuals, readManual } = require('./manuals.cjs');
+const { resolveCdpath } = require('../../lib/cdpath.cjs');
+const { readDefinitionPrefix, saveDefinitionPrefix } = require('../../lib/definition-prefix.cjs');
 const { mail } = require('./mail.cjs');
 const { pieceOfferingDraft } = require('../../lib/mail-message.cjs');
 const { eternalCommand } = require('../../lib/eternal.cjs');
@@ -257,6 +259,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       if (!current()) return null;
       const entries = await worlds.list({ ...view, cwd: directory }, config.values.show_hidden === 'true');
       if (!current()) return null;
+      if (focus.cwd !== directory) focus.previousCwd = focus.cwd;
       Object.assign(focus, view, { cwd: directory });
       publishTabs();
       watchDirectory(focus, physical);
@@ -327,7 +330,15 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       const { cwd, env } = await terminalContext(focus);
       const file = terminalShell({ ...process.env, ...env });
       const name = path.parse(file).name;
+      const captureDirectory = /^(?:ba|da|a|k|mk|z)?sh$/.test(name);
+      // Report cwd separately so a pager sees the shell's original stdout and stderr.
+      const reportDirectory = `
+        __yhwh_status=$?
+        command printf '%s\\0' "$PWD" >&3
+        exit "$__yhwh_status"
+      `;
       let args = ['-c', source];
+      if (captureDirectory) args = ['-c', `eval "$1" 3>&-\n${reportDirectory}`, file, source];
       if (name === 'bash') args = ['--noprofile', '--norc', '-c', `
         shopt -s expand_aliases
         if [[ \${YHWH_NO_SHELL_RC:-} != 1 ]]; then
@@ -335,13 +346,17 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
           if [[ \${__yhwh_bshrc_loaded:-} != 1 && -r ~/.bshrc ]]; then . ~/.bshrc; fi
         fi
         eval "$("$3" "$2")"
-        eval "$1"
+        eval "$1" 3>&-
+        ${reportDirectory}
       `, 'yhwh-commands', source, path.join(paths.root, 'src/tools/prefix-shell.cjs'), process.env.YHWH_NODE || 'node'];
       if (/^(powershell|pwsh)$/i.test(name)) args = ['-NoLogo', '-NonInteractive', '-Command', source];
-      return await keys.program(file, args, { cwd, env: { ...process.env, ...env, TERM: 'dumb', PWD: cwd },
-        timeout: 0, signal: controller.signal,
+      const result = await keys.program(file, args, { cwd, env: { ...process.env, ...env, TERM: 'dumb', PWD: cwd,
+        OLDPWD: focus.previousCwd || '' },
+        timeout: 0, signal: controller.signal, captureDirectory,
         onData: (stream, data) => send('terminal', { type: 'workspace-stdout', id, stream, data }),
       });
+      if (result.directory === cwd) delete result.directory;
+      return result;
     } finally { workspaceJobs.delete(id); }
   }
 
@@ -406,6 +421,11 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     const runtime = await shellState(focus);
     const live = runtime.length >= 6;
     const records = runtime.slice(6);
+    if (action === 'cdpath') {
+      const variable = '__yhwh_cdpath=';
+      const current = records.find(record => record.startsWith(variable));
+      return resolveCdpath(runtime[0] || focus.cwd, current?.slice(variable.length) ?? config.environment.CDPATH);
+    }
     if (action === 'locations') {
       const locations = [];
       for (let i = 0; i + 1 < records.length; i++) {
@@ -519,7 +539,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       loaded = true;
       const opening = reloadOpening || initial;
       reloadOpening = undefined;
-      return { root, interface: interfaceName, workspaceCommandStreams: true, binnamon: Boolean(binnamon), nativeTerminal: Boolean(nativeDirectory), externalTerminal: Boolean(systemTerminals), samuel, uid: process.geteuid?.(), profileRole: await elevated() ? 'root' : 'user', effectsURL: three && effects ? pathToFileURL(effects).href : null, initial: opening, defaultDirectory: configured, pending: pendingOpens.splice(0), words: JSON.parse(await fs.readFile(require('../../lib/paths.cjs').etc('default', 'words.json'), 'utf8')), home: os.homedir(), platform: process.platform, terminalAppearance, song: modeSongs.state() };
+      return { root, interface: interfaceName, workspaceCommandStreams: true, workspaceCommandDirectory: true, binnamon: Boolean(binnamon), nativeTerminal: Boolean(nativeDirectory), externalTerminal: Boolean(systemTerminals), samuel, uid: process.geteuid?.(), profileRole: await elevated() ? 'root' : 'user', effectsURL: three && effects ? pathToFileURL(effects).href : null, initial: opening, defaultDirectory: configured, pending: pendingOpens.splice(0), words: JSON.parse(await fs.readFile(require('../../lib/paths.cjs').etc('default', 'words.json'), 'utf8')), home: os.homedir(), platform: process.platform, terminalAppearance, song: modeSongs.state() };
     });
     handle('binnamon:sync', (layout, action) => binnamon ? binnamon.sync(layout, action) : null);
     handle('avatar:get', pictures);
@@ -619,6 +639,8 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       const focus = focuses.get(id);
       if (action === 'manuals' && focus) return listManuals();
       if (action === 'read-manual' && focus) return readManual(request);
+      if (action === 'definitions-prefix' && focus) return readDefinitionPrefix();
+      if (action === 'set-definitions-prefix' && focus) return saveDefinitionPrefix(request);
       if (action === 'write-alias' && focus) {
         if (process.platform === 'win32') throw new Error('Bash aliases require a Unix host.');
         return changeBshrc(bshrcFile(), text => updateAlias(text, request?.name, request?.source));
@@ -769,7 +791,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       const directories = [path.join(root, 'plugins', 'hello-world')];
       if (interfaceName === 'default') directories.push(path.join(root, 'plugins', 'highlight-mode'));
       if (interfaceName === 'default' || three) {
-        for (const name of ['workspace-commands', 'man']) directories.push(path.join(root, 'plugins', name));
+        for (const name of ['workspace-commands', 'definitions', 'man']) directories.push(path.join(root, 'plugins', name));
       }
       let extra = [];
       try { extra = JSON.parse(configuration || '[]'); } catch { throw new Error(ui("plugins-must-be-a-json-array-of-plugin-directori")); }

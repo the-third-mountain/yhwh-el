@@ -1,0 +1,12 @@
+.ribbon { overflow-y: auto; scrollbar-width: thin; }
+.ribbon button { flex-shrink: 0; }
+#palette-results button > :first-child { min-width: 0; text-align: start; }
+#palette-results .action-implementation {
+  display: block;
+  color: var(--muted);
+  font: .74rem/1.35 ui-monospace, monospace;
+  margin-block-start: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

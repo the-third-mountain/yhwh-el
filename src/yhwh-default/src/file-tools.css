@@ -1,4 +1,6 @@
 .ribbon .ribbon-file-tool { font: 600 .75rem ui-monospace, monospace; }
+.file-transfer-rail { display: flex; flex-direction: row; align-items: center; gap: 6px; padding: 3px 8px; }
+.file-transfer-rail button { width: 34px; height: 34px; padding: 2px; font: 600 .75rem ui-monospace, monospace; color: var(--muted); background: var(--rail); }
 .file-tool {
   background: var(--write-paper);
   color: var(--write-ink);

@@ -10,12 +10,18 @@ async function verify(interfaceName) {
   const working = path.join(home, 'work');
   const place = path.join(home, 'code-place');
   const life = path.join(home, 'life-files');
+  const cdpath = path.join(home, 'search-root');
+  const reached = path.join(cdpath, 'from-cdpath');
+  const spaced = path.join(home, 'folder with spaces');
   let app;
   try {
-    await Promise.all([fs.mkdir(working), fs.mkdir(place), fs.mkdir(life)]);
+    await Promise.all([fs.mkdir(working), fs.mkdir(place), fs.mkdir(life), fs.mkdir(spaced)]);
     await Promise.all(['bin', 'lib', 'etc'].map(name => fs.mkdir(path.join(place, name))));
     await Promise.all(['diary', 'photos'].map(name => fs.mkdir(path.join(life, name))));
-    await fs.writeFile(path.join(home, '.bashrc'), "declare -A dirs=([life]='~/life-files')\n");
+    await fs.mkdir(reached, { recursive: true });
+    await fs.writeFile(path.join(home, '.bashrc'), "declare -A dirs=([life]='~/life-files')\nCDPATH=\"$HOME/search-root\"\n");
+    const rootBashrc = path.join(home, 'root-bashrc');
+    await fs.writeFile(rootBashrc, '');
     const manuals = path.join(home, '.global', 'etc', 'man', 'man1');
     await fs.mkdir(manuals, { recursive: true });
     await fs.writeFile(path.join(manuals, 'manual-fixture.1'), '.TH MANUAL-FIXTURE 1\n.SH NAME\nmanual-fixture \\- Local manual fixture\n');
@@ -25,12 +31,13 @@ async function verify(interfaceName) {
     const env = { ...process.env, HOME: home, HISTFILE: '/dev/null', XDG_RUNTIME_DIR: home,
       YHWH_INTERFACE: interfaceName, YHWH_CONFIG_HOME: path.join(home, 'config'), YHWH_SYSTEM_CONFIG: path.join(home, 'system'),
       YHWH_DATA_DIR: path.join(home, 'data'), YHWH_THREE_DATA_DIR: path.join(home, 'three'),
-      YHWH_NODE: process.execPath, YHWH_SHELL: 'bash', YHWH_NO_SHELL_RC: '0', YHWH_TAB_ANCHOR: '', yhwh_terminal: 'false' };
+      YHWH_NODE: process.execPath, YHWH_SHELL: 'bash', YHWH_NO_SHELL_RC: '0', YHWH_ROOT_BASHRC: rootBashrc,
+      YHWH_TAB_ANCHOR: '', yhwh_terminal: 'false' };
     for (const key of ['ELECTRON_RUN_AS_NODE', 'YHWH_BINNAMON_BRIDGE_DIR', 'YHWH_NATIVE_TERMINAL_DIR']) delete env[key];
     app = await electron.launch({ executablePath: require('../../lib/electron.cjs')(), args: [path.resolve(__dirname, '..'), '--disable-gpu', '--cwd', working], env });
     const page = await app.firstWindow();
     page.setDefaultTimeout(10000);
-    await page.waitForFunction(() => window.YHWH?.commands.get('slash-commands')?.name === 'Shell prompt');
+    await page.waitForFunction(() => window.YHWH?.nameWorkspaceAction && window.YHWH.definitionFiles);
     await page.evaluate(place => window.yhwh.call('prefix:set', window.YHWH.active().id, place, true), place);
     await page.evaluate(() => window.YHWH.run('focus-document'));
     const command = page.getByRole('combobox', { name: 'Workspace command' });
@@ -45,7 +52,37 @@ async function verify(interfaceName) {
     assert.ok(laterAction > 1);
     await page.keyboard.press('PageUp');
     assert.ok(await actionIndex() < laterAction);
-    await page.locator('#dialog [data-close]').click();
+    const search = page.locator('#palette-search');
+    await search.fill('edit this interface text');
+    for (const [key, target] of Object.entries({ 'edit-fan-mail': 'fan-mail.json', 'edit-sinai': 'sinai', 'edit-horeb': 'horeb', 'edit-help-copy': 'words.json' })) {
+      assert.match(await page.locator(`[data-palette-command="${key}"] .action-implementation`).textContent(), new RegExp(target));
+    }
+    await search.fill('toggleFiles()');
+    await page.locator('[data-palette-command="toggle-files"]').focus();
+    await page.keyboard.press('Alt+Enter');
+    await page.getByRole('heading', { name: 'Name an App action' }).waitFor();
+    await page.getByRole('textbox', { name: 'Name', exact: true }).fill('files-view');
+    assert.equal(await page.getByLabel('App action', { exact: true }).inputValue(), '/usr/bin/toggle-files');
+    await page.getByRole('button', { name: 'Save alias' }).click();
+    await page.getByText('Saved files-view in ~/.initialrc · Enter runs').waitFor();
+    await command.press('Enter');
+    await dock.waitFor({ state: 'hidden' });
+    const runPipe = async (source, expected) => {
+      await page.keyboard.press('Control+Slash');
+      await command.fill(source);
+      await command.press('Enter');
+      await output.getByText(expected, { exact: false }).waitFor();
+      await command.press('Escape');
+    };
+    await runPipe("/pipe echo 'echo hello' | bin pipe-hello", '~/.global/bin/pipe-hello');
+    await runPipe("/pipe echo 'message = \"hello\"' | lib python pipe_hello.py", '~/.global/lib/python/pipe_hello.py');
+    await runPipe("/pipe echo 'theme=quiet' | etc pipe-demo.conf", '~/.global/etc/pipe-demo.conf');
+    const installed = path.join(home, '.global');
+    const executable = path.join(installed, 'bin/pipe-hello');
+    assert.ok((await fs.stat(executable)).mode & 0o111);
+    assert.match(await fs.readFile(executable, 'utf8'), /#!\/usr\/bin\/env bash\necho hello/);
+    assert.match(await fs.readFile(path.join(installed, 'lib/python/pipe_hello.py'), 'utf8'), /message = "hello"/);
+    assert.match(await fs.readFile(path.join(installed, 'etc/pipe-demo.conf'), 'utf8'), /theme=quiet/);
     assert.equal(await page.locator('.ribbon [data-command="toggle-terminal"]').textContent(), 'sh');
     assert.equal(await page.locator('.ribbon [data-command="toggle-files"]').textContent(), 'ls');
     const rail = page.getByRole('navigation', { name: 'Tools', exact: true });
@@ -70,8 +107,29 @@ async function verify(interfaceName) {
 
     const cd = page.locator('.ribbon').getByRole('button', { name: 'Change directory' });
     assert.equal(await cd.evaluate(button => button.nextElementSibling.dataset.command), 'grep');
+    await page.evaluate(() => window.YHWH.run('focus-document'));
+    await page.keyboard.type('clear');
+    await command.press('Enter');
+    await command.press('Escape');
+    await page.keyboard.type('ls');
+    await command.press('Enter');
+    await page.waitForFunction(() => document.activeElement.id === 'file-list');
+    const transfers = page.getByRole('navigation', { name: 'File transfers' });
+    assert.deepEqual(await transfers.getByRole('button').allTextContents(), ['cp', 'mv', 'rm']);
+    assert.equal(await transfers.evaluate(rail => rail.parentElement.id === 'files'
+      && rail.nextElementSibling.matches('.file-filter')
+      && new Set([...rail.children].map(button => button.getBoundingClientRect().top)).size === 1), true);
+    await page.keyboard.press('Control+l');
+    await page.locator('#files').waitFor({ state: 'hidden' });
+    assert.equal(await page.getByRole('navigation', { name: 'File transfers' }).isVisible(), false);
     await cd.click();
     assert.equal(await command.inputValue(), 'c ');
+    await page.waitForFunction(async value => (await window.yhwh.call('shell:prefix', window.YHWH.active().id, 'cdpath')).includes(value), cdpath);
+    await command.fill('c from-cd');
+    await dock.getByRole('option', { name: /^from-cdpath / }).waitFor();
+    await command.press('Enter');
+    await page.waitForFunction(directory => window.YHWH.active().cwd === directory, reached);
+    await page.evaluate(dir => window.YHWH.navigate(dir), working);
     await command.press('Escape');
     await page.waitForFunction(async () => {
       const names = await window.yhwh.call('shell:prefix', window.YHWH.active().id, 'locations');
@@ -98,6 +156,31 @@ async function verify(interfaceName) {
       return Array.from({ length: buffer.length }, (_, index) => buffer.getLine(index)?.translateToString(true)).includes('NAMED_CWD:' + life);
     }, life);
 
+    await command.fill('cd');
+    await command.press('Enter');
+    await page.waitForFunction(({ home, working }) => window.YHWH.active().cwd === home && window.YHWH.active().anchor === working, { home, working });
+    await output.waitFor({ state: 'hidden' });
+    await page.evaluate(() => window.yhwh.call('terminal:run', window.YHWH.active().id, 'printf "\\nHOME_CWD:%s\\n" "$PWD"'));
+    await page.waitForFunction(home => {
+      const buffer = window.YHWH.active().terminal.buffer.active;
+      return Array.from({ length: buffer.length }, (_, index) => buffer.getLine(index)?.translateToString(true)).includes('HOME_CWD:' + home);
+    }, home);
+    await command.fill('cd -- "folder with spaces" && printf "%s" "$PWD"');
+    await command.press('Enter');
+    await output.getByText(spaced, { exact: true }).waitFor();
+    await page.waitForFunction(spaced => window.YHWH.active().cwd === spaced, spaced);
+    await command.fill('cd from-cdpath');
+    await command.press('Enter');
+    await page.waitForFunction(reached => window.YHWH.active().cwd === reached, reached);
+    await command.fill('cd -');
+    await command.press('Enter');
+    await page.waitForFunction(spaced => window.YHWH.active().cwd === spaced, spaced);
+    await command.fill('cd /__yhwh_missing_directory__');
+    await command.press('Enter');
+    await output.locator('.stderr', { hasText: '/__yhwh_missing_directory__' }).waitFor();
+    assert.equal(await page.evaluate(() => window.YHWH.active().cwd), spaced);
+    await page.evaluate(dir => window.YHWH.navigate(dir), life);
+
     await page.evaluate(() => window.YHWH.run('focus-files'));
     const fileIndex = () => page.evaluate(() => [...document.querySelectorAll('#file-list [data-path]')].findIndex(row => row.dataset.path === window.YHWH.active().fileCursor));
     await page.keyboard.press('ArrowDown');
@@ -115,7 +198,10 @@ async function verify(interfaceName) {
     assert.equal(await command.inputValue(), 'g');
     if (interfaceName === 'three') assert.equal(await dock.getAttribute('data-mist'), '');
     await command.pressSequentially('re');
-    await page.getByRole('option', { name: /grep/ }).waitFor();
+    assert.equal(await dock.getByRole('option').count(), 0);
+    assert.ok(await command.evaluate(input => parseFloat(getComputedStyle(input).fontSize) >= 26));
+    await command.press('Tab');
+    await dock.getByRole('option', { name: /^grep / }).waitFor();
     await command.press('Tab');
     assert.equal(await command.inputValue(), 'grep ');
 
@@ -136,6 +222,17 @@ async function verify(interfaceName) {
     assert.equal(await output.evaluate(area => area.scrollTop), 0);
     await page.keyboard.press('Escape');
     assert.equal(await command.evaluate(input => input === document.activeElement), true);
+    await page.keyboard.press('Control+l');
+    await output.waitFor({ state: 'hidden' });
+    assert.equal(await page.locator('#files').isVisible(), true);
+    await page.keyboard.press('Control+l');
+    await page.locator('#files').waitFor({ state: 'hidden' });
+    await command.fill("printf 'clear fixture\\n'");
+    await command.press('Enter');
+    await output.getByText('clear fixture', { exact: true }).waitFor();
+    await command.fill('clear');
+    await command.press('Enter');
+    await output.waitFor({ state: 'hidden' });
 
     await command.fill("printf 'waiting\\n'; sleep 20; printf 'escaped\\n'");
     await command.press('Enter');
@@ -159,13 +256,25 @@ async function verify(interfaceName) {
 
     await command.press('Escape');
     await page.keyboard.press('Shift+Equal');
-    await page.getByLabel('Name', { exact: true }).fill('quick-hello');
+    await page.getByRole('textbox', { name: 'Name', exact: true }).fill('quick-hello');
     await page.getByLabel('Shell command', { exact: true }).fill("printf '%s\\n' 'from my alias'");
     await page.getByRole('button', { name: 'Save alias', exact: true }).click();
     await dock.getByRole('status').filter({ hasText: 'Saved quick-hello' }).waitFor();
     await command.press('Enter');
     await output.getByText('from my alias', { exact: true }).waitFor();
     assert.match(await fs.readFile(path.join(home, '.bshrc'), 'utf8'), /^alias quick-hello=.*# yhwh-alias$/m);
+
+    await command.fill('/pipe ls | grep fixture | sort');
+    await command.press('Enter');
+    await output.getByText('command-fixture.txt', { exact: false }).waitFor();
+    await command.fill('/pipe echo toggle-files | alias another-files-view');
+    await command.press('Enter');
+    await output.getByText('Saved another-files-view', { exact: false }).waitFor();
+    assert.match(await fs.readFile(path.join(home, '.initialrc'), 'utf8'), /alias 'another-files-view' 'toggle-files'/);
+    await command.fill(`/pipe echo 'theme=quiet | etc ignored' | etc demo.conf`);
+    await command.press('Enter');
+    await output.getByText('~/.global/etc/demo.conf', { exact: false }).waitFor();
+    assert.equal(await fs.readFile(path.join(home, '.global/etc/demo.conf'), 'utf8'), 'theme=quiet | etc ignored');
 
     await command.fill('/find');
     await command.press('Enter');

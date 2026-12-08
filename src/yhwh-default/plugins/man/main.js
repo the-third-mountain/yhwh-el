@@ -1,11 +1,30 @@
 const topics = [
-  ['ls', 'Files', 'Browse the current directory. Up and Down select files. Page Up and Page Down move by a screen. Enter opens the selection.'],
-  ['c', 'Named directories', 'Type c followed by a place name in an empty tab. Tab completes the name. Press Tab again for a slash and subdirectories. Enter changes the directory in Files and the tab shell.'],
+  ['ls', 'Files', 'Type ls and press Enter in an empty tab to open Files. Ctrl+L hides it while the file list has focus. Up and Down select files. Page Up and Page Down move by a screen. Enter opens the selection.\n\nTry /pipe ls | grep README | view in the Shell prompt for a filtered graphical listing.'],
+  ['c', 'Named directories', 'Type c followed by a place name in an empty tab. The cd button opens the same prompt. Tab completes keys from dirs and paths from CDPATH. Press Tab again for a slash and subdirectories. Enter changes the directory in Files and the tab shell.'],
+  ['cd', 'Change the shell directory', 'Type cd and press Enter to return to your home directory. The Shell prompt runs cd through your shell and updates Files and the tab shell. Type cd - to return to the previous directory.'],
   ['sh', 'Terminal', 'Open the tab’s interactive shell. The shell prompt is also available from an empty tab or Ctrl+/.'],
+  ['clear Ctrl+L', 'Clear command output', 'Type clear or press Ctrl+L to clear the current tab’s output. Ctrl+L closes Files when the output is empty.'],
   ['/find', 'Find files', 'Type /find followed by part of a filename or path. Bare /find starts at the current directory. Select a result to open it.'],
   ['/grep', 'Search file contents', 'Type /grep and a regular expression in the shell prompt. Select a match to open the file at that line.'],
   ['@', 'Working bookmark', 'Type @ and a named place. Enter goes there and sets @. Type @ by itself and press Enter to return to your bookmark.'],
   ['+', 'Shell aliases', 'Type + in an empty tab to add a Bash alias to ~/.bshrc.'],
+  ['cp mv rm', 'File transfers', 'Select one or more rows in Files. Use the transfer buttons across the top. Press cp to stage a copy or mv to stage a move. Browse to the destination, then press the same button again. Confirm the destination for mv. Pressing the armed button in its source folder cancels it.\n\nPress rm and confirm to send the selected items to Trash.'],
+  ['bin lib etc', 'Definitions and pipes', `Open Files and use $PREFIX to choose the installation directory. The bin, lib, and etc buttons beneath it write files into that prefix. Pipe text into the same tools from the Shell prompt.
+
+/pipe echo 'echo hello' | bin pipe-hello
+/pipe echo 'message = "hello"' | lib python pipe_hello.py
+/pipe echo 'theme=quiet' | etc pipe-demo.conf
+
+With the default prefix, these write ~/.global/bin/pipe-hello, ~/.global/lib/python/pipe_hello.py, and ~/.global/etc/pipe-demo.conf. The bin file gets a Bash shebang and executable permissions. Run it with "$PREFIX/bin/pipe-hello".`],
+  ['App action aliases', 'Name an action or a pipeline', `The gray line in App actions shows the action ID and its implementation. Focus a row and press Alt+Enter to name it. Use /pipe NAME to run the saved alias.
+
+/pipe echo toggle-files | alias files-view
+/pipe files-view
+
+/pipe echo 'ls | grep README | view' | alias readmes
+/pipe readmes
+
+App aliases are saved in ~/.initialrc.`],
 ];
 
 export default function installMan(app) {

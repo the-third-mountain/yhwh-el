@@ -114,11 +114,13 @@ async function load(config) {
   } catch (error) { warnings.push(`${home}: ${error.message}`); }
   return { bindings: [...effective.values()].sort((a, b) => a.combo.localeCompare(b.combo)), directories, warnings };
 }
-function program(executable, args, { cwd, env, input = '', timeout = 30000, signal, onData }) {
+function program(executable, args, { cwd, env, input = '', timeout = 30000, signal, onData, captureDirectory = false }) {
   if (signal?.aborted) return Promise.resolve({ cancelled: true });
   return new Promise((resolve, reject) => {
-    const child = spawn(executable, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'], detached: process.platform !== 'win32', windowsHide: true });
+    const stdio = captureDirectory ? ['pipe', 'pipe', 'pipe', 'pipe'] : ['pipe', 'pipe', 'pipe'];
+    const child = spawn(executable, args, { cwd, env, stdio, detached: process.platform !== 'win32', windowsHide: true });
     let stdout = '', stderr = '', size = 0, settled = false;
+    let directory = '';
     const stop = () => { try { if (process.platform !== 'win32' && child.pid) process.kill(-child.pid, 'SIGKILL'); else child.kill('SIGKILL'); } catch {} };
     const cancel = () => { stop(); finish(null, { cancelled: true }); };
     const finish = (error, value) => {
@@ -138,8 +140,14 @@ function program(executable, args, { cwd, env, input = '', timeout = 30000, sign
       onData?.(name, chunk);
     });
     child.stdin.on('error', () => {}); child.stdin.end(input);
+    if (captureDirectory) child.stdio[3].setEncoding('utf8').on('data', chunk => {
+      if (directory.length < 65536) directory += chunk;
+    });
     child.on('error', error => finish(error));
-    child.on('close', code => finish(null, { stdout, stderr, code }));
+    child.on('close', code => {
+      const reported = captureDirectory && directory.endsWith('\0') && directory.indexOf('\0') === directory.length - 1 && directory.slice(0, -1);
+      finish(null, { stdout, stderr, code, ...(reported && path.isAbsolute(reported) ? { directory: reported } : {}) });
+    });
   });
 }
 function namespace(bindings, input, current = '') {

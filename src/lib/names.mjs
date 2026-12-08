@@ -4,7 +4,7 @@ const label = value => typeof value === 'string' && /^[a-z][a-z0-9_-]*$/.test(va
 const shellName = value => /^[A-Za-z_][A-Za-z0-9_-]*$/.test(value);
 const extensions = { bash: 'sh', python: 'py', javascript: 'js', typescript: 'ts', ruby: 'rb' };
 
-export function planName({ kind, type, name, language = 'bash', agent = 'codex', description }) {
+export function planName({ kind, type, name, language = 'bash', agent = 'codex', description, content }) {
   if (!component(name)) throw new Error('Enter a single file or folder name.');
   if (!label(type)) throw new Error('Enter a type using lowercase letters, numbers, hyphens, or underscores.');
   const directories = [];
@@ -37,13 +37,16 @@ export function planName({ kind, type, name, language = 'bash', agent = 'codex',
     throw new Error('Enter a name before the .sh suffix.');
   }
   if (type === 'bin' && name.endsWith('.sh')) throw new Error('Use Lib for a Bash .sh import.');
+  if (['bin', 'lib', 'etc'].includes(type) && content !== undefined && (typeof content !== 'string' || content.includes('\0'))) {
+    throw new Error('Enter plain text for the file.');
+  }
   let path = name;
   if (type === 'lib' || type === 'all') {
     const extension = Object.hasOwn(extensions, language) ? extensions[language] : language;
     const filename = name.endsWith(`.${extension}`) ? name : `${name}.${extension}`;
     directories.push('lib', `lib/${language}`);
     path = `lib/${language}/${filename}`;
-    addFile(path, type === 'all' ? `${name}() {\n    :\n}\n` : '');
+    addFile(path, type === 'all' ? `${name}() {\n    :\n}\n` : content);
     if (type === 'all') {
       directories.push('bin', 'etc');
       const source = `builtin source "\${BASH_SOURCE[0]%/*}/../${path}"\n`;
@@ -55,7 +58,8 @@ export function planName({ kind, type, name, language = 'bash', agent = 'codex',
       directories.push(type);
       path = `${type}/${name}`;
     }
-    addFile(path, type === 'bin' ? '#!/usr/bin/env bash\n' : '', type === 'bin');
+    const source = type === 'bin' && !content?.startsWith('#!') ? '#!/usr/bin/env bash\n' + (content ?? '') : content;
+    addFile(path, ['bin', 'etc'].includes(type) ? source : '', type === 'bin');
   }
   return { directories, files, path, directory: false };
 }

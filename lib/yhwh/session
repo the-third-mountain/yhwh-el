@@ -179,6 +179,7 @@ __yhwh_record() {
             umask 077
             printf '%s\0' "$PWD" "$YHWH_CWAT" "$PATH" "$PREFIX/bin" "$PREFIX/lib" "$PREFIX/etc"
             printf '%s\0' "__yhwh_prefix=$PREFIX" "__yhwh_prefix_file=${PREFIX_FILE:-}"
+            printf '%s\0' "__yhwh_cdpath=${CDPATH-}"
             __yhwh_command_names
         ) > "$pending" && command mv -f -- "$pending" "$state"
     fi

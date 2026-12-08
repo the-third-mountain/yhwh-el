@@ -80,4 +80,47 @@ module.exports = async function fileTools(page, { mobile = false, screenshot } =
   for (const name of ['final-a.md', 'final-b.md']) {
     assert.match(await page.evaluate(path => window.yhwh.call('file:read', path).then(file => file.content), `${testDir}/${name}`), /label: TODO/);
   }
+  if (mobile) return;
+
+  const destination = `${testDir}/transfer destination`;
+  await page.evaluate(directory => window.yhwh.call('file:create', directory, true), destination);
+  const navigate = directory => page.evaluate(directory => window.YHWH.navigate(directory), directory);
+  const exists = filename => page.evaluate(filename => window.yhwh.call('path:stat', filename).then(() => true, () => false), filename);
+  const rail = page.getByRole('navigation', { name: 'File transfers' });
+  const copy = rail.getByRole('button', { name: 'cp', exact: true });
+  const move = rail.getByRole('button', { name: 'mv', exact: true });
+  const remove = rail.getByRole('button', { name: 'rm', exact: true });
+  await run('focus-files');
+  await row('final-a.md').click();
+  await copy.click();
+  assert.equal(await copy.getAttribute('aria-pressed'), 'true');
+  await navigate(destination);
+  await copy.click();
+  await row('final-a.md').waitFor();
+  assert.equal(await exists(`${testDir}/final-a.md`), true);
+
+  await navigate(testDir);
+  await row('final-b.md').click();
+  await move.click();
+  await navigate(destination);
+  await move.click();
+  const confirmMove = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Move selected files' }) });
+  await confirmMove.getByRole('button', { name: 'Cancel' }).click();
+  assert.equal(await exists(`${testDir}/final-b.md`), true);
+  assert.equal(await exists(`${destination}/final-b.md`), false);
+  assert.equal(await move.getAttribute('aria-pressed'), 'true');
+  await move.click();
+  await confirmMove.getByRole('button', { name: 'Move', exact: true }).click();
+  await row('final-b.md').waitFor();
+  assert.equal(await exists(`${testDir}/final-b.md`), false);
+
+  await row('final-a.md').click();
+  await remove.click();
+  const confirmTrash = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Move to Trash' }) });
+  await confirmTrash.getByRole('button', { name: 'Cancel' }).click();
+  assert.equal(await exists(`${destination}/final-a.md`), true);
+  await remove.click();
+  await confirmTrash.getByRole('button', { name: 'Move to Trash', exact: true }).click();
+  await row('final-a.md').waitFor({ state: 'hidden' });
+  assert.equal(await exists(`${destination}/final-a.md`), false);
 };

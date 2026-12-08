@@ -23,7 +23,9 @@ import { mountUnixBasics } from '../../lib/unix-basics.mjs';
 import { bindingFor as workspaceBinding, commandFor, directions, effectiveKeys, filesNavigationKeys, isTabCommand, isWorkspaceNavigation, withinDirection } from '../../lib/workspace-keys.cjs';
 import { insertMarkdownLink } from '../../lib/markdown-edits.mjs';
 import { hotkeyAction, mountHotkeys } from './hotkeys.js';
-import { menuKeys, publisherWebsiteButtons, showRecentShortcuts, showSlashCommands } from './shell-controls.js';
+import { actionImplementation, addActionDetails, nameActionFromPalette } from './action-details.js';
+import './action-details.css';
+import { matchesShortcut, menuKeys, publisherWebsiteButtons, shortcutQuery, showRecentShortcuts, showSlashCommands } from './shell-controls.js';
 import { runVideoAction, videoActionForKey, videoActions } from '../../lib/video-keys.cjs';
 import { eternalSession } from '../../lib/eternal-mode.cjs';
 import { mountGuide } from '../../lib/nsh.cjs';
@@ -35,6 +37,7 @@ import { registerWheelZoom } from './wheel-zoom.js';
 import { installFileDrag } from './file-drag.js';
 import { installTabDrag, tabDestination } from './tab-drag.js';
 import { fileIcons } from './file-icons.js';
+import { installFileRail, mountFileRail } from './file-rail.js';
 import { namesUI } from './names.js';
 import { applyRenames, checkRenames } from './sed-renames.mjs';
 import { showWorkspaceDialog } from './preview-dialog.js';
@@ -1764,6 +1767,18 @@ async function moveItems(items, { rename = false, tab: sourceTab = active() } = 
 async function moveToDirectory(paths, directory) {
   await moveItems(moveRoots(paths).map(source => ({ source, destination: join(directory, basename(source)) })));
 }
+async function copyToDirectory(paths, directory, tab = active()) {
+  const used = new Set((await call('directory:list', tab.id, directory, { hidden: true })).map(entry => entry.name));
+  for (const source of paths) {
+    const name = basename(source), destination = join(directory, name);
+    if (withinPath(destination, source)) throw new Error('Cannot copy a folder into itself.');
+    if (used.has(name)) throw new Error(`A file named ${name} already exists.`);
+    used.add(name);
+  }
+  try {
+    for (const source of paths) await call('file:copy', source, join(directory, basename(source)));
+  } finally { await refresh(tab); }
+}
 async function moveFile(filename) {
   const directory = await call('choose', 'directory', active().cwd);
   if (directory) await moveToDirectory([filename], directory);
@@ -2181,13 +2196,27 @@ function palette() {
   const search = dialog.querySelector('#palette-search'), results = dialog.querySelector('#palette-results');
   const shortcuts = workspaceShortcuts(active().config);
   const render = () => {
-    const filter = search.value.toLowerCase();
-    const found = [...commands.values()].filter(item => item.inPalette !== false && item.name.toLowerCase().includes(filter));
+    const query = shortcutQuery(search.value);
+    const exact = [], partial = [];
+    for (const item of commands.values()) {
+      if (item.inPalette === false) continue;
+      const keys = shortcuts.get(item.id) || [];
+      const labels = keys.map(keyLabel);
+      if (keys.includes(query) || labels.some(label => label.toLowerCase() === query)) exact.push(item);
+      else if (matchesShortcut(query, item.name, item.id, actionImplementation(item), ...keys, ...labels)) partial.push(item);
+    }
+    const found = [...exact, ...partial];
     results.innerHTML = found.map(item => ui("template-7", escape(item.id), escape(item.name),
       (shortcuts.get(item.id) || []).map(key => `<kbd>${escape(keyLabel(key))}</kbd>`).join(' '))).join('');
-    for (const button of results.children) button.onclick = () => { dialog.close(); run(button.dataset.paletteCommand); };
+    for (const button of results.children) {
+      addActionDetails(button, commands.get(button.dataset.paletteCommand));
+      button.onclick = () => { dialog.close(); run(button.dataset.paletteCommand); };
+    }
+    const empty = dialog.querySelector('#palette-empty');
+    if (empty) empty.hidden = found.length !== 0;
   };
   search.oninput = render;
+  results.addEventListener('keydown', event => nameActionFromPalette(event, dialog, window.YHWH?.nameWorkspaceAction));
   menuKeys(search, results, navigationKey);
   render(); search.focus();
 }
@@ -2599,7 +2628,7 @@ addFocusView({ id: 'yhwh-song-video', title: 'YHWH song video', mount(host, { tr
 } });
 function pluginAPI() {
   return { words, notice, editWords, addCommand, addPanel, movePanel, addFocusView, showFocusView, openFile, navigate, showEternal, addName: options => names.add(options), address, currentLevel, getFocus: () => ({ id: active().id, cwd: active().cwd, file: active().file?.path }), getEditor: () => active()?.editor,
-    interface: boot.interface, workspaceCommandStreams: boot.workspaceCommandStreams, pageItem,
+    interface: boot.interface, workspaceCommandStreams: boot.workspaceCommandStreams, workspaceCommandDirectory: boot.workspaceCommandDirectory, pageItem,
     createCitation: verseUI.createCitation, showVerse: verseUI.browse,
     on(name, callback) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(callback); return () => listeners.get(name).delete(callback); },
     injectCSS(css) { const style = document.createElement('style'); style.textContent = css; document.head.append(style); return () => style.remove(); },
@@ -3866,6 +3895,10 @@ for (const [selector, area] of [['#navigation-area', 'left'], ['#right-panels', 
   if (boot.interface === 'default') {
     addCommand({ id: 'ask', name: 'ask · Try the app with YHWH', run: () => showEternal(askPrompt) });
   }
+  if (boot.interface !== 'mobile') installFileRail({ rail: mountFileRail($('#file-list')), addCommand, active,
+    selection: tab => moveRoots(selectedPaths(tab)), copy: copyToDirectory, move: moveToDirectory,
+    trash: trashFiles, choose, displayPath, notice,
+  });
   if (bridge.desktopWindow) {
     const { controls, reload, maximized } = await bridge.desktopWindow('state');
     if (controls) mountWindowControls(bridge, maximized, () => run('quit'), notice);
