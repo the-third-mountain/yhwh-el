@@ -55,6 +55,7 @@ module.exports = async function fileTools(page, { mobile = false, screenshot } =
 
   if (mobile) {
     await tap(page.getByRole('button', { name: 'Open menu' }));
+    await tap(page.getByRole('button', { name: 'Files actions', exact: true }));
     await tap(page.getByRole('button', { name: 'grep · Search files' }));
   } else {
     await tap(page.getByRole('button', { name: 'lost+found', exact: true }));
@@ -86,6 +87,7 @@ module.exports = async function fileTools(page, { mobile = false, screenshot } =
 
   if (mobile) {
     await tap(page.getByRole('button', { name: 'Open menu' }));
+    await tap(page.getByRole('button', { name: 'Files actions', exact: true }));
     await tap(page.getByRole('button', { name: 'sed · Rename files' }));
     await tap(page.getByRole('button', { name: 'Select in Files' }));
     if (await row('draft-a.md').getAttribute('aria-selected') === 'false') await tap(row('draft-a.md'));
