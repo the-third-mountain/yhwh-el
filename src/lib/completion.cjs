@@ -82,7 +82,7 @@ async function suggestion(words, { interfaces, commands, prompts, tabs }) {
     return literal ? items : [...choices([...help, ...Object.keys(flags)].filter(option => !seen.has(option))), ...items];
   }
   async function interfaceArgs(name, args) {
-    if (name === 'tty') return options(args, 'file', ttyOptions);
+    if (['shdi', 'shaddai', 'tty'].includes(name)) return options(args, 'file', ttyOptions);
     if (name === 'obsidian') {
       if (!args.length) return choices([...help, ...Object.keys(obsidian)]);
       return options(args.slice(1), ...(obsidian[args[0]] || []));

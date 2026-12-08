@@ -7,8 +7,19 @@ const anchor = require('./tab-anchor.cjs');
 const prompts = require('./prompt-cli.cjs');
 const workflows = ['begin','review','run','add','commit'];
 const files = ['create','read','append','prepend','list','search','move','rename','config'];
-const aliases = new Map([['default', 'el'], ['desktop', 'el'], ['tty', 'baal'], ['shdi', 'shaddai']]);
-const interfaces = ['el', 'three', 'obsidian', 'sinammon', 'shaddai', 'baal', 'benammon', 'qde', 'os', 'adam', 'health', 'alarm', 'eve', ...aliases.keys()];
+const forms = new Map([
+  ['el', 'yhwh El(ectron) app, the new world shell (default).'],
+  ['shdi', 'yhwh TTY interface. From שדי, bc TTYs.'],
+  ['shaddai', 'yhwh TTY interface, but different.'],
+  ['obsidian', 'yhwh Obsidian community plugin.'],
+  ['benammon', 'yhwh GTK desktop app.'],
+  ['sinammon', 'yhwh GTK window manager and desktop environment.'],
+  ['three', 'yhwh 3D interface.'],
+  ['qde', 'yhwh KDE window manager and desktop environment.'],
+  ['os', 'yhwh bootable operating system (Wnix).'],
+]);
+const aliases = new Map([['default', 'el'], ['desktop', 'el'], ['tty', 'shaddai'], ['baal', 'shaddai']]);
+const interfaces = [...forms.keys(), 'adam', 'health', 'alarm', 'eve'];
 const builtins = ['open', 'inbox', 'keys', 'un', 'nu', 'cd', 'go', 'cvnt', 'rc', 'prefix', 'name', 'get', 'set', 'ps', 'internals',
   'commands', 'completion', ...workflows, ...prompts.commands, ...files];
 const commandNames = () => [...new Set([...builtins, ...commands().keys()])].sort();
@@ -21,7 +32,7 @@ function commands(additional=[]) {
     for (const name of entries) {
       if (!/^yhwh-[a-zA-Z0-9][a-zA-Z0-9-]*$/.test(name)) continue;
       const full = path.resolve(location,name), command = name.slice(5);
-      if (found.has(command)) continue;
+      if (found.has(command) || command === 'baal') continue;
       try {
         fs.accessSync(full,fs.constants.X_OK);
         if (!fs.statSync(full).isFile() || fs.realpathSync(full) === fs.realpathSync(path.join(paths.root,'bin/yhwh'))) continue;
@@ -30,7 +41,7 @@ function commands(additional=[]) {
     }
   }
   for (const [alias, name] of aliases) {
-    if (!found.has(alias) && found.has(name)) found.set(alias, found.get(name));
+    if (alias !== 'baal' && !found.has(alias) && found.has(name)) found.set(alias, found.get(name));
   }
   return found;
 }
@@ -72,10 +83,13 @@ async function main(args=process.argv.slice(2)) {
     return 0;
   }
   if(!command||['--help','-h','help'].includes(command)) {
-    console.log(fs.readFileSync(paths.etc('help.txt'),'utf8').trimEnd());
+    console.log('YHWH appears in many forms.\n\nUsage: yhwh [NAME [ARGUMENTS]]\n');
+    for (const [name, description] of forms) console.log('  ' + name.padEnd(13) + description);
+    console.log('\n' + fs.readFileSync(paths.etc('help.txt'), 'utf8').trimEnd());
     if(process.env.YHWH_INTROSPECTION)return 0;
-    console.log('\nInterface and external commands (PATH):');
-    for(const [name,full] of commands())if(!workflows.includes(name))console.log('  '+name.padEnd(16)+await description(name,full));
+    const additional = [...commands()].filter(([name]) => !forms.has(name) && !aliases.has(name) && !workflows.includes(name));
+    if (additional.length) console.log('\nMore installed commands');
+    for (const [name, full] of additional) console.log('  ' + name.padEnd(13) + await description(name, full));
     return 0;
   }
   if (command === '--unix') {
@@ -228,7 +242,7 @@ async function main(args=process.argv.slice(2)) {
   }
   if(command==='_complete'){console.log((await require('./workflow.cjs').complete(rest[0])).join('\n'));return 0;}
   if(command==='open') {
-    const requested = interfaces.includes(rest[0]) ? rest.shift() : process.env.YHWH_INTERFACE || 'el';
+    const requested = interfaces.includes(rest[0]) || aliases.has(rest[0]) ? rest.shift() : process.env.YHWH_INTERFACE || 'el';
     const name = aliases.get(requested) || requested;
     if (name === 'el' && !commands().has('el'))
       return execute(path.join(paths.root, 'bin/yhwh-el'), rest, { env: { ...process.env, YHWH_INTERFACE: 'el' } });
@@ -245,7 +259,7 @@ async function main(args=process.argv.slice(2)) {
   if(prompts.commands.includes(command))return prompts.main(command,rest);
   if(workflows.includes(command))return require('./workflow.cjs').main(command,rest);
   if(files.includes(command)){await require('../tools/default/cli.cjs').main([command,...rest]);return process.exitCode||0;}
-  const external=commands().get(command);
+  const external=commands().get(aliases.get(command) || command);
   if(external){
     const active=JSON.parse(process.env.YHWH_COMMAND_STACK||'[]');
     if(active.includes(external))throw new Error('Recursive external command: '+command);

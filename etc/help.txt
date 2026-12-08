@@ -1,10 +1,7 @@
-yhwh — files, a shell, and executable English
-
-Usage: yhwh <command> [arguments]
-       yhwh --help | --version
-       yhwh --unix [arguments]  Run the installed yhwh-unix command
-
-  open [default|three|obsidian|sinammon|tty] [PATH]  Open an interface (default: default)
+Workspace commands
+  --help | --version
+  --unix [arguments]  Run the installed yhwh-unix command
+  open [INTERFACE] [PATH]  Open an interface (default: el)
   inbox [MESSAGE-ID [--sources]]  List or read bundled YHWH emails
   name               Create places and things, or manage enabled prefixes.
   help nsh [WORD]    Read the NSH guide or follow one word to its definition.

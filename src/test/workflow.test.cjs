@@ -64,6 +64,21 @@ test('open can hand off to a client on PATH',async t=>{
  assert.equal(result.status,7,result.stderr);
  assert.equal(result.stdout,`${await fs.realpath(f.root)}\na note.md\nfrom stdin\n`);
 });
+test('help lists the public forms in order and resolves the restored terminal names', async t => {
+ const f=await fixture(t);
+ for (const name of ['shdi', 'shaddai', 'baal']) {
+  await fs.writeFile(path.join(f.bin, 'yhwh-'+name), `#!/bin/sh\nprintf '%s\\n' '${name}'\n`, { mode:0o755 });
+ }
+ const help=f.ok('--help');
+ const forms=help.split('\nWorkspace commands\n', 1)[0].split('\n')
+  .map(line=>/^  ([a-z]+)\s+yhwh /.exec(line)?.[1]).filter(Boolean);
+ assert.deepEqual(forms,['el','shdi','shaddai','obsidian','benammon','sinammon','three','qde','os']);
+ assert.doesNotMatch(help,/^  baal\s/m);
+ assert.doesNotMatch(f.ok('commands'),/^baal$/m);
+ assert.equal(f.ok('shdi'),'shdi');
+ assert.equal(f.ok('open','shaddai'),'shaddai');
+ assert.equal(f.ok('baal'),'shaddai');
+});
 test('archive and commit failures resume without re-execution or duplicate history',async t=>{
  const f=await fixture(t),task=await prepared(f);f.ok('run',task);
  await fs.mkdir(path.join(f.root,'var'));await fs.writeFile(path.join(f.root,'var/imperative'),'blocked');assert.notEqual(f.run('add',task).status,0);assert.ok(await fs.stat(path.join(f.root,'run',task)));await fs.unlink(path.join(f.root,'var/imperative'));f.ok('add',task);
