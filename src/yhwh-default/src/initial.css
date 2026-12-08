@@ -104,6 +104,7 @@
 /* Keep the command button above the drawer while letting the drawer receive file taps. */
 .is-mobile #initial-dot { z-index: 23; }
 .is-mobile.keyboard-open #initial-dot { display: none; }
+.is-mobile:has(#documents > .document-content:not([hidden]) > .file-viewer) #initial-dot { display: none; }
 @media (max-width: 799px) {
   .is-mobile:has(#mobile-drawer-backdrop:not([hidden])) #initial-dot { display: none; }
 }
