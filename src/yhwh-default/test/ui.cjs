@@ -793,7 +793,9 @@ process.stdin.on('data', chunk => {
     await open(path.join(directory, 'Makefile'));
     assert.equal(await picker.locator(':checked').textContent(), 'Auto · Makefile');
     assert.equal(await activeDocument.locator('.syntax-function').filter({ hasText: /^all$/ }).count(), 1);
-    assert.equal(await activeDocument.locator('.syntax-string').filter({ hasText: /^CC$/ }).count(), 1);
+    assert.equal(await activeDocument.locator('.syntax-property').filter({ hasText: /^CC$/ }).count(), 1);
+    const recipe = activeDocument.locator('.cm-line').filter({ hasText: '@echo' });
+    assert.deepEqual(await recipe.locator('.syntax-string').allTextContents(), ['"', '"']);
     await open(path.join(directory, 'boop'));
     assert.equal(await picker.locator(':checked').textContent(), 'Auto · Plain Text');
     await picker.selectOption('python');
