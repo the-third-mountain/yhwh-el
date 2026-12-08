@@ -58,7 +58,7 @@ import { installInitial } from './initial.js';
 import { installLogos } from './logos.js';
 import { randomUUID } from '../../lib/random-uuid.mjs';
 import { watchMailActivity } from '../../lib/mail-activity.mjs';
-import { levels, songs, modeSongPlaylist, stripe, welcomeHeading, levelAt, freeEnergy, freeMaximum, themeEnergy, unlockedLevels, editionState, nextUpgrade, unstealUpgrade, createLevelAsides, addressCopy } from '../../lib/levels.cjs';
+import { levels, songs, songCatalog, stripe, welcomeHeading, levelAt, freeEnergy, freeMaximum, themeEnergy, unlockedLevels, editionState, nextUpgrade, unstealUpgrade, createLevelAsides, addressCopy } from '../../lib/levels.cjs';
 import { mountSongPicker } from '../../lib/song-picker.mjs';
 import { createModeSongPlayer } from './mode-song-player.js';
 import { addGenesisTranslation } from '../../lib/genesis-inscription.mjs';
@@ -3046,9 +3046,9 @@ function openSongVideo(track) {
 addFocusView({ id: 'yhwh-songs', title: 'YHWH songs', mount(host, { close }) {
   host.classList.add('song-picker-view');
   songViewHeader(host, 'YHWH songs', close);
-  const playlist = modeSongPlaylist(currentLevel().id);
-  const first = mountSongPicker(host, playlist.length ? playlist : songs, track => {
-    if (track.asset) openSongVideo(track);
+  const first = mountSongPicker(host, songCatalog(currentLevel().id), track => {
+    if (track.external) call('external', track.song).catch(error => notice(error.message));
+    else if (track.asset) openSongVideo(track);
     else songPlayer.select(track.id).catch(error => notice(error.message));
   }, { current: songPlayer.track()?.id });
   first?.setAttribute('data-song-start', '');

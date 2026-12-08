@@ -19,7 +19,7 @@ export type Level = {
   offer?: { title: string; lines: string[] };
 };
 export type EditionState = { unlocked: number; selected?: number };
-export type Song = { id: string; label: string } & ({ song: string; asset?: never } | { asset: string; song?: never });
+export type Song = { id: string; label: string } & ({ song: string; asset?: never; external?: boolean } | { asset: string; song?: never; external?: never });
 export const levels: Level[];
 export const songs: Song[];
 export const stripe: { title: string; status: string; steps: string[]; links: Record<string, string> };
@@ -29,6 +29,7 @@ export function themeEnergy(theme: string): number | undefined;
 export function levelAt(energy?: number, samuelMode?: boolean): Level;
 export function unlockedLevels(energy: number): Level[];
 export function modeSongPlaylist(id: string, startId?: string): Song[];
+export function songCatalog(id: string): Song[];
 export function songStart(song: string): number;
 export function editionState(value?: unknown): EditionState;
 export function nextUpgrade(unlocked: number): (Level & { offer: NonNullable<Level['offer']> }) | undefined;

@@ -5,6 +5,8 @@ const selectableLevels = levels.filter(level => level !== samuel);
 const freeMaximum = exodus.energy;
 const modeSongs = levels.filter(level => level.song);
 const songs = [...modeSongs, ...additionalSongs];
+const playableSongs = additionalSongs.filter(track => !track.external);
+const hostedSongs = additionalSongs.filter(track => track.external);
 
 function levelAt(energy = genesis.energy, samuelMode = false) {
   if (samuelMode) return samuel;
@@ -46,10 +48,16 @@ function unlockedLevels(energy) {
 
 function modeSongPlaylist(id, startId) {
   const first = modeSongs.findIndex(track => track.id === id);
-  const playlist = first < 0 ? songs : [...modeSongs.slice(first), ...modeSongs.slice(0, first), ...additionalSongs];
+  const playlist = first < 0 ? [...modeSongs, ...playableSongs]
+    : [...modeSongs.slice(first), ...modeSongs.slice(0, first), ...playableSongs];
   if (startId === undefined) return first < 0 ? [] : playlist;
   const selected = playlist.findIndex(track => track.id === startId);
   return selected < 0 ? [] : [...playlist.slice(selected), ...playlist.slice(0, selected)];
+}
+
+function songCatalog(id) {
+  const playlist = modeSongPlaylist(id);
+  return playlist.length ? [...playlist, ...hostedSongs] : songs;
 }
 
 const songStart = song => Number(new URL(song).searchParams.get('t')?.replace(/s$/, '')) || 0;
@@ -89,4 +97,4 @@ function addressCopy(text, level, nameIndex = 0) {
   return names ? text?.replace(/\bAbe\b/gi, () => names[nameIndex % names.length]) : text;
 }
 
-module.exports = { levels, stripe, welcomeHeading, levelAt, themeEnergy, freeEnergy, freeMaximum, unlockedLevels, songs, modeSongPlaylist, songStart, editionState, nextUpgrade, unstealUpgrade, createLevelAsides, addressCopy };
+module.exports = { levels, stripe, welcomeHeading, levelAt, themeEnergy, freeEnergy, freeMaximum, unlockedLevels, songs, modeSongPlaylist, songCatalog, songStart, editionState, nextUpgrade, unstealUpgrade, createLevelAsides, addressCopy };

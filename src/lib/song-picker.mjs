@@ -9,7 +9,7 @@ export function mountSongPicker(host, playlist, select, { external = false, curr
     const item = document.createElement('li');
     const link = external && track.song;
     const row = document.createElement(link ? 'a' : 'button');
-    row.textContent = track.label;
+    row.textContent = track.external ? `${track.label} · Open on YouTube` : track.label;
     if (link) {
       row.href = link;
       row.target = '_blank';

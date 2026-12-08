@@ -14,5 +14,12 @@
   { "id": "trouble", "label": "Trouble — Cat Stevens", "song": "https://www.youtube.com/watch?v=R2O3Se5024s" },
   { "id": "dont-be-shy", "label": "Don’t Be Shy — Cat Stevens", "song": "https://www.youtube.com/watch?v=TyEgdgm3vBI" },
   { "id": "for-the-damaged-coda", "label": "For the Damaged Coda — Blonde Redhead", "song": "https://www.youtube.com/watch?v=5SSdvNcAagI" },
-  { "id": "spread-sheet-music", "label": "Astounding", "asset": "spread-sheet-music.mp4" }
+  { "id": "spread-sheet-music", "label": "Astounding", "asset": "spread-sheet-music.mp4" },
+  { "id": "sabaton-night-witches", "label": "Night Witches — Sabaton", "song": "https://www.youtube.com/watch?v=jcemHIqmkYI", "external": true },
+  { "id": "sabaton-ghost-division", "label": "Ghost Division — Sabaton", "song": "https://www.youtube.com/watch?v=ICfzQVh3lvs", "external": true },
+  { "id": "sabaton-great-war", "label": "Great War — Sabaton", "song": "https://www.youtube.com/watch?v=HkbG39-T4H0", "external": true },
+  { "id": "sabaton-gott-mit-uns", "label": "Gott Mit Uns — Sabaton", "song": "https://www.youtube.com/watch?v=rLXBjLN1fOY", "external": true },
+  { "id": "sabaton-killing-ground", "label": "Killing Ground — Sabaton", "song": "https://www.youtube.com/watch?v=f56Yrs445XU", "external": true },
+  { "id": "sabaton-carolus-rex", "label": "Carolus Rex — Sabaton", "song": "https://www.youtube.com/watch?v=nxwv8-oAasI", "external": true },
+  { "id": "sabaton-lion-from-the-north", "label": "The Lion from the North — Sabaton", "song": "https://www.youtube.com/watch?v=KkszNmr6Qh0", "external": true }
 ]
