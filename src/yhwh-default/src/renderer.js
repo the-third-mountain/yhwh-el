@@ -1819,7 +1819,10 @@ function settings(category = 'appearance', recent) {
   const eternalSettings = mobile
     ? '<p>Use Eternal for local workspace help. Live agent sessions run on a Unix host.</p><div class="shell-settings-actions"><button type="button" data-command="eternal">Open Eternal</button><button type="button" data-command="mobile-connect">Desktop Eternal guide</button></div>'
     : `${fields('eternal')}<p class="muted">Changes apply to new Eternal sessions. Samuel uses Codex.${boot.samuel ? ' This host enforces read-only tools.' : ''}</p>`;
-  const dialog = modal('Settings', `<form id="settings-form" class="settings-layout"><nav aria-label="Settings categories"><button type="button" data-category="appearance" aria-pressed="true">Appearance</button><button type="button" data-category="profiles" aria-pressed="false">Profiles</button><button type="button" data-category="files" aria-pressed="false">Files & editor</button><button type="button" data-category="hotkeys" aria-pressed="false">Hotkeys</button><button type="button" data-category="keys" aria-pressed="false">Pane sizing</button><button type="button" data-category="presence" aria-pressed="false">Presence</button><button type="button" data-category="terminal" aria-pressed="false">${shellLabel}</button><button type="button" data-category="initial" aria-pressed="false">${tileLabel}</button><button type="button" data-category="eternal" aria-pressed="false">${agentLabel}</button><button type="button" data-category="advanced" aria-pressed="false">Advanced</button></nav><div class="settings-content">
+  const directory = Object.entries({ appearance: 'appearance/', profiles: 'profiles/', files: 'files/', hotkeys: 'alias/',
+    keys: 'panes/', presence: 'presence/', terminal: 'tty/', initial: 'ted/', eternal: 'llm/', advanced: 'rc' });
+  const dialog = modal('/etc', `<form id="settings-form" class="settings-layout"><nav class="settings-directory" aria-label="Settings categories">${directory.map(([name, path]) =>
+    `<button type="button" data-category="${name}" aria-controls="settings-section-${name}" aria-pressed="false">${path}</button>`).join('')}</nav><div class="settings-content">
     <section data-section="appearance"><h3>Appearance</h3>${row('Interface size', 'Text throughout the app, in pixels.', number('ui_font_size',14,24))}${row('Editor size', 'Give your words some room.', number('font_size',12,36))}${boot.nativeTerminal ? '' : row('Terminal size', 'Shell text, in pixels.', number('terminal_font_size',12,28))}${boot.capabilities?.terminal === false ? '' : fields('terminal')}${window.YHWH?.three ? row('Impossible surfaces', 'Brief melting type and elastic windows. Paused while typing; respects reduced motion.', `<input type="checkbox" role="switch" name="spatial_effects" ${values.spatial_effects !== 'false' && !['0','false'].includes(values.motion) ? 'checked' : ''}>`) : ''}</section>
     <section data-section="profiles" hidden></section>
     <section data-section="files" hidden><h3>Files & editor</h3>${fields('files')}<p class="muted">Other attachments open with your system’s preferred app.</p><p class="muted">Markdown opens in Live Preview. Use Ctrl+E for Source, Ctrl+R for Reading, or choose a view from the toolbar. The language picker controls automatic syntax highlighting.</p><p class="muted">${mobile ? 'Tap a folder to unfold it, then tap it again to enter.' : 'Click to select. Double-click or press Enter to open. Use the chevron to unfold a folder.'} Switch between icons and the list in the Files toolbar.</p></section>
@@ -1875,9 +1878,13 @@ function settings(category = 'appearance', recent) {
   let profilesMounted = false, terminalMounted = false;
   const launch = action => { dialog.close(); return action(); };
   const unixHost = !mobile && boot.platform !== 'win32';
+  const navigation = dialog.querySelector('.settings-directory');
+  const categories = [...navigation.querySelectorAll('[data-category]')];
+  const sections = [...dialog.querySelectorAll('[data-section]')];
+  for (const section of sections) section.id = `settings-section-${section.dataset.section}`;
   function selectSection(name) {
-    for (const section of dialog.querySelectorAll('[data-section]')) section.hidden = section.dataset.section !== name;
-    for (const item of dialog.querySelectorAll('[data-category]')) item.setAttribute('aria-pressed', String(item.dataset.category === name));
+    for (const section of sections) section.hidden = section.dataset.section !== name;
+    for (const item of categories) item.setAttribute('aria-pressed', String(item.dataset.category === name));
     dialog.querySelector('.settings-content > footer').hidden = ['hotkeys', 'profiles', 'terminal'].includes(name) || (mobile && name === 'eternal');
     if (name === 'profiles' && !profilesMounted) {
       profiles.mount(dialog.querySelector('[data-section="profiles"]'));
@@ -1912,7 +1919,16 @@ function settings(category = 'appearance', recent) {
   for (const button of dialog.querySelectorAll('[data-section="initial"] [data-command], [data-section="eternal"] [data-command]')) {
     button.onclick = () => dialog.close();
   }
-  for (const button of dialog.querySelectorAll('[data-category]')) button.onclick = () => selectSection(button.dataset.category);
+  for (const button of categories) button.onclick = () => selectSection(button.dataset.category);
+  navigation.onkeydown = event => {
+    const index = categories.indexOf(event.target);
+    const step = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[event.key];
+    if (index < 0 || (!step && !['Home', 'End'].includes(event.key))) return;
+    const last = categories.length - 1;
+    const next = step ? Math.max(0, Math.min(last, index + step)) : event.key === 'Home' ? 0 : last;
+    event.preventDefault();
+    categories[next].focus();
+  };
   selectSection(category);
   dialog.querySelector('[data-edit-config]').onclick = async () => { dialog.close(); const filename = await call('config:open'); await openFile(filename); };
   dialog.querySelector('[data-reload-config]').onclick = async () => { pluginKey = ''; await call('config:reload'); await refresh(); for (const item of tabs) scheduleAutosave(item); dialog.close(); notice(ui("configuration-reloaded-")); };

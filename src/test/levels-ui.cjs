@@ -90,7 +90,7 @@ module.exports = async function checkLevels(page, screenshot) {
     await image.decode();
   });
   await run('settings');
-  await dialog.getByRole('button', { name: 'Presence', exact: true }).click();
+  await dialog.getByRole('button', { name: 'presence/', exact: true }).click();
   const translation = dialog.locator('.genesis-inscription > p');
   assert.equal(await translation.isVisible(), false);
   await dialog.getByText('Genesis inscription', { exact: true }).click();
