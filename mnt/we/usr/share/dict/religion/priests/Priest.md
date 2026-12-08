@@ -1,0 +1,1 @@
+Type: [[Person]], [[Who]], [[Talk]], [[About]], [[Religion]], [[As]], [[atomic/A|A]], [[Job]]

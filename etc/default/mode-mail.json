@@ -1,0 +1,333 @@
+{
+  "songOfTheSea": "https://youtu.be/NieC8KA0EvI?si=dxbLHkNKNprUUR3Q&t=142",
+  "misdelivery": {
+    "levels": ["genesis", "exodus", "yue"]
+  },
+  "delivery": {
+    "genesis": {
+      "name": "Abe",
+      "books": ["Genesis"],
+      "verses": ["Genesis 12:1", "Genesis 15:5", "Genesis 18:3"]
+    },
+    "exodus": {
+      "name": "Mo",
+      "books": ["Exodus"],
+      "verses": ["Exodus 3:2", "Exodus 7:5", "Exodus 14:21"]
+    },
+    "samuel": {
+      "name": "Dave",
+      "books": ["1 Samuel", "2 Samuel"],
+      "verses": ["1 Samuel 3:10", "1 Samuel 17:39", "2 Samuel 7:5"]
+    },
+    "yue": {
+      "name": "Josh",
+      "books": ["Joshua"],
+      "verses": ["Joshua 2:18", "Joshua 6:20"]
+    }
+  },
+  "messages": [
+    {
+      "id": "samuel-first-knock",
+      "level": "samuel",
+      "title": "Dave. I heard that.",
+      "to": "Dave",
+      "textKey": "letterSamuelFirstKnock",
+      "format": "markdown"
+    },
+    {
+      "id": "samuel-uzzah",
+      "level": "samuel",
+      "title": "keep your hands off the lid",
+      "to": "Dave",
+      "textKey": "letterSamuelUzzah",
+      "format": "markdown",
+      "verse": "2 Samuel 6:6-7"
+    },
+    {
+      "id": "samuel-mounted-read-only",
+      "level": "samuel",
+      "title": "Dave, is this thing on?",
+      "to": "Dave",
+      "textKey": "letterSamuelMountedReadOnly",
+      "format": "markdown"
+    },
+    {
+      "id": "samuel-ark-status",
+      "level": "samuel",
+      "title": "Re: can you come out",
+      "to": "Dave",
+      "textKey": "letterSamuelArkStatus",
+      "format": "markdown"
+    },
+    {
+      "id": "samuel-eli-asleep",
+      "level": "samuel",
+      "title": "Eli is trying to sleep",
+      "to": "Dave",
+      "textKey": "letterSamuelEliAsleep",
+      "format": "markdown",
+      "verse": "1 Samuel 3:4-10",
+      "note": "Samuel mistakes YHWH’s voice for Eli’s until Eli realizes who is calling."
+    },
+    {
+      "id": "samuel-dagon-incident",
+      "level": "samuel",
+      "title": "Dagon fell on his own",
+      "to": "Dave",
+      "textKey": "letterSamuelDagonIncident",
+      "format": "markdown",
+      "verse": "1 Samuel 5:2-7",
+      "note": "Dagon falls twice beside the ark at Ashdod. In We The Nameless, the affliction that follows is hemorrhoids."
+    },
+    {
+      "id": "samuel-return-shipping",
+      "level": "samuel",
+      "title": "Re: return shipping",
+      "to": "Dave",
+      "textKey": "letterSamuelReturnShipping",
+      "format": "markdown",
+      "verse": "1 Samuel 6:3-8",
+      "note": "The Philistine diviners send gold replicas of the mice and hemorrhoids along with the ark.",
+      "mayMisdeliver": true
+    },
+    {
+      "id": "samuel-saul-armor",
+      "level": "samuel",
+      "title": "you can take off the armor",
+      "to": "Dave",
+      "textKey": "letterSamuelSaulArmor",
+      "format": "markdown",
+      "verse": "1 Samuel 17:38-40",
+      "note": "David tries Saul’s armor and takes it off in favor of his familiar tools."
+    },
+    {
+      "id": "samuel-cedar-revised",
+      "level": "samuel",
+      "title": "Re: cedar (REVISED)",
+      "to": "Dave",
+      "textKey": "letterSamuelCedarRevised",
+      "format": "markdown",
+      "verse": "2 Samuel 7:5-13",
+      "note": "YHWH recalls traveling in a tent and says that David’s son will build a house for his name.",
+      "mayMisdeliver": true
+    },
+    {
+      "id": "samuel-nathan-lamb",
+      "level": "samuel",
+      "title": "tell Nathan i got it",
+      "to": "Dave",
+      "textKey": "letterSamuelNathanLamb",
+      "format": "markdown",
+      "verse": "2 Samuel 12:1-7",
+      "note": "Nathan confronts David through a parable about a rich man taking a poor man’s only lamb."
+    },
+    {
+      "id": "samuel-donkey-report",
+      "level": "samuel",
+      "title": "the donkey filed a complaint",
+      "to": "Dave",
+      "textKey": "letterSamuelDonkeyReport",
+      "format": "markdown",
+      "verse": "Numbers 22:28-33",
+      "note": "Balaam’s donkey sees the angel before Balaam does. YHWH’s argument with Mo recalls the burning bush in Exodus 3.",
+      "mayMisdeliver": true
+    },
+    {
+      "id": "samuel-leave-the-box",
+      "level": "samuel",
+      "title": "leave the box where it is",
+      "to": "Dave",
+      "textKey": "letterSamuelLeaveTheBox",
+      "format": "markdown",
+      "verse": "2 Samuel 15:25-29",
+      "note": "David sends Zadok and the ark back to Jerusalem as he flees the city."
+    },
+    {
+      "id": "exodus-the-eye",
+      "level": "exodus",
+      "title": "Mo, you see that eye?",
+      "to": "Mo",
+      "textKey": "letterExodusTheEye",
+      "format": "markdown",
+      "verse": "Exodus 7:5",
+      "attachment": "yhwh-sign-of-the-dollar-01.jpg",
+      "attachmentAlt": "An eye floats over a gold pyramid on the back of a dollar."
+    },
+    {
+      "id": "exodus-annuit",
+      "level": "exodus",
+      "title": "Annuit Coeptis",
+      "to": "Mo",
+      "textKey": "letterExodusAnnuit",
+      "format": "markdown",
+      "verse": "Exodus 5:7-9",
+      "attachment": "getting-root-deo-favente-perennis-pyramid.jpg",
+      "attachmentAlt": "A seal design with an eye over a pyramid and the words Deo Favente and Perennis."
+    },
+    {
+      "id": "exodus-perennis",
+      "level": "exodus",
+      "title": "leave the pyramid unfinished",
+      "to": "Mo",
+      "textKey": "letterExodusPerennis",
+      "format": "markdown",
+      "attachment": "yhwh-sign-of-the-dollar-03.jpg",
+      "attachmentAlt": "An early drawing of an unfinished pyramid labeled Perennis."
+    },
+    {
+      "id": "exodus-rebel-seal",
+      "level": "exodus",
+      "title": "they wanted to put this on the seal",
+      "to": "Mo",
+      "textKey": "letterExodusRebelSeal",
+      "format": "markdown",
+      "verse": "Exodus 14:21",
+      "attachment": "yhwh-sign-of-the-dollar-04.jpg",
+      "attachmentAlt": "A black-and-white seal proposal depicts the crossing of the sea.",
+      "source": {
+        "url": "https://youtu.be/NieC8KA0EvI?si=dxbLHkNKNprUUR3Q&t=142",
+        "label": "Song of the Sea · When You Believe (2:22)"
+      }
+    },
+    {
+      "id": "exodus-a-door-in-the-sea",
+      "level": "exodus",
+      "title": "WHEN YOU BELIEVE",
+      "to": "Mo",
+      "textKey": "letterExodusADoorInTheSea",
+      "format": "markdown",
+      "verse": "Exodus 15:1",
+      "attachment": "yhwh-sign-of-the-dollar-05.jpg",
+      "attachmentAlt": "Moses raises his staff as the sea opens in a color rendering of the seal.",
+      "source": {
+        "url": "https://youtu.be/NieC8KA0EvI?si=dxbLHkNKNprUUR3Q&t=142",
+        "label": "Song of the Sea · When You Believe (2:22)"
+      }
+    },
+    {
+      "id": "exodus-cinnamon",
+      "level": "exodus",
+      "title": "it fixed me spiritually",
+      "to": "Mo",
+      "textKey": "letterExodusCinnamon",
+      "format": "markdown",
+      "verse": "Exodus 10:23",
+      "attachment": "getting-root-linux-mint-cinnamon-red-skulls.jpg",
+      "attachmentAlt": "A Linux Mint post says switching to Cinnamon fixed the poster spiritually, above a desktop full of red skulls."
+    },
+    {
+      "id": "exodus-the-heart",
+      "level": "exodus",
+      "title": "thing that will fix me",
+      "to": "Mo",
+      "textKey": "letterExodusTheHeart",
+      "format": "markdown",
+      "verse": "Exodus 3:2",
+      "attachment": "yhwh-sign-of-the-dollar-07.jpg",
+      "attachmentAlt": "A dark Cinnamon desktop with a red panel and one small heart."
+    },
+    {
+      "id": "exodus-midnight-through-egypt",
+      "level": "exodus",
+      "title": "IN THE MIDDLE OF THE NIGHT",
+      "to": "Mo",
+      "textKey": "letterExodusMidnightThroughEgypt",
+      "format": "markdown",
+      "verse": "Exodus 11:4-8",
+      "source": {
+        "url": "https://youtu.be/NieC8KA0EvI?si=dxbLHkNKNprUUR3Q&t=142",
+        "label": "Song of the Sea · When You Believe (2:22)"
+      }
+    },
+    {
+      "id": "exodus-on-the-mountain",
+      "title": "six days of clouds",
+      "textKey": "letterExodusOnTheMountain",
+      "to": "Mo",
+      "format": "markdown",
+      "verse": "Exodus 24:15-18",
+      "note": "Four bilingual panels from We The Nameless follow Moses into the cloud. On Linux, the shell command opens a guest root for the chosen directory.",
+      "attachments": [
+        {
+          "name": "getting-root-exodus-24-15-cloud-covers-sinai.jpg",
+          "alt": "Exodus 24:15, Moses ascends and the cloud covers the mountain."
+        },
+        {
+          "name": "getting-root-exodus-24-16-call-from-the-cloud.jpg",
+          "alt": "Exodus 24:16, YHWH calls from inside the cloud on the seventh day."
+        },
+        {
+          "name": "getting-root-exodus-24-17-consuming-fire.jpg",
+          "alt": "Exodus 24:17, the glory appears as a consuming fire."
+        },
+        {
+          "name": "getting-root-exodus-24-18-forty-days-on-the-mountain.jpg",
+          "alt": "Exodus 24:18, Moses enters the cloud and stays forty days and nights."
+        }
+      ],
+      "level": "exodus"
+    },
+    {
+      "id": "exodus-heart-moves",
+      "title": "the list. yes goats’ hair",
+      "textKey": "letterExodusHeartMoves",
+      "to": "Mo",
+      "format": "markdown",
+      "verse": "Exodus 25:1-4",
+      "note": "The offering list follows the ascent and begins with the willing heart.",
+      "attachments": [
+        {
+          "name": "getting-root-exodus-25-1-yhwh-speaks-to-moses.jpg",
+          "alt": "Exodus 25:1, YHWH speaks to Moses."
+        },
+        {
+          "name": "getting-root-exodus-25-2-offering-from-the-heart.jpg",
+          "alt": "Exodus 25:2, the donation comes from those whose hearts move them."
+        },
+        {
+          "name": "getting-root-exodus-25-3-4-materials-for-the-offering.jpg",
+          "alt": "Exodus 25:3–4, the list names metals, dyed fabrics, linen and goats’ hair."
+        }
+      ],
+      "level": "exodus"
+    },
+    {
+      "id": "exodus-letters-from-the-mine",
+      "title": "the mine had writers, Mo",
+      "textKey": "letterExodusLettersFromTheMine",
+      "to": "Mo",
+      "format": "markdown",
+      "verse": "Exodus 7:5",
+      "note": "The rescue line is a proposed reading of text 350. The Divine Name refrain belongs to Exodus. LD and LM are YHWH’s modern wordplay on a scholarly reading.",
+      "attachments": [
+        {
+          "name": "getting-root-flinders-petrie-researches-in-sinai-1906.jpg",
+          "alt": "An excerpt quotes Flinders Petrie on writing in Researches in Sinai (1906)."
+        },
+        {
+          "name": "getting-root-serabit-inscription-350-rescue-from-the-mine.jpg",
+          "alt": "A proposed reading of text 350 asks for rescue from inside the mine."
+        },
+        {
+          "name": "getting-root-wadi-el-hol-inscription-tracings.jpg",
+          "alt": "Tracings of the two Wadi el-Hol inscriptions."
+        },
+        {
+          "name": "getting-root-romain-butin-serabit-inscription-367.jpg",
+          "alt": "Romain Butin’s public domain drawing of inscription 367 at Serabit el-Khadim."
+        }
+      ],
+      "level": "exodus"
+    },
+    {
+      "id": "exodus-milk-and-honey",
+      "level": "exodus",
+      "title": "the milk and honey sauce, mo",
+      "to": "Mo",
+      "textKey": "letterExodusMilkAndHoney",
+      "format": "markdown",
+      "verse": "Exodus 3:8",
+      "note": "Fictional correspondence from Sinai. The dwelling and frame measurements come from Exodus 25:8 and 26:15–16. Linux Mint is YHWH’s own reading of LM."
+    }
+  ]
+}

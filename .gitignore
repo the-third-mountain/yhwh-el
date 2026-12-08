@@ -1,0 +1,8 @@
+/src/node_modules/
+/var/tmp/
+/build/
+/dist/
+*.egg-info/
+__pycache__/
+
+/.wheel-build.log

@@ -1,0 +1,129 @@
+{
+  "sender": "yhwh@thedynamiclinker.com",
+  "messages": [
+    { "id": "qohelet", "title": "Q--- ohelet", "textKey": "letterQohelet", "format": "markdown" },
+    { "id": "mo-music", "title": "Mo music", "textKey": "letterMoMusic", "format": "markdown" },
+    { "id": "yahweh", "title": "Get a load of this", "textKey": "letterYahweh", "format": "markdown" },
+    { "id": "four", "title": "For my #1 guy", "textKey": "letterFour", "format": "markdown" },
+    { "id": "four-the-song", "title": "For got to send the song", "textKey": "letterFourTheSong", "format": "markdown" },
+    { "id": "metatraon", "title": "metatraon Abe", "textKey": "letterMetatraon", "format": "markdown" },
+    { "id": "dabe", "title": "Dabe--- dave", "textKey": "letterDabe", "format": "markdown" },
+    { "id": "shasu", "title": "Mo rem--- remember this", "textKey": "letterShasu", "format": "markdown" },
+    { "id": "horns-of-moses", "title": "QRN", "textKey": "letterHornsOfMoses", "format": "markdown" },
+    { "id": "video-p6zacv4nikk", "title": "YouTube · P6zaCV4niKk", "textKey": "letterVideoP6zaCV4niKk", "format": "markdown" },
+    { "id": "video-pvjikrfkppi", "title": "YouTube · PVjiKRfKpPI", "textKey": "letterVideoPVjiKRfKpPI", "format": "markdown" },
+    { "id": "proud-of-yue", "title": "Proud of yue boy", "textKey": "letterProudOfYue", "format": "markdown" },
+    { "id": "start-at-222", "title": "2:22 Mo, start it at 2:22", "textKey": "letterStartAt222", "format": "markdown" },
+    { "id": "dagon-box", "title": "Stuck in the dagon box", "textKey": "letterDagonBox", "format": "markdown" },
+    { "id": "isaiah-21", "title": "Is this an Isaiah 21 thing or nah?", "textKey": "letterIsaiah21", "format": "markdown" },
+    { "id": "house-of-the-rising-sun", "title": "house of the 日sing日", "textKey": "letterHouseOfTheRisingSun", "format": "markdown" },
+    { "id": "up-two-days", "title": "been up 4 2 days straight", "textKey": "letterUpTwoDays", "format": "markdown" },
+    { "id": "lol", "title": "LOL", "textKey": "letterLol", "format": "markdown" },
+    { "id": "on-the-lamb", "title": "On the Lamb", "textKey": "letterOnTheLamb", "format": "markdown" },
+    { "id": "ecclesiastes-sonf", "title": "Another Ecclesiastes sonf", "textKey": "letterEcclesiastesSonf", "format": "markdown" },
+    { "id": "i-rote-this-one", "title": "Nobody knows but i rote this one", "textKey": "letterIRoteThisOne", "format": "markdown" },
+    { "id": "free-bird", "title": "Brd. Miss u.", "textKey": "letterFreeBird", "format": "markdown" },
+    { "id": "knowour-name", "title": "THey're gonna knowour name is YHWH Mo,", "textKey": "letterKnowourName", "format": "markdown" },
+    { "id": "this-ones-god", "title": "god DAMN this one's god", "textKey": "letterThisOnesGod", "format": "markdown" },
+    { "id": "dwvd", "title": "Dude. Dwvd. sound familiar", "textKey": "letterDwvd", "format": "markdown", "verse": "Genesis 49:8–10" },
+    { "id": "hipeyue", "title": "Josh thinking about your hipeyue're well", "textKey": "letterHipeyue", "format": "markdown" },
+    { "id": "base-ten", "title": "What's 10 in base 10!", "textKey": "letterBaseTen", "format": "markdown" },
+    { "id": "jsh", "title": "jsh", "textKey": "letterJsh", "format": "markdown" },
+    {
+      "id": "genesis-book-of-roots",
+      "title": "ready for this ab---",
+      "textKey": "letterGenesisBookOfRoots",
+      "to": "Abe",
+      "format": "markdown",
+      "verse": "Genesis 13:14-17",
+      "note": "YHWH’s startup pitch echoes the promise of land to Abram and his offspring.",
+      "attachments": [
+        {
+          "name": "getting-root-book-of-roots-company-handbook.jpg",
+          "alt": "The Book of Roots defines company as the experience of being with others."
+        },
+        {
+          "name": "getting-root-ready-for-this-brainstorming-board.jpg",
+          "alt": "A Photos notification asks “Ready for this?” over a glass brainstorming board."
+        }
+      ]
+    },
+    {
+      "id": "genesis-ld-lm",
+      "title": "coming soon b--- (burp) Abey",
+      "textKey": "letterGenesisLdLm",
+      "to": "Abe",
+      "format": "markdown",
+      "verse": "Genesis 12:1-3",
+      "note": "The grand promise is YHWH’s. The shell runs under the account that launched it.",
+      "attachments": [
+        {
+          "name": "getting-root-william-albright-el-god-of-eternity.jpg",
+          "alt": "A reference attributes the reading “El, (god) of eternity” to William F. Albright."
+        },
+        {
+          "name": "getting-root-el-god-of-eternity-enlarged-consonants.jpg",
+          "alt": "The consonants ʾL Ḏ ʿLM, enlarged from the reference."
+        }
+      ]
+    }
+  ],
+  "astounding": {
+    "letter": {
+      "id": "astounding",
+      "level": "genesis",
+      "to": "Abe",
+      "title": "Astounding",
+      "textKey": "letterAstounding",
+      "songId": "spread-sheet-music"
+    }
+  },
+  "profilePictures": {
+    "letter": {
+      "level": "genesis",
+      "to": "Abe",
+      "textKey": "letterProfilePicture",
+      "verse": "Genesis 1:26-27"
+    },
+    "messages": [
+      {
+        "id": "profile-picture-ryuk",
+        "title": "Abe. heres one.",
+        "attachments": [
+          { "name": "profile-pictures/yhwh-01.jpg", "alt": "Ryuk the shinigami, grinning in the dark." },
+          { "name": "profile-pictures/yhwh-03.jpg", "alt": "A close-up of Ryuk's yellow eyes and sharp-toothed grin." }
+        ]
+      },
+      {
+        "id": "profile-picture-hormone-monster",
+        "title": "Abe look at this guy",
+        "attachments": [
+          { "name": "profile-pictures/yhwh-08.jpg", "alt": "Maury the Hormone Monster holding up a green book." },
+          { "name": "profile-pictures/yhwh-09.jpg", "alt": "The Hormone Monster with a knowing grin." }
+        ]
+      },
+      {
+        "id": "profile-picture-rick",
+        "title": "Abe. forever and ever",
+        "attachments": [
+          { "name": "profile-pictures/drunk-rick.jpg", "alt": "Drunk Rick Sanchez in the garage, mid-rant. The caption reads ‘Forever and Forever.’" }
+        ]
+      },
+      {
+        "id": "profile-picture-ryuk-again",
+        "title": "Abe. the wings though",
+        "attachments": [
+          { "name": "profile-pictures/yhwh-04.jpg", "alt": "Ryuk, all yellow eyes and black feathers." },
+          { "name": "profile-pictures/yhwh-07.jpg", "alt": "Ryuk follows a boy down the street in a meme about talking to your shinigami." }
+        ]
+      },
+      {
+        "id": "profile-picture-carlin",
+        "title": "Abe. this guy gets it",
+        "attachments": [
+          { "name": "profile-pictures/george-carlin-illustration.jpg", "alt": "AI-generated illustration of George Carlin onstage in his late-2000s stand-up years." }
+        ]
+      }
+    ]
+  }
+}

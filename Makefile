@@ -1,0 +1,48 @@
+.DEFAULT_GOAL := build
+PREFIX ?= $(HOME)/.global
+NODE ?= node
+NPM ?= npm
+PYTHON ?= python3
+export YHWH_NODE := $(NODE)
+
+.PHONY: deps build run test test-ui check install develop uninstall wheel nix-shell world-install world-develop world-uninstall
+src/node_modules/.package-lock.json: src/package.json src/package-lock.json
+	@command -v "$(NODE)" >/dev/null && command -v "$(NPM)" >/dev/null || { printf '%s\n' 'Install Node.js 22.12 or newer and npm.' >&2; exit 1; }
+	$(NPM) --prefix src ci --include=dev --no-audit --no-fund
+
+deps: src/node_modules/.package-lock.json
+
+build: deps
+	$(NODE) src/tools/default/build.cjs
+
+run: build
+	./bin/yhwh-el $(OPEN)
+
+test: build
+	$(NODE) --test src/yhwh-default/test/*.test.cjs
+
+test-ui: build
+	$(NODE) src/tools/default/headless.cjs src/yhwh-default/test/ui.cjs src/yhwh-default/test/window-close-ui.cjs src/yhwh-default/test/keys-ui.cjs src/yhwh-default/test/desktop-tabs-ui.cjs src/yhwh-default/test/initial-ui.cjs
+
+check: test test-ui
+
+install develop: build
+	$(PYTHON) scripts/install.py $@ "$(DESTDIR)$(PREFIX)"
+
+uninstall:
+	$(PYTHON) scripts/install.py $@ "$(DESTDIR)$(PREFIX)"
+
+world-install: install
+	$(NODE) src/tools/desktop.cjs install "$(DESTDIR)$(PREFIX)/lib/yhwh-el"
+
+world-develop: develop
+	$(NODE) src/tools/desktop.cjs develop "$(CURDIR)"
+
+world-uninstall: uninstall
+	$(NODE) src/tools/desktop.cjs uninstall
+
+wheel:
+	$(PYTHON) -m build
+
+nix-shell:
+	nix-shell src/yhwh-default/shell.nix

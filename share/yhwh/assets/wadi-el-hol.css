@@ -1,0 +1,130 @@
+:is(.document-content, .yhwh):has(> .wadi-el-hol) {
+  position: relative;
+  isolation: isolate;
+}
+
+.wadi-el-hol {
+  --wadi-wash: #a6764a29;
+  --wadi-blend: screen;
+  --wadi-filter: grayscale(1) invert(1) contrast(1.55) sepia(1) saturate(2.4) brightness(.86);
+  --wadi-opacity: .28;
+  --wadi-inset: clamp(12px, 3vw, 54px);
+  --wadi-upright-width: min(28%, 13rem, 56cqh);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  isolation: isolate;
+  container-type: size;
+  background: radial-gradient(ellipse at 88% 89%, var(--wadi-wash), transparent 72%), var(--background-primary);
+}
+
+.workspace.custom-background .wadi-el-hol { display: none; }
+
+.wadi-el-hol::before, .wadi-el-hol::after {
+  content: '';
+  position: absolute;
+  bottom: clamp(8px, 1.75vh, 22px);
+  background-image: var(--wadi-image, url('./mail/getting-root-wadi-el-hol-inscription-tracings.jpg'));
+  background-repeat: no-repeat;
+  filter: var(--wadi-filter);
+  mix-blend-mode: var(--wadi-blend);
+  opacity: var(--wadi-opacity);
+}
+
+.wadi-el-hol::before {
+  right: calc(var(--wadi-inset) + var(--wadi-upright-width) + clamp(10px, 2vw, 32px));
+  width: min(57%, 32rem, 110cqh);
+  /* Horizontal tracing in the 1080 × 966 attachment, x45–775 and y185–442. */
+  aspect-ratio: 730 / 257;
+  background-size: 147.95% 375.88%;
+  background-position: 12.86% 26.09%;
+}
+
+.wadi-el-hol::after {
+  right: var(--wadi-inset);
+  width: var(--wadi-upright-width);
+  /* Upright tracing, x520–1037 and y185–817. Clip the other tracing out of the overlapping crop. */
+  aspect-ratio: 517 / 632;
+  background-size: 208.90% 152.85%;
+  background-position: 92.36% 55.39%;
+  clip-path: polygon(62% 0, 100% 0, 100% 100%, 0 100%, 0 78%, 50% 42%);
+}
+
+@container (max-width: 480px) {
+  .is-mobile .wadi-el-hol::before { bottom: min(58px, 23cqh); }
+}
+
+.theme-light .yhwh > .wadi-el-hol {
+  --wadi-wash: #a6764a25;
+  --wadi-blend: multiply;
+  --wadi-filter: grayscale(1) contrast(1.55) sepia(.6) brightness(1.14);
+  --wadi-opacity: .25;
+}
+
+:is(.document-content, .yhwh):has(> .exodus-sinai) {
+  position: relative;
+  isolation: isolate;
+}
+
+.exodus-sinai {
+  --exodus-veil: #1313134d;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(100deg, var(--background-primary) 8%, var(--exodus-veil) 68%),
+    var(--exodus-image, url('./exodus-sinai.jpg')) 86% center / cover no-repeat;
+}
+
+.theme-light .exodus-sinai { --exodus-veil: #f3e9d8bb; }
+.workspace.custom-background .exodus-sinai { display: none; }
+
+:is(.document-content, .yhwh):has(> .zarathustra-background) {
+  position: relative;
+  isolation: isolate;
+}
+
+.zarathustra-background {
+  --zarathustra-glow: #7e75993b;
+  --zarathustra-edge: #9d8bb41c;
+  --zarathustra-ink: #a69ab8;
+  --zarathustra-mark: #c5b4d8;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  container-type: size;
+  background: radial-gradient(ellipse at 90% 93%, var(--zarathustra-glow), transparent 62%),
+    radial-gradient(ellipse at 69% 100%, var(--zarathustra-edge), transparent 58%);
+}
+
+.zarathustra-background > blockquote {
+  position: absolute;
+  right: clamp(16px, 4cqw, 58px);
+  bottom: clamp(16px, 4cqh, 38px);
+  width: min(76%, 27rem);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--zarathustra-ink);
+  font: italic clamp(.8rem, 1.9cqw, 1.08rem)/1.48 Georgia, serif;
+  text-wrap: pretty;
+  text-align: right;
+}
+
+.zarathustra-mountain {
+  margin-inline-start: .22em;
+  font: .9em "YHWH Han", serif;
+  color: var(--zarathustra-mark);
+}
+
+.theme-light .zarathustra-background {
+  --zarathustra-glow: #89749b35;
+  --zarathustra-edge: #7c739b16;
+  --zarathustra-ink: #635774;
+  --zarathustra-mark: #605074;
+}
+
+.workspace.custom-background .zarathustra-background { display: none; }

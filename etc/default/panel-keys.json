@@ -1,0 +1,10 @@
+{
+  "terminal_expand": { "label": "Show or maximize terminal", "panel": "terminal", "step": 1, "key": "off" },
+  "terminal_collapse": { "label": "Restore or hide terminal", "panel": "terminal", "step": -1, "key": "off" },
+  "files_expand": { "label": "Show or maximize Files", "panel": "files", "step": 1, "key": "off" },
+  "files_collapse": { "label": "Restore or hide Files", "panel": "files", "step": -1, "key": "off" },
+  "terminal_grow": { "label": "Move terminal divider up", "panel": "terminal", "step": 1, "key": "alt/shift/k", "incremental": true },
+  "terminal_shrink": { "label": "Move terminal divider down", "panel": "terminal", "step": -1, "key": "alt/shift/j", "incremental": true },
+  "files_grow": { "label": "Move Files divider right", "panel": "files", "step": 1, "key": "alt/shift/l", "incremental": true },
+  "files_shrink": { "label": "Move Files divider left", "panel": "files", "step": -1, "key": "alt/shift/h", "incremental": true }
+}

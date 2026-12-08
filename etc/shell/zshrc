@@ -1,0 +1,42 @@
+ZDOTDIR=${YHWH_ZDOTDIR:-$HOME}
+unset __yhwh_terminal_rc_loaded
+if [[ ${YHWH_NO_SHELL_RC:-} != 1 ]]; then
+    if [[ ${yhwh_home_rc:-yes} != no && -f "$ZDOTDIR/.zshrc" && -r "$ZDOTDIR/.zshrc" ]]; then . "$ZDOTDIR/.zshrc"; fi
+    if [[ ${__yhwh_bshrc_loaded:-} != 1 && -f ~/.bshrc && -r ~/.bshrc ]]; then . ~/.bshrc; fi
+fi
+if [[ -r "${YHWH_BUNDLED_COMPLETION:-}" ]] && ! typeset -f _yhwh >/dev/null; then
+    if ! command -v compdef >/dev/null; then autoload -Uz compinit && compinit; fi
+    if command -v compdef >/dev/null; then . "$YHWH_BUNDLED_COMPLETION"; fi
+fi
+if [[ -f "$YHWH_PREFIX_SHELL" ]]; then
+    eval "$("${YHWH_NODE:-node}" "$YHWH_PREFIX_SHELL" --zsh)"
+fi
+
+__yhwh_command_names() {
+    local name
+    for name in "${(@k)aliases}"; do printf 'alias=%s\0' "$name"; done
+    for name in "${(@k)functions}"; do printf 'function=%s\0' "$name"; done
+    for name in "${(@k)builtins}"; do printf 'builtin=%s\0' "$name"; done
+}
+. "$YHWH_SHELL_LIB"
+function cd { __yhwh_cd "$@"; }
+
+zle -N __yhwh_update_anchor
+bindkey -M emacs '^[[277~' __yhwh_update_anchor
+bindkey -M viins '^[[277~' __yhwh_update_anchor
+bindkey -M vicmd '^[[277~' __yhwh_update_anchor
+if [[ -n ${YHWH_NAVIGATION_FILE:-} ]]; then
+    __yhwh_zle_navigate() {
+        BUFFER=''
+        __yhwh_navigate || :
+        zle accept-line
+    }
+    zle -N __yhwh_zle_navigate
+    for __yhwh_map in emacs viins vicmd; do
+        bindkey -M "$__yhwh_map" '^[[278~' __yhwh_zle_navigate
+    done
+    unset __yhwh_map
+fi
+autoload -Uz add-zsh-hook
+add-zsh-hook chpwd __yhwh_cd_hook
+add-zsh-hook precmd __yhwh_prompt

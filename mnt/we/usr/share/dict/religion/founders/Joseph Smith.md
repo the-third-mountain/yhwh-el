@@ -1,0 +1,2 @@
+Def: [[Guy]], [[Who]], [[Write]], [[New]], [[Bible|Bible]], [[About]], [[Jesus]], [[In]], [[America]]
+Def: [[Guy]], [[Who]], [[Build]], [[New]], [[Town]], [[Where]], [[You]], [[Can]], [[Do]], [[Polygamy]]

@@ -1,0 +1,1 @@
+Type: [[South]], [[Part]], [[Of]], [[Jew]], [[Land]], [[In]], [[Old]], [[Bible|Bible]], [[Time]]

@@ -1,0 +1,213 @@
+# Shared startup for Bash, Zsh and the guest sh. The tab @ file holds a directory.
+__yhwh_prepend() {
+    [ -d "$1" ] || return 0
+    case ":$PATH:" in
+        *":$1:"*) ;;
+        *) export PATH="$1${PATH:+:$PATH}" ;;
+    esac
+}
+
+if [ "${YHWH_GUEST:-}" = 1 ]; then
+    export PREFIX="${PREFIX:-/usr/local}"
+else
+    export PREFIX="${PREFIX:-$HOME/.global}"
+fi
+if [ -z "${BASH_VERSION:-}" ] || ! declare -F refresh_prefixes >/dev/null; then
+    __yhwh_prepend "$PREFIX/bin"
+fi
+export YHWH_ROOT="${YHWH_ROOT:-/}"
+
+__yhwh_at() {
+    local next=${YHWH_CWAT:-$PWD}
+    if [ -r "${YHWH_TAB_ANCHOR:-}" ]; then
+        # Preserve trailing newlines in a directory name.
+        next=$(command cat -- "$YHWH_TAB_ANCHOR" && printf '.') || return
+        next=${next%.}
+    fi
+    __yhwh_set_at "$next"
+}
+
+__yhwh_set_at() {
+    [ "$1" != "${YHWH_CWAT-}" ] || return 0
+    export YHWH_CWAT="$1"
+    if [ "${YHWH_GUEST:-}" = 1 ]; then __yhwh_report; fi
+    return 0
+}
+
+__yhwh_cd_hook() {
+    local previous=${__yhwh_previous_pwd:-$PWD}
+    __yhwh_previous_pwd=$PWD
+    if [ -n "${yhwh_cd_rc:-}" ]; then
+        local rc=$yhwh_cd_rc
+        case $rc in /*) ;; *) rc="$PWD/$rc" ;; esac
+        if [ -f "$rc" ] && [ -r "$rc" ]; then
+            set -- "$PWD" "$previous"
+            . "$rc"
+        fi
+    fi
+    if command -v yhwh_cd >/dev/null 2>&1; then yhwh_cd "$PWD" "$previous"; fi
+    if [ "${YHWH_GUEST:-}" = 1 ]; then __yhwh_report; fi
+    return 0
+}
+
+__yhwh_cd() {
+    local target=${1:-}
+    __yhwh_at
+    if [ "$target" = -- ]; then target=${2:-}; fi
+    case $target in
+        @|@/*)
+            target=$(__yhwh_expand_at "$target") && command cd -- "${target%.}" || return ;;
+        *) command cd "$@" || return ;;
+    esac
+}
+
+# The terminal controller writes a NUL-terminated directory to this session's
+# request file and wakes the shell through its line editor at the next prompt.
+__yhwh_navigate() {
+    local directory
+    [ -f "${YHWH_NAVIGATION_FILE:-}" ] || return 0
+    IFS= read -r -d '' directory < "$YHWH_NAVIGATION_FILE" || return 0
+    command rm -f -- "$YHWH_NAVIGATION_FILE"
+    if [ -n "${BASH_VERSION:-}" ]; then
+        __yhwh_cd -- "$directory" && __yhwh_cd_hook
+    else
+        \cd -- "$directory"
+    fi
+}
+
+__yhwh_expand_at() {
+    case $1 in
+        @|@/*) printf '%s.' "$YHWH_CWAT${1#@}" ;;
+        *) printf '%s.' "$1" ;;
+    esac
+}
+
+__yhwh_reload() {
+    if [ "${YHWH_GUEST:-}" = 1 ]; then
+        [ ! -r /etc/yhwh/profile ] || . /etc/yhwh/profile
+    else
+        if [ -f "${YHWH_PREFIX_SHELL:-}" ]; then
+            local mode=
+            if [ -n "${ZSH_VERSION:-}" ]; then mode=--zsh
+            elif [ -z "${BASH_VERSION:-}" ]; then mode=--sh
+            fi
+            eval "$("${YHWH_NODE:-node}" "$YHWH_PREFIX_SHELL" "$mode")"
+        elif [ -r "${YHWH_SHADDAI_PROFILE:-}" ]; then
+            . "$YHWH_SHADDAI_PROFILE"
+        fi
+        . "${YHWH_SHELL_LIB%/*}/path"
+    fi
+    __yhwh_at
+}
+
+cwat() {
+    case $# in
+        0) __yhwh_at; printf '%s\n' "$YHWH_CWAT" ;;
+        *)
+            case $1 in
+                -r|--reload) [ "$#" = 1 ] && __yhwh_reload; return ;;
+                -h|--help) printf '%s\n' 'cwat [DIRECTORY] | cwat --reload'; return ;;
+            esac
+            if [ "${yhwh_ask_at:-false}" = true ] && [ -t 0 ] && [ "${1:-}" != --help ] && [ "${1:-}" != -h ]; then
+                local answer
+                printf 'Set @? [y/N] ' >&2
+                read -r answer
+                case $answer in y|Y|yes|YES) ;; *) return 1 ;; esac
+            fi
+            if [ "${YHWH_GUEST:-}" = 1 ]; then
+                [ "$1" != -- ] || shift
+                [ "$#" = 1 ] || return 2
+                local target
+                target=$(CDPATH= command cd -- "$1" && printf '%s.' "$PWD") || return
+                __yhwh_set_at "${target%.}"
+            else
+                command yhwh internals setat "$@" && __yhwh_at
+            fi ;;
+    esac
+}
+
+if [ "${YHWH_GUEST:-}" = 1 ]; then
+    un() {
+        if [ "${1:-}" = cd ] && [ "${2:-}" != --help ] && [ "${2:-}" != -h ]; then
+            shift
+            [ "$#" -le 1 ] || return 2
+            cd -- "${1:-.}"
+            return
+        fi
+        case ${1:-} in
+            ''|-h|--help|new|cd|go|ls) command yhwh un "$@" ;;
+            *) command un "$@" ;;
+        esac
+    }
+fi
+
+__yhwh_uri() {
+    local rest=$1 char
+    while [ -n "$rest" ]; do
+        char=${rest%"${rest#?}"}
+        rest=${rest#?}
+        case $char in
+            [a-zA-Z0-9/._~-]) printf '%s' "$char" ;;
+            *) printf '%%%02X' "'$char" ;;
+        esac
+    done
+}
+
+__yhwh_report() {
+    local LC_ALL=C
+    printf '\033]7;file://localhost'
+    __yhwh_uri "$PWD"
+    if [ "${YHWH_GUEST:-}" = 1 ]; then
+        printf '\007\033]697;at='
+        __yhwh_uri "$YHWH_CWAT"
+        printf '\007\033]697;prefix='
+        local value delimiter=
+        for value in "$PATH" "$PREFIX/bin" "$PREFIX/lib" "$PREFIX/etc"; do
+            printf '%s' "$delimiter"
+            __yhwh_uri "$value"
+            delimiter=';'
+        done
+    fi
+    printf '\007'
+}
+
+__yhwh_record() {
+    if [ -n "${YHWH_TAB_ANCHOR:-}" ] && [ "${YHWH_EXTERNAL_TAB_ANCHOR:-}" != "$YHWH_TAB_ANCHOR" ]; then
+        local state="${YHWH_TAB_ANCHOR%/*}/shell" pending
+        pending="$state.$$"
+        (
+            umask 077
+            printf '%s\0' "$PWD" "$YHWH_CWAT" "$PATH" "$PREFIX/bin" "$PREFIX/lib" "$PREFIX/etc"
+            printf '%s\0' "__yhwh_prefix=$PREFIX" "__yhwh_prefix_file=${PREFIX_FILE:-}"
+            __yhwh_command_names
+        ) > "$pending" && command mv -f -- "$pending" "$state"
+    fi
+}
+
+__yhwh_refresh_prefixes() {
+    if [ -n "${BASH_VERSION:-}" ] && declare -F refresh_prefixes >/dev/null; then refresh_prefixes; fi
+}
+
+__yhwh_update_anchor() {
+    __yhwh_refresh_prefixes
+    __yhwh_at
+    __yhwh_record
+}
+
+__yhwh_prompt() {
+    __yhwh_refresh_prefixes
+    __yhwh_at
+    if [ "${__yhwh_previous_pwd:-$PWD}" != "$PWD" ]; then __yhwh_cd_hook; fi
+    __yhwh_record
+    __yhwh_report
+    printf '\033]133;A\007'
+}
+
+if [ "${YHWH_GUEST:-}" != 1 ]; then
+    __yhwh_prepend "${YHWH_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/yhwh}/bin"
+    if [ -n "${YHWH_SHELL_LIB:-}" ]; then . "${YHWH_SHELL_LIB%/*}/path"; fi
+    # User-selected command directories take precedence over the workspace setup.
+    if [ "${__yhwh_terminal_rc_loaded:-}" = 1 ]; then __yhwh_terminal_environment; fi
+fi
+__yhwh_previous_pwd=$PWD
+__yhwh_at

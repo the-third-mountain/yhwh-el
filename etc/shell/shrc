@@ -1,0 +1,15 @@
+# ENV for a host POSIX shell. Select Bash or Zsh for in-process name discovery.
+unset __yhwh_terminal_rc_loaded
+if [ "${YHWH_NO_SHELL_RC:-}" != 1 ] && [ "${yhwh_home_rc:-yes}" != no ]; then
+    __yhwh_home_rc=${YHWH_HOST_ENV:-$HOME/.shrc}
+    if [ -z "${YHWH_HOST_ENV:-}" ] && [ -r "$HOME/.profile" ]; then . "$HOME/.profile"; fi
+    [ ! -f "$__yhwh_home_rc" ] || [ ! -r "$__yhwh_home_rc" ] || . "$__yhwh_home_rc"
+    unset __yhwh_home_rc
+fi
+if [ -f "${YHWH_PREFIX_SHELL:-}" ]; then
+    eval "$("${YHWH_NODE:-node}" "$YHWH_PREFIX_SHELL" --sh)"
+fi
+__yhwh_command_names() { :; }
+. "$YHWH_SHELL_LIB"
+cd() { __yhwh_cd "$@" && __yhwh_cd_hook; }
+PS1='$(__yhwh_prompt)$ '

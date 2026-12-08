@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: file:; media-src 'self' blob: file: https://fukkot.com; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>YHWH</title>
+  <link rel="icon" href="../../share/yhwh/assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../share/yhwh/assets/brand.css">
+  <link rel="stylesheet" href="../../share/yhwh/assets/wadi-el-hol.css">
+  <link rel="stylesheet" href="../../share/yhwh/assets/genesis-cuneiform.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="verse-source.css">
+  <link rel="stylesheet" href="../../var/tmp/yhwh/default/ui/renderer.css">
+</head>
+<body class="theme-dark">
+  <header class="titlebar">
+    <button class="brand" data-command="about" title="About YHWH" aria-label="About YHWH"><span class="edition-mark" aria-hidden="true"><span class="ld-mark"></span></span><span class="shan-san-mark separate-mark" aria-hidden="true"></span><span class="brand-name">YHWH</span></button>
+    <span class="window-title">Toward a pro-human AI apocalypse.</span>
+    <div class="personality">
+      <div id="mode-song-player" class="mode-song-player" role="group" aria-label="YHWH music">
+        <div id="mode-song-controls" class="mode-song-controls" hidden>
+          <div id="mode-song-width" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="mode-song-position" aria-label="Song player width" title="Drag left for finer seeking"></div>
+          <button id="mode-song-repeat" type="button"></button>
+          <input id="mode-song-position" type="range" min="0" max="1" step="1" value="0" aria-label="Song position" disabled>
+          <button id="mode-song-video" type="button" title="Open current song video" aria-label="Open current song video"></button>
+        </div>
+        <button id="mode-song" type="button" data-command="play-mode-song" aria-controls="mode-song-controls" hidden></button>
+        <button id="mode-song-list" type="button" data-command="yhwh-songs" title="YHWH songs" aria-label="YHWH songs" aria-expanded="false"></button>
+      </div>
+      <div class="energy-meter"><label for="energy">YHWH-ness</label><input id="energy" type="range" min="0" max="3" value="2" aria-label="YHWH-ness"></div>
+      <button id="mode-name" data-command="modes">Genesis</button>
+    </div>
+    <button id="upgrade-button" class="edition-glyph" data-command="upgrade" title="Upgrade to YHWH Pro!" aria-label="Upgrade to YHWH Pro!">曰</button>
+    <button data-command="inbox" title="Inbox" aria-label="Inbox">Inbox<span id="inbox-count"></span></button><button data-command="help" title="Keyboard shortcuts (F1)" aria-label="Keyboard shortcuts">⌨</button>
+    <button id="profile-avatar" type="button" data-command="profiles" aria-label="Profiles"><img class="profile-picture" alt=""></button>
+    <label class="developer-mode" title="χρ user mode / ιχ developer mode">
+      <input id="developer-mode" type="checkbox" aria-label="Developer mode" autocomplete="off">
+      <span class="developer-mode-glyphs" aria-hidden="true"><span class="xp">χρ</span><span class="ix">ιχ</span></span>
+    </label>
+  </header>
+  <div class="tab-strip"><nav id="tabs" role="tablist" aria-label="Workspace tabs"></nav><nav id="binnamon-tabs" role="tablist" aria-label="Native applications" hidden></nav><button data-command="new-tab" title="New tab (Ctrl+T)" aria-label="New tab">＋</button><button class="quiet" data-command="palette" title="Command palette (Ctrl+P)">:</button></div>
+  <div class="workspace workspace-split mod-root" id="workspace">
+    <nav class="ribbon side-dock-ribbon" aria-label="Tools">
+      <button data-command="toggle-files" title="File manager (Ctrl+Shift+E)" aria-label="Toggle file manager">▤</button>
+      <button class="ribbon-file-tool" data-command="grep" title="grep · Search paths or file contents">grep</button>
+      <button class="ribbon-file-tool" data-command="sed" title="sed · Preview and rename files">sed</button>
+      <button data-command="toggle-terminal" title="Toggle terminal (Ctrl+`)" aria-label="Toggle terminal">›_</button>
+      <button data-command="palette" title="Command palette (Ctrl+P)" aria-label="Command palette">:</button>
+      <button data-command="margins" title="In the margins" aria-label="In the margins">≡</button>
+      <button data-command="inbox" title="Inbox" aria-label="Open Inbox">✉</button>
+      <button data-command="focus-document" title="Document" aria-label="Focus document">▱</button>
+      <div class="ribbon-spacer"></div>
+      <button data-command="settings" title="Settings (Ctrl+,)" aria-label="Settings">☷</button>
+    </nav>
+    <div id="navigation-area" class="navigation-area">
+      <section id="files" class="file-manager workspace-leaf" aria-label="File manager">
+        <header class="navigation-buttons">
+          <button data-command="files-back" data-file-icon="back" title="Back" aria-label="Back"></button><button data-command="forward" data-file-icon="forward" title="Forward" aria-label="Forward"></button><button data-command="parent" data-file-icon="parent" title="Parent directory" aria-label="Parent directory"></button>
+          <span id="files-cwd" dir="auto"></span>
+          <form id="location-form"><span class="location-dot" aria-hidden="true">.</span><input id="location" aria-label="Current directory" spellcheck="false"><span id="location-label" dir="auto" aria-hidden="true"></span></form>
+          <button data-command="expand-files" data-file-icon="maximize" title="Expand or restore file manager (Ctrl+D)" aria-label="Expand file manager" aria-pressed="false"></button>
+          <button type="button" data-command="directory-actions" data-file-icon="more" title="Directory actions" aria-label="Directory actions" aria-haspopup="true" aria-expanded="false"></button>
+        </header>
+        <div class="file-filter"><input id="file-filter" placeholder="Filter files…" aria-label="Filter files"><div class="file-views" role="group" aria-label="Files view"><button type="button" data-command="files-view-icons" data-file-icon="grid" title="Icon view" aria-label="Icon view" aria-pressed="false"></button><button type="button" data-command="files-view-list" data-file-icon="list" title="List view" aria-label="List view" aria-pressed="true"></button></div><button data-command="toggle-hidden" data-file-icon="hidden" title="Show hidden files" aria-label="Show hidden files"></button><button type="button" data-command="files-select-mode" data-file-icon="select" title="Select files" aria-label="Select files" aria-pressed="false" hidden></button></div>
+        <div id="file-list" role="listbox" tabindex="0" aria-label="Directory contents" aria-multiselectable="true"></div>
+        <p id="file-count" role="status" hidden></p>
+        <footer class="directory-footer" aria-label="Working bookmark">
+          <button type="button" data-command="anchor-directory" aria-label="Go to working bookmark"><span aria-hidden="true">@</span><small dir="auto"></small></button>
+          <button type="button" data-command="anchor-here">Set @ here</button>
+        </footer>
+        <div id="directory-menu" class="directory-menu" popover="auto" role="menu" aria-label="Directory actions"></div>
+      </section>
+      <div class="resize-handle sidebar-resize" role="separator" aria-label="Resize file manager"></div>
+    </div>
+    <main class="focus-area workspace-split" id="focus-area">
+      <div id="reading-stack" class="reading-stack">
+        <div id="center-panels" class="center-panels">
+          <section class="document workspace-leaf" id="document" aria-label="Document">
+            <header class="document-toolbar">
+              <span id="document-path"></span>
+              <div>
+                <button data-command="reload-file" title="Reload from disk" aria-label="Reload file">↻</button>
+                <button id="view-mode" data-command="choose-view-mode" title="Choose view (Ctrl+E source, Ctrl+R reading)">Source</button>
+                <button data-command="file-menu" title="File actions" aria-label="File actions">…</button>
+                <button id="circus-toggle" type="button" aria-controls="circus-panel" aria-expanded="false" hidden></button>
+              </div>
+            </header>
+            <section id="circus-panel" hidden></section>
+            <div class="document-title" id="title-row" hidden><input id="file-title" aria-label="Filename" spellcheck="false"><span id="dirty-indicator"></span><button data-command="save" title="Save (Ctrl+S)" aria-label="Save file">Save</button></div>
+            <div id="documents"></div>
+          </section>
+          <section id="inbox-view" class="inbox-view" aria-label="Inbox" hidden>
+            <header class="pane-header">
+              <button type="button" class="inbox-home" data-command="focus-document"><span aria-hidden="true">←</span> Back to workspace</button>
+              <span>Inbox <small id="mail-unread"></small></span>
+              <button type="button" data-mail-settings aria-label="Mail settings" title="Mail settings">⚙</button>
+            </header>
+            <div id="mail-content"></div>
+          </section>
+          <section id="margin-box" class="margin-box" aria-label="In the margins" hidden></section>
+        </div>
+      </div>
+      <section id="terminal-panel" class="terminal-panel workspace-leaf" aria-label="Terminal" hidden>
+        <div class="resize-handle terminal-resize" role="separator" aria-label="Resize terminal"></div>
+        <header class="pane-header"><span><select id="terminal-interface" aria-label="Choose terminal interface"><option value="terminal">Terminal</option><option value="initial">Initial</option><option value="eternal">Eternal</option></select> <small id="terminal-cwd"></small></span><div><span class="sync-label" id="shell-state">↔ Files</span><button data-command="add-name">Add name</button><button data-command="places">Places</button><button data-command="terminal-bottom" title="Dock terminal below document">Dock below</button><button data-command="expand-terminal" title="Expand or restore terminal" aria-label="Expand terminal">⛶</button><button data-command="toggle-terminal" title="Hide terminal" aria-label="Hide terminal">×</button></div></header>
+        <div id="terminals"></div>
+        <div id="terminal-initial" hidden></div>
+        <div id="terminal-eternal" hidden>
+          <div class="eternal-controls" hidden><span id="eternal-status" role="status"></span><button type="button" data-command="eternal-start">Start a new session</button></div>
+          <div id="eternal-sessions"></div>
+          <div class="eternal-bar" aria-label="Eternal controls">
+            <div id="eternal-context"><strong id="eternal-mode"></strong><span id="eternal-agent"></span><span class="muted" id="eternal-access"></span></div>
+            <div class="eternal-actions"><button type="button" data-command="slash-commands"><kbd>/</kbd> Commands</button><button type="button" data-command="shortcut-guide"><kbd>Ctrl+?</kbd> Shortcuts</button></div>
+          </div>
+        </div>
+      </section>
+    </main>
+    <aside id="right-panels" class="right-panels"></aside>
+  </div>
+  <footer class="statusbar status-bar"><button id="divine-footnote" data-command="edit-footer"></button><span class="status-spacer"></span><div id="merch-shortcut"></div><button type="button" id="house-reminder" data-command="house-setup">YHWH needs a house</button><button class="quiet-support" data-command="seed-funding">Seed funding</button><button id="higher-help" data-command="higher-help">Need Some Help?</button><button data-command="focus-editor" id="cursor-position">Ready</button><span id="file-encoding"></span><div id="language-controls" hidden><select id="language-picker" aria-label="Syntax highlighting language"><option value="auto">Auto</option></select><button id="language-why" data-command="language-why" hidden>Why?</button></div><button type="button" id="logos-button" data-command="logos">logos</button></footer>
+  <dialog id="dialog"></dialog><div id="toast" role="status" aria-live="polite"></div>
+  <style id="user-theme"></style>
+  <script type="module" src="../../var/tmp/yhwh/default/ui/renderer.js"></script>
+</body>
+</html>

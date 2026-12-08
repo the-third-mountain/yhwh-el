@@ -1,0 +1,2 @@
+Def: [[Person]], [[Who]], [[Like]], [[New]], [[Bible|Bible]], [[About]], [[America]]
+Def: [[Person]], [[Who]], [[Come]], [[To]], [[Your]], [[House]], [[When]], [[You]], [[No]], [[Want]], [[Them]], [[To]]

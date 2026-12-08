@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+root=$(dirname -- "$(realpath -- "$0")")/..
+root=$(cd -- "$root" && pwd -P)
+case "${1-}" in
+    --source-root)
+        printf '%s\n' "$root"
+        exit 0
+        ;;
+    --runtime-root)
+        if [ ! -f "$root/var/tmp/yhwh/default/ui/renderer.js" ]; then
+            printf '%s\n' 'yhwh-el: The local runtime needs make build.' >&2
+            exit 1
+        fi
+        printf '%s\n' "$root"
+        exit 0
+        ;;
+    --workspace-cli)
+        shift
+        exec "${YHWH_NODE:-node}" "$root/src/tools/yhwh.cjs" "$@"
+        ;;
+esac
+exec "${YHWH_NODE:-node}" "$root/src/tools/default/cli.cjs" "$@"

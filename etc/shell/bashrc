@@ -1,0 +1,80 @@
+# Bash's --rcfile replaces its normal interactive startup file.
+unset __yhwh_terminal_rc_loaded
+if [[ ${YHWH_NO_SHELL_RC:-} != 1 ]]; then
+    if [[ ${yhwh_home_rc:-yes} != no && -f ~/.bashrc && -r ~/.bashrc ]]; then . ~/.bashrc; fi
+    if [[ ${__yhwh_bshrc_loaded:-} != 1 && -f ~/.bshrc && -r ~/.bshrc ]]; then . ~/.bshrc; fi
+    if ! declare -F refresh_prefixes >/dev/null; then
+        # Root's startup uses PREFIX when assembling its default prefix list.
+        if declare -F __yhwh_terminal_environment >/dev/null; then __yhwh_terminal_environment; fi
+        __yhwh_startup=$(realpath -- "${BASH_SOURCE[0]}")
+        for __yhwh_root_rc in "${YHWH_ROOT_BASHRC:-}" "${ROOT:+$ROOT/etc/bashrc}" \
+            "${__yhwh_startup%/etc/shell/bashrc}/../../../etc/bashrc" "$HOME/src/root/etc/bashrc"; do
+            [[ -n $__yhwh_root_rc && -f $__yhwh_root_rc && -r $__yhwh_root_rc ]] || continue
+            . "$__yhwh_root_rc"
+            break
+        done
+        unset __yhwh_root_rc __yhwh_startup
+    fi
+fi
+[[ -f "${YHWH_BUNDLED_COMPLETION:-}" ]] && . "$YHWH_BUNDLED_COMPLETION"
+if [[ -r "${YHWH_NATIVE_WORKSPACE_RC:-}" ]]; then
+    __yhwh_workspace_home_loaded=1 . "$YHWH_NATIVE_WORKSPACE_RC"
+elif [[ -f "${YHWH_PREFIX_SHELL:-}" ]]; then
+    eval "$("${YHWH_NODE:-node}" "$YHWH_PREFIX_SHELL")"
+elif [[ -r "${YHWH_SHADDAI_PROFILE:-}" ]]; then
+    . "$YHWH_SHADDAI_PROFILE"
+fi
+if [[ ${YHWH_INTERFACE:-} == tty ]]; then export EDITOR="${EDITOR:-vim}"; fi
+
+__yhwh_command_names() {
+    local kind name
+    for kind in alias function builtin; do
+        while IFS= read -r name; do printf '%s=%s\0' "$kind" "$name"; done < <(compgen -A "$kind")
+    done
+}
+. "$YHWH_SHELL_LIB"
+
+if [[ ${YHWH_INTERFACE:-} != tty ]] || ! declare -F cd >/dev/null; then
+    function cd { __yhwh_cd "$@" && __yhwh_cd_hook; }
+fi
+
+# Accept an empty line after the change so Bash expands the user's new prompt.
+__yhwh_readline_navigate() {
+    READLINE_LINE='' READLINE_POINT=0
+    __yhwh_navigate || :
+}
+for __yhwh_map in emacs-standard vi-insert vi-command; do
+    bind -m "$__yhwh_map" -x '"\e[277~":__yhwh_update_anchor'
+    if [[ -n ${YHWH_NAVIGATION_FILE:-} ]]; then
+        bind -m "$__yhwh_map" -x '"\e[278~":__yhwh_readline_navigate'
+        bind -m "$__yhwh_map" '"\e[279~":accept-line'
+    fi
+done
+unset __yhwh_map
+# Keep the last component of long paths in the prompt.
+__yhwh_clip_prompt() {
+    if [[ $PS1 != "${__yhwh_previous_prompt-}" ]]; then
+        __yhwh_full_prompt=$PS1
+    fi
+    PS1=${__yhwh_full_prompt-}
+    local base=${HOME-}
+    base=${base%/}
+    if [[ $PWD != / && -n ${HOME-} && ( $PWD == "$base" || $PWD == "$base/"* ) ]] && shopt -q promptvars; then
+        __yhwh_prompt_directory='~'${PWD#"$base"}
+        if (( ${#__yhwh_prompt_directory} > 30 )) && [[ ${PWD#"$base"/} == */* ]]; then
+            __yhwh_prompt_directory='~/…/'${PWD##*/}
+        fi
+        # Expand the path as data when Bash displays this prompt.
+        PS1=${PS1//\\w/'${__yhwh_prompt_directory}'}
+    elif (( ${#PWD} > 30 )); then
+        PS1=${PS1//\\w/\\W}
+    fi
+    __yhwh_previous_prompt=$PS1
+}
+
+if [[ $(declare -p PROMPT_COMMAND 2>/dev/null) == 'declare -a'* ]]; then
+    PROMPT_COMMAND+=(__yhwh_prompt __yhwh_clip_prompt)
+else
+    PROMPT_COMMAND="${PROMPT_COMMAND:+$PROMPT_COMMAND; }__yhwh_prompt; __yhwh_clip_prompt"
+fi
+HISTCONTROL="${HISTCONTROL:+$HISTCONTROL:}ignorespace"

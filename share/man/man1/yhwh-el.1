@@ -1,0 +1,29 @@
+.TH YHWH-EL 1
+.SH NAME
+yhwh-el \- YHWH Electron desktop workspace
+.SH SYNOPSIS
+.B yhwh-el
+.RI [ path ]
+.br
+.B yhwh-el
+.I command
+.RI [ arguments ]
+.SH DESCRIPTION
+Open the desktop workspace with a filesystem navigator, an editor, and an
+interactive shell. Paths are relative to the caller's working directory.
+Run
+.B yhwh-el --help
+for file operations and session commands.
+.SH ENVIRONMENT
+.TP
+.B YHWH_NODE
+Use an alternate Node.js executable.
+.TP
+.B YHWH_ELECTRON
+Use an alternate Electron executable.
+.TP
+.B YHWH_DATA_DIR
+Set the desktop profile directory.
+.SH SEE ALSO
+.BR yhwh (1),
+.BR yhwh-three (1)
