@@ -85,6 +85,7 @@ function changeInterfaceZoom(direction) {
     else document.documentElement.style.setProperty('--mobile-zoom', percent / 100);
   }
   zoomIndicator.textContent = `${percent}%`;
+  // Reopen above any dialog that appeared since the last zoom change.
   zoomIndicator.hidePopover?.();
   zoomIndicator.showPopover?.();
   clearTimeout(zoomIndicatorTimer);
