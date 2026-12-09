@@ -469,7 +469,7 @@ process.stdin.on('data', chunk => {
       assert.equal(await page.evaluate(() => window.YHWH.three.stats.frames), frames);
       await page.emulateMedia({ reducedMotion:'no-preference' });
       console.log('Effects diagnostics:', await page.evaluate(() => ({ ...window.YHWH.three.stats })));
-      await page.locator('#files > header > span').click();
+      await page.locator('#files > header').click();
       await page.waitForTimeout(110);
       await page.screenshot({ path: path.join(artifacts, '00-elastic-surface.png') });
       await page.waitForFunction(() => !window.YHWH.three.stats.running);
