@@ -371,6 +371,14 @@ body:not(.is-mobile) #file-list[data-view='icons'] .file-name { font-size: .8125
 .slash-results span { color: var(--muted); }
 .terminal-instance { height: 100%; min-width: 0; overflow: hidden; }
 .terminal-session { height: 100%; }
+.terminal-glass {
+  position: absolute; z-index: 2; inset: 0 var(--center-terminal-width, 0px) 0 0;
+  padding: 8px clamp(12px, 3vw, 40px); overflow: hidden; background: transparent;
+  font-size: clamp(28px, 4vw, 52px);
+}
+.terminal-glass-viewport { width: 100%; height: 100%; overflow: auto; scrollbar-width: none; cursor: text; }
+.terminal-glass-projection { width: max-content; }
+.terminal-glass-projection .xterm-screen { position: relative; }
 .file-viewer { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; padding: 12px; background: var(--bg); }
 .file-viewer:focus { outline-offset: -2px; }
 .file-viewer:fullscreen, .file-viewer.viewer-fullscreen { background: var(--bg); }

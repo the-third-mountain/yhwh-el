@@ -33,7 +33,8 @@ async function verify(interfaceName) {
     await page.evaluate(() => window.YHWH.run('focus-files'));
     const list = page.getByRole('listbox', { name: 'Directory contents' });
     const row = filename => list.getByRole('option').filter({ hasText: filename });
-    const shell = page.locator('#documents .workspace-command-surface[data-docked]').getByRole('textbox', { name: 'Big Shell' });
+    const shell = page.locator('#terminal-glass');
+    const shellInput = shell.locator('.xterm-helper-textarea:focus');
     const view = page.getByRole('combobox', { name: 'Files view' });
     await view.selectOption('icons');
     assert.equal(await list.locator('.file-thumbnail').count(), 0);
@@ -61,11 +62,12 @@ async function verify(interfaceName) {
     await page.locator('.image-stage img').waitFor();
     await list.press('Control+l');
     await shell.waitFor();
+    await shellInput.waitFor({ state: 'attached' });
     assert.equal(await page.evaluate(() => window.YHWH.active().file), null);
-    assert.equal(await shell.evaluate(input => document.activeElement === input), true);
     assert.equal(await list.isVisible(), true);
 
-    await shell.press('Escape');
+    await page.keyboard.press('Control+g');
+    await shell.waitFor({ state: 'hidden' });
     await row('note.txt').click();
     await page.locator('.workspace-file-preview').waitFor();
     await list.press('Enter');
@@ -85,7 +87,9 @@ async function verify(interfaceName) {
     await list.press('Control+l');
     await confirm.getByRole('button', { name: 'Clear', exact: true }).click();
     await shell.waitFor();
-    await shell.press('Escape');
+    await shellInput.waitFor({ state: 'attached' });
+    await page.keyboard.press('Control+g');
+    await shell.waitFor({ state: 'hidden' });
 
     const consumed = await page.evaluate(() => {
       const tabs = document.querySelector('#tabs');

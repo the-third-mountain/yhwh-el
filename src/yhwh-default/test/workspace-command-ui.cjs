@@ -54,7 +54,7 @@ sl() {
     assert.match(await device.evaluate(button => getComputedStyle(button).fontFamily), /monospace/);
     const run = name => page.evaluate(name => window.YHWH.run(name), name);
     const command = page.getByRole('combobox', { name: 'Workspace command' });
-    const bigShell = page.getByRole('textbox', { name: 'Big Shell' });
+    const glass = page.locator('#terminal-glass');
     const openPalette = async source => { await run('slash-commands'); await command.fill(source); };
     const output = page.getByRole('region', { name: 'Standard output' });
     const dock = page.locator('#documents .workspace-command-surface[data-docked]');
@@ -65,8 +65,9 @@ sl() {
     assert.match(await welcome.innerText(), welcomeText);
     await artwork.waitFor();
     await run('workspace-shell');
-    await bigShell.press('Escape');
-    await dock.waitFor({ state: 'hidden' });
+    await glass.waitFor();
+    await page.keyboard.press('Control+g');
+    await glass.waitFor({ state: 'hidden' });
     await welcome.waitFor({ state: 'hidden', timeout: 2000 });
     await artwork.waitFor();
 
@@ -249,14 +250,18 @@ sl() {
     const sh = rail.getByRole('button', { name: 'Open workspace shell', exact: true });
     assert.equal(await typeSize(sh), await typeSize(rail.locator('[data-command="toggle-files"]')));
     await sh.click();
+    await glass.waitFor();
+    assert.equal(await page.locator('#terminal-panel').isVisible(), false);
+    await sh.click();
+    await glass.waitFor({ state: 'hidden' });
+    await openPalette('');
     await dock.waitFor();
     assert.equal(await dock.locator('.workspace-command-prompt').isVisible(), false);
-    assert.equal(await bigShell.getAttribute('data-cursor'), 'block');
-    assert.equal(await bigShell.evaluate(element => getComputedStyle(element).getPropertyValue('caret-shape')), 'block');
-    assert.equal(await bigShell.getAttribute('placeholder'), null);
+    assert.equal(await command.getAttribute('data-cursor'), 'block');
+    assert.equal(await command.evaluate(element => getComputedStyle(element).getPropertyValue('caret-shape')), 'block');
+    assert.equal(await command.getAttribute('placeholder'), null);
     assert.equal(await dock.getByRole('button', { name: 'Close shell prompt' }).count(), 0);
-    assert.equal(await page.locator('#terminal-panel').isVisible(), false);
-    await bigShell.press('Escape');
+    await command.press('Escape');
 
     await rail.getByRole('button', { name: 'Manuals' }).click();
     const manualDialog = page.getByRole('dialog', { name: 'Manuals' });
@@ -583,7 +588,7 @@ sl() {
     await dropdown.waitFor({ state: 'hidden' });
     assert.equal(await page.evaluate(() => window.YHWH.active().file.name), 'command-fixture.txt');
     await sh.click();
-    await bigShell.waitFor();
+    await glass.waitFor();
     assert.equal(await page.evaluate(() => window.YHWH.active().file.name), 'command-fixture.txt');
     console.log(`✓ ${interfaceName}: app actions, c completion and shell cwd, paging, /find defaults, @ places, aliases, and streaming output`);
   } finally {

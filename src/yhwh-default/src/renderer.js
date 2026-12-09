@@ -4,6 +4,7 @@ const ui = interfaceText(interfaceCopy);
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { loadTerminalImages } from './terminal-images.js';
+import { createTerminalGlass } from './terminal-glass.js';
 import { cursorCharLeft, cursorCharRight, cursorLineDown, cursorLineUp } from '@codemirror/commands';
 import '@xterm/xterm/css/xterm.css';
 import { createEditor, loadEditorLanguage, setLanguage, setEditorMode, formatText, renderDictionary, renderMarkdown, applyDocumentStyle, highlightMarkdownBlocks, sectionTarget } from './editor.js';
@@ -74,6 +75,8 @@ import { mountWindowControls } from './window-controls.js';
 const bridge = window.yhwh;
 const stripePaymentLinkPattern = /^https:\/\/buy\.stripe\.com\//;
 const $ = selector => document.querySelector(selector);
+const glassElement = $('#terminal-glass');
+const terminalGlass = glassElement && createTerminalGlass(glassElement, () => focusTerminal());
 const zoomIndicator = $('#interface-zoom');
 let interfaceZoom = Math.round((bridge.getInterfaceZoom?.() ?? 1) * 100);
 let zoomIndicatorTimer;
@@ -203,7 +206,7 @@ function paneLayout(tab) {
 }
 
 function defaultTerminalHeight(tab, layout = paneLayout(tab)) {
-  if (layout === tab && !tab.file && !tab.initialView && tab.focusView === 'document'
+  if (layout === tab && !tab.terminalGlass && !tab.file && !tab.initialView && tab.focusView === 'document'
       && !layout.documentExpanded && !layout.filesExpanded && ($('#terminal-panel').dataset.area || 'bottom') === 'bottom') {
     layout.terminalExpanded = true;
   }
@@ -225,6 +228,7 @@ function promote(path, name) {
   path.unshift(name);
 }
 const visible = element => element?.getClientRects().length > 0;
+const terminalVisible = () => visible($('#terminal-panel')) || visible(glassElement);
 function panePath(tab, target) {
   if (!tab) return [];
   const view = tab.focusView;
@@ -236,6 +240,7 @@ function panePath(tab, target) {
       : view },
     { name: 'files', root: $('#files'), context: 'files' },
     { name: 'terminal', root: $('#terminal-panel'), context: 'terminal' },
+    { name: 'terminal', root: glassElement, context: 'terminal' },
   ].filter(pane => visible(pane.root));
   const origin = target && panes.find(pane => pane.root.contains(target));
   return [...new Set([origin, ...tab.focusPath.map(name => panes.find(pane => pane.name === name)), ...panes].filter(Boolean))];
@@ -419,6 +424,7 @@ function createTerminal(tab, id, container = tab.terminalElement, runtime) {
       if (runtime && !['\x1b[I', '\x1b[O', '\f'].includes(data)) session.atPromptStart = data === '\r';
       bridge.terminal('write', { id, data });
     });
+    terminal.onResize(() => syncTerminalSize(session));
   }
   if (!runtime) {
     tab.terminals.push(session);
@@ -463,6 +469,54 @@ async function startTerminal(tab) {
 function paneSession(tab) {
   return tab.terminalMode === 'eternal' ? tab.eternalSession : tab.terminals[0];
 }
+function supportsTerminalGlass() {
+  return terminalGlass && boot && ['default', 'three', 'sinammon'].includes(boot.interface)
+    && !boot.nativeTerminal && boot.capabilities?.terminal !== false;
+}
+function renderTerminalGlass(tab) {
+  if (!supportsTerminalGlass()) return;
+  const panel = $('#terminal-panel'), layout = paneLayout(tab);
+  const enabled = Boolean(tab.terminalGlass && externalTab === null && !['files', 'terminal'].includes(layout.expanded));
+  const dockVisible = visible(panel);
+  terminalGlass.render(paneSession(tab), { enabled, dockVisible, fontSize: terminalFontSize(tab.config),
+    centerWidth: enabled && dockVisible && panel.dataset.area === 'center' ? panel.offsetWidth : 0 });
+  glassElement.setAttribute('aria-label', `Big Shell · ${tab.terminalMode === 'eternal' ? '/dev/llm' : '/dev/tty'}`);
+  for (const button of document.querySelectorAll(':is(.ribbon, .desktop-shell-tools) [data-command="workspace-shell"]')) {
+    button.setAttribute('aria-pressed', String(enabled));
+  }
+}
+async function openTerminalGlass(input) {
+  const tab = active();
+  if (!tab || !supportsTerminalGlass() || externalTab !== null || document.querySelector('dialog[open]')) return;
+  const layout = paneLayout(tab);
+  if (['files', 'terminal'].includes(layout.expanded)) layout.expanded = '';
+  emit('terminal-glass', tab);
+  tab.terminalGlass = true;
+  if (tab.focusView === 'document') tab.document.setAttribute('data-welcome-dismissed', '');
+  update();
+  try {
+    if (tab.terminalMode === 'terminal' && !tab.terminals.length) await newTerminal(tab);
+    else if (tab.terminalMode === 'eternal' && !tab.eternalSession) await openEternal(tab);
+  } catch (error) {
+    tab.terminalGlass = false;
+    if (tab === active()) update();
+    throw error;
+  }
+  if (tab !== active() || !tab.terminalGlass) return;
+  fitTerminal();
+  const session = paneSession(tab);
+  if (input && session && !session.exited) session.terminal?.input(input);
+  if (!session && tab.eternalError) notice(tab.eternalError);
+  focusTerminal(tab);
+}
+function toggleTerminalGlass() {
+  const tab = active();
+  if (!tab?.terminalGlass) return openTerminalGlass();
+  tab.terminalGlass = false;
+  fitTerminal();
+  if (visible($('#terminal-panel'))) focusTerminal(tab);
+  else focusCurrent(tab);
+}
 function renderTerminalPane(tab) {
   if (boot.interface === 'mobile') {
     $('#terminal-panel').setAttribute('aria-label', 'sh');
@@ -491,6 +545,7 @@ function renderTerminalPane(tab) {
   const cwd = mode === 'eternal' ? tab.eternalSession?.cwd || tab.cwd : tab.cwd;
   $('#terminal-cwd').textContent = promptPath(cwd, tab);
   $('#terminal-cwd').title = cwd;
+  renderTerminalGlass(tab);
 }
 function setTerminalMode(mode, tab = active()) {
   tab.terminalMode = mode;
@@ -560,7 +615,7 @@ async function showEternal(prompt) {
 function focusTerminal(tab = active()) {
   const revision = tab.focusRevision;
   requestAnimationFrame(() => {
-    if (active() !== tab || tab.focusRevision !== revision || !visible($('#terminal-panel')) || document.querySelector('dialog[open]')) return;
+    if (active() !== tab || tab.focusRevision !== revision || !terminalVisible() || document.querySelector('dialog[open]')) return;
     if (boot.interface === 'mobile') {
       tab.terminalElement.querySelector('input')?.focus({ preventScroll: true });
       return;
@@ -601,6 +656,7 @@ async function closeTerminal(id = active()?.terminalId, exited = false) {
   session.terminal?.dispose(); session.element.remove(); tab.terminals.splice(index, 1);
   tab.terminalId = null; tab.terminal = null; tab.fit = null;
   if (tab.terminalMode !== 'terminal') return;
+  tab.terminalGlass = false;
   const layout = paneLayout(tab);
   layout.showTerminal = layout.terminalExpanded = false;
   if (active() === tab) { update(); if (restore) restoreFocus(tab); }
@@ -635,6 +691,7 @@ function activate(id) {
   const previous = active();
   if (previous && previous !== tab) {
     $('#initial-dialog[open]')?.close();
+    previous.terminalGlass = false;
     previous.filesScroll = $('#file-list').scrollTop;
     previous.clickedDirectory = null;
     if (document.activeElement === $('#file-title')) $('#file-title').blur();
@@ -977,6 +1034,7 @@ function focusCurrent(tab = active()) {
 function focusView(view, restore = false) {
   const tab = active();
   desktopAction('home');
+  if (tab.focusView !== view) tab.terminalGlass = false;
   tab.focusView = view; update();
   if (view === 'inbox') renderInbox();
   emit('view', tab);
@@ -1231,13 +1289,13 @@ function update() {
   const terminalPanel = $('#terminal-panel');
   const terminalWasHidden = terminalPanel.hidden;
   terminalPanel.hidden = !layout.showTerminal;
+  const workspace = $('#workspace');
+  workspace.dataset.expanded = layout.expanded;
   renderTerminalPane(tab);
   if (terminalWasHidden && !terminalPanel.hidden) progressWalk('shell');
   if (terminalWasHidden && !terminalPanel.hidden) requestAnimationFrame(() => {
     if (active() === tab && !terminalPanel.hidden) fitTerminal();
   });
-  const workspace = $('#workspace');
-  workspace.dataset.expanded = layout.expanded;
   workspace.toggleAttribute('data-compact-files', Boolean(layout.compactFiles));
   if (boot.nativeTerminal && terminalPanel.hidden && !terminalWasHidden) syncNativeTerminal();
   for (const item of tabs) {
@@ -1321,8 +1379,9 @@ function applyConfig(config) {
   else style.removeProperty('--editor-font');
   for (const tab of tabs) {
     const fontSize = terminalFontSize(tab.config);
-    for (const session of tab.terminals) if (session.terminal) session.terminal.options.fontSize = fontSize;
-    if (tab.eternalSession?.terminal) tab.eternalSession.terminal.options.fontSize = fontSize;
+    for (const session of [...tab.terminals, tab.eternalSession]) {
+      if (session?.terminal && !terminalGlass?.owns(session)) session.terminal.options.fontSize = fontSize;
+    }
   }
   const samuel = inSamuelMode();
   const level = levelAt(currentEnergy(config), samuel);
@@ -1393,9 +1452,16 @@ function syncNativeTerminal() {
   call('terminal:layout', ...argumentsForLayout).catch(error => notice(error.message));
 }
 
+function syncTerminalSize(session) {
+  const { cols, rows } = session.terminal, size = `${cols}x${rows}`;
+  if (session.exited || session.shellSize === size) return;
+  bridge.terminal('resize', { id: session.id, cols, rows });
+  session.shellSize = size;
+}
 function fitTerminal() {
-  const tab = active(); if (!tab || $('#terminal-panel').hidden) return;
+  const tab = active(); if (!tab) return;
   if (boot.nativeTerminal) {
+    if ($('#terminal-panel').hidden) return;
     if (tab.terminalMode === 'terminal' && !tab.terminals.length && !tab.startingTerminal && visible($('#terminal-panel'))) {
       const revision = tab.focusRevision, layout = paneLayout(tab);
       newTerminal(tab).then(() => {
@@ -1409,6 +1475,7 @@ function fitTerminal() {
     syncNativeTerminal();
     return;
   }
+  renderTerminalGlass(tab);
   const session = paneSession(tab); if (!session) return;
   // A panel can be hidden by an ancestor (for example expanded Files). Fitting
   // that zero-size box sends a 2x1 resize to the running shell.
@@ -1416,10 +1483,7 @@ function fitTerminal() {
   if (box.width < 40 || box.height < 30) return;
   try {
     session.fit.fit();
-    const { cols, rows } = session.terminal, size = `${cols}x${rows}`;
-    if (!session.exited && session.shellSize !== size) {
-      bridge.terminal('resize', { id: session.id, cols, rows }); session.shellSize = size;
-    }
+    syncTerminalSize(session);
   } catch {}
 }
 async function refresh(tab = active()) {
@@ -1578,7 +1642,7 @@ async function mayReplace(tab) {
   if (choice === 0) { await save(tab); return true; }
   return choice === 1;
 }
-function clearDocument(tab) { tab.initialView = null; tab.filePresentation = undefined; tab.customTitle = null; tab.welcomeLevel = undefined; clearTimeout(tab.autosaveTimer); tab.viewer?.dispose(); tab.viewer = null; tab.editor?.destroy(); tab.editor = null; tab.document.innerHTML = ''; }
+function clearDocument(tab) { tab.terminalGlass = false; tab.initialView = null; tab.filePresentation = undefined; tab.customTitle = null; tab.welcomeLevel = undefined; clearTimeout(tab.autosaveTimer); tab.viewer?.dispose(); tab.viewer = null; tab.editor?.destroy(); tab.editor = null; tab.document.innerHTML = ''; }
 function resetWorkspaceDocument(tab) {
   clearDocument(tab);
   tab.file = null;
@@ -1912,7 +1976,7 @@ function shellDirectoryHelp() {
   ];
   const mobile = boot.interface === 'mobile';
   const note = mobile ? 'sh runs pipes, commands, and scripts in the folders you can access in Files.'
-    : 'sh and /dev/tty share the same shell.';
+    : 'sh shows the selected terminal. Press Ctrl+G to toggle the large view.';
   const dialog = modal('Shell directories', `<dl class="shell-directory-help">${directories.map(([symbol, label, directory]) =>
     `<dt><code>${symbol}</code> ${escape(label)}</dt><dd><code>${escape(pathSpelling(directory, tab))}</code></dd>`).join('')}</dl>
     <p>${escape(note)}</p><button type="button" data-open-shell>Open shell</button>`);
@@ -2631,7 +2695,7 @@ function recentShortcuts() {
 }
 function slashCommands({ fromPrompt = false, composer } = {}) {
   const tab = active();
-  const session = paneLayout(tab).showTerminal && tab.terminalMode === 'eternal' && !tab.eternalSession?.exited ? tab.eternalSession : null;
+  const session = terminalVisible() && tab.terminalMode === 'eternal' && !tab.eternalSession?.exited ? tab.eternalSession : null;
   const runtime = session?.runtime || eternalConfig(tab);
   const directory = session?.runtime.directory;
   const forward = session ? (text, submit = false) => {
@@ -3132,6 +3196,8 @@ function pluginAPI() {
   return { words, notice, editWords, addCommand, addPanel, movePanel, addFocusView, showFocusView, openFile, navigate, showFilesAt, showEternal, addName: options => names.add(options), address, currentLevel, getFocus: () => ({ id: active().id, cwd: active().cwd, file: active().file?.path }), getEditor: () => active()?.editor,
     interface: boot.interface, workspaceCommandStreams: boot.workspaceCommandStreams, workspaceCommandDirectory: boot.workspaceCommandDirectory, pageItem,
     mountWorkspaceCommandScreen: boot.workspaceCommandScreen ? mountWorkspaceCommandScreen : null,
+    openTerminalGlass: supportsTerminalGlass() ? openTerminalGlass : undefined,
+    terminalGlassVisible: () => visible(glassElement),
     workspaceClearMode, clearWorkspaceView, ensureTerminal: newTerminal,
     createCitation: verseUI.createCitation, showVerse: verseUI.browse,
     on(name, callback) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(callback); return () => listeners.get(name).delete(callback); },
@@ -3280,7 +3346,9 @@ const definitions = [
   }],
   ['toggle-files', ui("toggle-file-manager"), '', toggleFiles],
   ['cycle-files', 'Cycle Files pane', 'Ctrl+Shift+E / Ctrl+F', () => moveSplit({ panel: 'files', step: 1, cycle: true })],
-  ['workspace-shell', 'Open workspace shell', '', () => run(boot.interface === 'mobile' ? 'initial' : 'slash-commands')],
+  ['workspace-shell', 'Toggle Big Shell', 'Ctrl+G', () => supportsTerminalGlass()
+    ? externalTab === null ? toggleTerminalGlass() : run('slash-commands')
+    : run(boot.interface === 'mobile' ? 'initial' : 'slash-commands')],
   ['expand-files', ui("expand-file-manager"), '', () => {
     const layout = paneLayout(active());
     layout.filesExpanded = !layout.filesExpanded; layout.documentExpanded = false; layout.showFiles = true;
@@ -3352,7 +3420,7 @@ const definitions = [
   }],
   ['clear-terminal', 'Clear terminal', '', () => {
     const tab = active(), session = paneSession(tab);
-    if (visible($('#terminal-panel')) && session && !session.exited) {
+    if (terminalVisible() && session && !session.exited) {
       if (tab.terminalMode !== 'eternal') session.terminal?.clear();
       bridge.terminal('write', { id: session.id, data: '\x0c' });
     }
@@ -4332,7 +4400,7 @@ document.addEventListener('pointerdown', rememberPane, true);
 
 function ownsNativeKey(event) {
   const target = event.target;
-  if (target.closest('#terminals, #eternal-sessions')) return true;
+  if (target.closest('#terminals, #eternal-sessions, #terminal-glass')) return true;
   if (target.closest('input, textarea, select, [contenteditable="true"]'))
     return !/^F\d+$/.test(event.key);
   if (['Enter', ' '].includes(event.key) && target.closest('button, summary, a[href], [role="button"]')) return true;
@@ -4364,6 +4432,16 @@ function rememberShortcut(event, context, action, fallback, when = '') {
   const combo = fromEvent(event);
   if (combo) shortcutHistory.push({ combo, context, action, when, label: commands.get(action)?.name || action || fallback, time: Date.now() });
 }
+
+window.addEventListener('keydown', event => {
+  if (fromEvent(event) !== 'ctrl/g' || !supportsTerminalGlass() || externalTab !== null || keysBlocked(event)) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if (!event.repeat) {
+    rememberShortcut(event, focusedPane(active(), event.target)?.context || '', 'workspace-shell');
+    run('workspace-shell');
+  }
+}, true);
 
 window.addEventListener('keydown', event => {
   const modifier = event.ctrlKey || (event.metaKey && boot?.platform === 'darwin');
@@ -4398,7 +4476,7 @@ document.addEventListener('keydown', event => {
   else if (mobileShell && !isTabCommand(binding?.command) && !['focus-next', 'focus-previous', 'toggle-screen-recording'].includes(binding?.command)) return;
   if (binding?.kind === 'disabled') return;
   const field = event.target.closest('input, textarea, select');
-  const nativeEternal = event.target.closest('#eternal-sessions');
+  const nativeEternal = event.target.closest('#eternal-sessions') || (tab.terminalMode === 'eternal' && event.target.closest('#terminal-glass'));
   const composer = event.target.matches('#yhwh-chat-form textarea:not([readonly]):not(:disabled)') ? event.target : null;
   const promptStart = nativeEternal ? tab.eternalSession?.atPromptStart : composer?.value === '';
   const custom = customBinding(binding, tab.config);
@@ -4510,7 +4588,9 @@ function resizer(selector, panel, position) {
 }
 resizer('.sidebar-resize', 'files', event => event.clientX);
 resizer('.terminal-resize', 'terminal', event => -event.clientY);
-new ResizeObserver(() => fitTerminal()).observe($('#terminal-panel'));
+const terminalResize = new ResizeObserver(fitTerminal);
+terminalResize.observe($('#terminal-panel'));
+terminalResize.observe($('#reading-stack'));
 for (const [selector, id] of [['#files > header', 'files'], ['#terminal-panel > header', 'terminal'], ['#document > header', 'document']]) draggable($(selector), id);
 for (const [selector, area] of [['#navigation-area', 'left'], ['#right-panels', 'right'], ['#center-panels', 'center'], ['#terminal-panel', 'bottom']]) {
   const element = $(selector);
@@ -4520,6 +4600,10 @@ for (const [selector, area] of [['#navigation-area', 'left'], ['#right-panels', 
 
 (async () => {
   boot = await call('bootstrap'); words = boot.words;
+  if (supportsTerminalGlass()) for (const button of document.querySelectorAll(':is(.ribbon, .desktop-shell-tools) [data-command="workspace-shell"]')) {
+    button.title = 'Toggle Big Shell (Ctrl+G)';
+    button.setAttribute('aria-keyshortcuts', 'Control+G');
+  }
   if (boot.interface !== 'mobile') fileRail = installFileRail({ addCommand, active,
     selection: tab => moveRoots(selectedPaths(tab)), copy: copyToDirectory, move: moveToDirectory,
     trash: trashFiles, choose, displayPath, notice,

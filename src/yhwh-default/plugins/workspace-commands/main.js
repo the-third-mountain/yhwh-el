@@ -388,8 +388,10 @@ export default function installWorkspaceCommands(app) {
     if (desktop) host().workspaceShellInput = source => open(source, true);
     command = { id: 'slash-commands', name: 'Shell prompt', run: open };
     app.addCommand(command);
-    workspaceShell = { id: 'workspace-shell', name: 'Open workspace shell', run: () => openWorkspaceShell() };
-    app.addCommand(workspaceShell);
+    if (!app.openTerminalGlass) {
+      workspaceShell = { id: 'workspace-shell', name: 'Open workspace shell', run: () => openWorkspaceShell() };
+      app.addCommand(workspaceShell);
+    }
     const badge = document.querySelector('.eternal-actions [data-command="slash-commands"] kbd');
     if (badge?.textContent === '/') badge.textContent = 'Ctrl+/';
   }
@@ -994,9 +996,11 @@ export default function installWorkspaceCommands(app) {
     if (document.querySelector('dialog[open]')) return;
     hideLinks();
     tab = current;
-    promptAgent = document.activeElement?.closest('#eternal-sessions') ? currentAgent() : undefined;
+    const agent = currentAgent();
+    promptAgent = agent?.element?.contains(document.activeElement) ? agent : undefined;
     locationPromise = undefined;
-    const docked = (live || !tab.file) && !tab.initialView && tab.focusView === 'document' && tab.document.getClientRects().length > 0;
+    const docked = !app.terminalGlassVisible?.() && (live || !tab.file) && !tab.initialView
+      && tab.focusView === 'document' && tab.document.getClientRects().length > 0;
     surface.toggleAttribute('data-docked', docked);
     surface.toggleAttribute('data-live', live);
     dialog.toggleAttribute('data-live', live);
@@ -1276,7 +1280,9 @@ export default function installWorkspaceCommands(app) {
     if (!await clear?.(current)) return;
     clearOutput(current);
     if (tab === current) closeSurface({ restore: false });
-    if (host()?.active() === current) open('', desktop);
+    if (host()?.active() !== current) return;
+    if (app.openTerminalGlass) await app.openTerminalGlass();
+    else open('', desktop);
   }
 
   function liveKeys(event) {
@@ -1331,7 +1337,7 @@ export default function installWorkspaceCommands(app) {
       return;
     }
     if (!event.isComposing && event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey
-        && event.key.toLowerCase() === 'l' && !event.target.closest?.('#terminals, #eternal-sessions')
+        && event.key.toLowerCase() === 'l' && !event.target.closest?.('#terminals, #eternal-sessions, #terminal-glass')
         && (event.target === input || !event.target.closest?.('input, textarea, select, [contenteditable="true"]'))
         && !document.querySelector('dialog[open]:not(#workspace-commands), :popover-open, .highlight-mode-selected')) {
       const current = host()?.active(), files = document.querySelector('#files');
@@ -1476,12 +1482,13 @@ export default function installWorkspaceCommands(app) {
       host().run('move-down');
       return;
     }
-    const agentPrompt = event.key === '/' && target.closest?.('#eternal-sessions') && currentAgent();
+    const agentPrompt = event.key === '/' && currentAgent()?.element?.contains(target);
     if (!agentPrompt && !welcome) return;
     if (event.key === ' ' && target.closest?.('button, a, summary, [role="button"]')) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    open(event.key, desktop && !agentPrompt);
+    if (desktop && !agentPrompt && app.openTerminalGlass) app.openTerminalGlass(event.key).catch(error => app.notice(error.message));
+    else open(event.key, desktop && !agentPrompt);
   }
 
   input.addEventListener('input', refresh);
@@ -1495,6 +1502,7 @@ export default function installWorkspaceCommands(app) {
   const clearLiveNames = () => liveNames.delete(host()?.active());
   window.addEventListener('yhwh:bin-change', clearLiveNames);
   const stops = [window.yhwh.on('terminal', receive), app.on('change', () => queueMicrotask(updateLinks)),
+    app.on('terminal-glass', current => { if (tab === current) closeSurface({ restore: false }); }),
     ...['tab', 'focus', 'open', 'view', 'close'].map(name => app.on(name, () => {
       hideLinks();
       if (tab && (tab !== host()?.active() || !visible())) closeSurface({ restore: false });
@@ -1533,7 +1541,7 @@ export default function installWorkspaceCommands(app) {
     }
     hideLinks();
     for (const stop of stops) stop();
-    if (host()?.commands.get('workspace-shell') === workspaceShell) {
+    if (workspaceShell && host()?.commands.get('workspace-shell') === workspaceShell) {
       if (originalWorkspaceShell) host().commands.set('workspace-shell', originalWorkspaceShell);
       else host().commands.delete('workspace-shell');
     }
