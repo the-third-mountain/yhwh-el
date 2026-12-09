@@ -541,6 +541,13 @@ body:not(.is-mobile) #file-list[data-view='icons'] .file-name { font-size: .8125
 .palette-keys { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: .5rem 1rem; padding-block: .7rem; background: var(--panel); border-top: 1px solid var(--line); color: var(--muted); font-size: .8125rem; }
 #toast { position: fixed; right: 25px; bottom: 42px; max-width: 480px; padding: 12px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; font-size: .9375rem; opacity: 0; pointer-events: none; transition: opacity .15s; z-index: 99; box-shadow: 0 8px 30px #0005; white-space: pre-wrap; }
 #toast.visible { opacity: 1; }
+#interface-zoom {
+  position: fixed; inset: calc(3.75rem + env(safe-area-inset-top, 0px)) max(.75rem, env(safe-area-inset-right, 0px)) auto auto;
+  z-index: 99; margin: 0; padding: .45rem .75rem; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--panel); color: var(--text); box-shadow: 0 3px 12px #0005;
+  font-size: .875rem; font-weight: 600; font-variant-numeric: tabular-nums; pointer-events: none;
+}
+#interface-zoom:empty { display: none; }
 .setup-step { padding: 15px 0; border-bottom: 1px solid var(--line); }
 .setup-step h3 { font-size: 1rem; margin: 0; }
 .setup-step p { font-size: .9375rem; margin: 6px 0; }

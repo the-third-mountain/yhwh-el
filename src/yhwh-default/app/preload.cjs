@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('yhwh', {
     ipcRenderer.on('window:maximized', listener);
     return () => ipcRenderer.removeListener('window:maximized', listener);
   },
+  getInterfaceZoom: () => webFrame.getZoomFactor(),
   setInterfaceZoom(factor) {
     if (typeof factor === 'number' && factor >= 0.5 && factor <= 2) webFrame.setZoomFactor(factor);
   },

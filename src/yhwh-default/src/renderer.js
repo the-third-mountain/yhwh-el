@@ -72,18 +72,28 @@ import './file-tools.css';
 import { mountWindowControls } from './window-controls.js';
 
 const bridge = window.yhwh;
-const interfaceZoomLevels = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 const stripePaymentLinkPattern = /^https:\/\/buy\.stripe\.com\//;
-let interfaceZoomIndex = interfaceZoomLevels.indexOf(1);
-registerWheelZoom(window, direction => {
-  const next = Math.max(0, Math.min(interfaceZoomLevels.length - 1, interfaceZoomIndex + direction));
-  if (next === interfaceZoomIndex) return;
-  interfaceZoomIndex = next;
-  const factor = interfaceZoomLevels[next];
-  if (bridge.setInterfaceZoom) bridge.setInterfaceZoom(factor);
-  else document.documentElement.style.setProperty('--mobile-zoom', factor);
-});
 const $ = selector => document.querySelector(selector);
+const zoomIndicator = $('#interface-zoom');
+let interfaceZoom = Math.round((bridge.getInterfaceZoom?.() ?? 1) * 100);
+let zoomIndicatorTimer;
+function changeInterfaceZoom(direction) {
+  const percent = direction === 0 ? 100 : Math.max(50, Math.min(200, interfaceZoom + 10 * direction));
+  if (percent !== interfaceZoom) {
+    interfaceZoom = percent;
+    if (bridge.setInterfaceZoom) bridge.setInterfaceZoom(percent / 100);
+    else document.documentElement.style.setProperty('--mobile-zoom', percent / 100);
+  }
+  zoomIndicator.textContent = `${percent}%`;
+  zoomIndicator.hidePopover?.();
+  zoomIndicator.showPopover?.();
+  clearTimeout(zoomIndicatorTimer);
+  zoomIndicatorTimer = setTimeout(() => {
+    zoomIndicator.hidePopover?.();
+    zoomIndicator.textContent = '';
+  }, 1500);
+}
+registerWheelZoom(window, changeInterfaceZoom);
 const languagePicker = $('#language-picker');
 languagePicker.add(new Option('Plain Text', 'plain'));
 for (const item of [...languages].sort((a, b) => a.name.localeCompare(b.name))) {
@@ -1351,7 +1361,8 @@ let nativeTerminalLayout = '';
 function syncNativeTerminal() {
   const tab = active();
   const session = tab && paneSession(tab);
-  const box = session && !session.exited && !document.querySelector('dialog[open], :popover-open') && session.element.getBoundingClientRect();
+  const box = session && !session.exited && !document.querySelector('dialog[open], :popover-open:not(#interface-zoom)')
+    && session.element.getBoundingClientRect();
   const bounds = box && box.width >= 40 && box.height >= 30 && box.x >= 0 && box.y >= 0
     ? { x: box.x, y: box.y, width: box.width, height: box.height, viewportWidth: innerWidth, viewportHeight: innerHeight } : null;
   const argumentsForLayout = bounds ? [session.id, bounds, session.nativeFocus || 0] : [];
@@ -4331,6 +4342,16 @@ function rememberShortcut(event, context, action, fallback, when = '') {
   const combo = fromEvent(event);
   if (combo) shortcutHistory.push({ combo, context, action, when, label: commands.get(action)?.name || action || fallback, time: Date.now() });
 }
+
+window.addEventListener('keydown', event => {
+  const modifier = event.ctrlKey || (event.metaKey && boot?.platform === 'darwin');
+  if (!modifier || event.altKey || event.isComposing || event.defaultPrevented) return;
+  const direction = { '+': 1, '=': 1, '-': -1, '0': 0 }[event.key];
+  if (direction === undefined) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  changeInterfaceZoom(direction);
+}, true);
 
 // User bindings and workspace navigation are resolved against the actual
 // target. A focused viewer gets its playback keys before workspace defaults.
