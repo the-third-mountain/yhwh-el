@@ -21,8 +21,9 @@ The reload returns to the active file on disk or its directory.
 
 | Operation | Default shortcuts |
 | --- | --- |
-| Show/hide files | Ctrl+Shift+E |
-| Expand/restore files in the focus area | Ctrl+D |
+| Cycle Files through hidden, left pane, and maximized | Ctrl+Shift+E or Ctrl+F |
+| Step Files wider or narrower | Ctrl+Shift or Alt+Shift with Right / Left |
+| Step terminal taller or shorter | Ctrl+Shift or Alt+Shift with Up / Down |
 | Show/hide terminal | Ctrl+B, Ctrl+backtick, Ctrl+Shift+backtick, Ctrl+Alt+Shift+T |
 | Show/hide maximized terminal | Ctrl+Shift+B |
 | Expand focus area / restore previous pane layout | Ctrl+Shift+F |

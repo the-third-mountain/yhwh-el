@@ -43,7 +43,7 @@ const path = require('node:path');
     assert.deepEqual((await hotkeysRow.locator('[data-edit-key]').evaluateAll(keys => keys.map(key => key.dataset.editKey))).sort(),
       ['alt/shift/slash', 'ctrl/alt/shift/k', 'ctrl/shift/slash', 'f1', 'f12']);
     await hotkeysSearch.fill('Ctrl + Shift + E');
-    assert.match(await page.locator('.key-results').textContent(), /Toggle file manager/i);
+    assert.match(await page.locator('.key-results').textContent(), /Cycle Files pane/i);
     await page.keyboard.press('Escape');
     const commandsButton = page.locator('.tab-strip').getByRole('button', { name: '/lib', exact: true });
     assert.match(await commandsButton.locator('kbd').textContent(), /Ctrl\+(Shift\+)?P/);
@@ -108,8 +108,14 @@ const path = require('node:path');
     const originalTerminal = await page.evaluate(() => window.YHWH.active().terminalId);
     const terminal = page.locator('#terminal-panel'), files = page.locator('#files'), focusArea = page.locator('#reading-stack');
     await page.keyboard.press('Control+Shift+e');
+    await page.waitForFunction(() => window.YHWH.active().expanded === 'files');
+    await terminal.waitFor({ state: 'hidden' });
+    await page.keyboard.press('Control+f');
     await files.waitFor({ state: 'hidden' });
     assert.equal(await terminal.isVisible(), true);
+    assert.equal(await focusArea.isVisible(), true);
+    await page.keyboard.press('Control+Shift+b');
+    await page.waitForFunction(() => window.YHWH.active().expanded === 'terminal');
     assert.equal(await focusArea.isVisible(), false);
     await page.keyboard.press('Control+Shift+f');
     await terminal.waitFor({ state: 'hidden' });
@@ -125,21 +131,30 @@ const path = require('node:path');
     await terminal.waitFor({ state: 'hidden' });
     assert.equal(await files.isVisible(), true);
     assert.equal(await focusArea.isVisible(), true);
+    await run('expand-files');
+    await run('toggle-files');
+    await files.waitFor({ state: 'hidden' });
+    await page.keyboard.press('Control+f');
+    await files.waitFor();
+    assert.equal(await focusArea.isVisible(), true);
     // Both terminal shortcuts and the size cycle reuse the running shell.
     await page.keyboard.press('Control+Shift+Backquote');
     await page.waitForFunction(() => document.activeElement === window.YHWH.active().terminal.textarea);
     assert.equal(await page.evaluate(() => window.YHWH.active().expanded), 'terminal');
     await run('expand-terminal');
     const initialHeight = (await terminal.boundingBox()).height;
+    await page.keyboard.type('abcd');
+    await page.keyboard.press('Control+a');
     await page.evaluate(() => {
       window.testTerminalKeys = [];
       window.YHWH.active().terminal.onData(data => window.testTerminalKeys.push(data));
     });
-    for (const key of ['Control+ArrowLeft', 'Alt+ArrowUp', 'Control+Shift+ArrowUp', 'Alt+Shift+ArrowDown']) {
+    for (const key of ['Control+ArrowLeft', 'Alt+ArrowUp', 'Control+d', 'Control+Shift+ArrowUp', 'Alt+Shift+ArrowDown']) {
       await page.keyboard.press(key);
     }
-    assert.deepEqual(await page.evaluate(() => window.testTerminalKeys), ['\x1b[1;5D', '\x1b[1;3A', '\x1b[1;6A', '\x1b[1;4B']);
+    assert.deepEqual(await page.evaluate(() => window.testTerminalKeys), ['\x1b[1;5D', '\x1b[1;3A', '\x04']);
     assert.equal((await terminal.boundingBox()).height, initialHeight);
+    await page.keyboard.press('Control+e'); await page.keyboard.press('Control+u');
     await page.keyboard.press('Alt+Shift+k');
     assert.ok((await terminal.boundingBox()).height > initialHeight);
     assert.equal(await page.evaluate(() => document.activeElement === window.YHWH.active().terminal.textarea), true);
@@ -267,7 +282,7 @@ const path = require('node:path');
     assert.deepEqual((await secondTabBinding.locator('[data-edit-key]').evaluateAll(keys => keys.map(key => key.dataset.editKey))).sort(),
       ['alt/2', 'ctrl/2', 'f8', 'f9']);
     const remappedTab = await page.evaluate(() => window.YHWH.tabs[1].id);
-    await page.locator('[data-close]').click();
+    await page.locator('#dialog [data-close]').click();
     for (const key of ['F9', 'F8']) {
       await page.keyboard.press('Alt+1');
       assert.notEqual(await page.evaluate(() => window.YHWH.active().id), remappedTab);
@@ -281,7 +296,7 @@ const path = require('node:path');
     await page.locator('[data-recent-list]').getByRole('button', { name: /F8.*Switch to tab 2/ }).click();
     assert.equal(await page.locator('[data-capture]').inputValue(), 'F8');
     assert.equal(await page.locator('[data-action]').inputValue(), 'tab-2');
-    await page.locator('[data-close]').click();
+    await page.locator('#dialog [data-close]').click();
     await page.locator(`#tabs [data-tab="${current}"]`).click();
 
     await page.keyboard.press('Control+Alt+Shift+k');
@@ -297,12 +312,12 @@ const path = require('node:path');
     await page.locator('[data-query]').fill('cd alt/ctrl'); await page.locator('[data-shell]').click();
     await page.waitForFunction(() => document.querySelector('[data-namespace]').textContent === '/ctrl/alt');
     assert.match(await page.locator('[data-output]').textContent(), /ctrl\/alt\/shift\/k/);
-    await page.locator('[data-close]').click();
+    await page.locator('#dialog [data-close]').click();
     await page.keyboard.press('Control+Alt+u');
     await page.waitForFunction(() => document.querySelector('#dialog[open] h2')?.textContent === 'Key command · ctrl/alt/u'
       && document.querySelector('.key-output')?.textContent.trim() === 'ctrl/alt/u');
     assert.match(await fs.readFile(outputFile, 'utf8'), /^cwd\t/m);
-    await page.locator('[data-close]').click();
+    await page.locator('#dialog [data-close]').click();
 
     // External module changes are live after a reload, preserving an unsaved buffer.
     const filename = path.join(directory, 'draft.md'); await fs.writeFile(filename, 'original');
@@ -317,7 +332,7 @@ const path = require('node:path');
     const artifacts = require('../../lib/paths.cjs').output(variant, 'screenshots'); await fs.mkdir(artifacts, { recursive: true });
     await run('hotkeys'); await page.locator('[data-advanced]').click(); await page.locator('[data-query]').fill('ctrl');
     await page.screenshot({ path: path.join(artifacts, 'keys-advanced.png') });
-    await page.locator('[data-close]').click();
+    await page.locator('#dialog [data-close]').click();
 
     const background = await page.evaluate(() => window.YHWH.tabs.find(tab => tab !== window.YHWH.active()).id);
     await page.locator(`#tabs [data-close-tab="${background}"]`).click();

@@ -29,6 +29,8 @@ const retiredDefaults = Object.fromEntries([
 const replacedDefaults = {
   'shift/slash.js': [commandSource('hotkeys'), commandSource('shortcut-guide')],
   'ctrl/b.js': commandSource('toggle-terminal'),
+  'ctrl/d.js': commandSource('expand-files'),
+  'ctrl/shift/e.js': commandSource('toggle-files'),
   'ctrl/h.js': commandSource('toggle-hidden', 'files'),
   'ctrl/l.js': commandSource('location'),
   'alt/up.js': [commandSource('parent'), commandSource('parent', 'files')],

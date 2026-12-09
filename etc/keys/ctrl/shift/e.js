@@ -1,2 +1,2 @@
-// command: toggle-files
-export default api => api.run('toggle-files');
+// command: cycle-files
+export default api => api.run('cycle-files');

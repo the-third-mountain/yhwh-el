@@ -374,7 +374,7 @@ process.stdin.on('data', chunk => {
     assert.match(await page.evaluate(() => window.YHWH.getEditor().state.doc.toString()), /through here\n\*\*move this\*\*/);
     await picker.selectOption('auto');
     await page.waitForFunction(() => window.YHWH.active().file.language === 'markdown' && window.YHWH.active().file.mode === 'source');
-    await page.keyboard.press('Control+f');
+    await page.keyboard.press('F3');
     await activeDocument.locator('.cm-search input').first().fill('move');
     await activeDocument.locator('.cm-search [name=close]').click();
     await run('reading-view');
@@ -683,13 +683,13 @@ process.stdin.on('data', chunk => {
     await page.waitForFunction(() => window.YHWH.active().file?.name === 'Nameless 1' && !!window.YHWH.active().editor);
     assert.equal(await fs.readFile(path.join(directory, 'Nameless 1'), 'utf8'), '');
 
-    await page.keyboard.press('Control+Shift+e'); await page.locator('#files').waitFor({ state: 'hidden' });
-    await page.keyboard.press('Control+Shift+e'); await page.locator('#files').waitFor({ state: 'visible' });
-    await page.keyboard.press('Control+d'); await page.waitForFunction(() => document.querySelector('#workspace').dataset.expanded === 'files');
+    await page.keyboard.press('Control+Shift+e');
+    await page.waitForFunction(() => document.querySelector('#workspace').dataset.expanded === 'files');
     assert.equal(await page.locator('#document').isVisible(), false);
     assert.equal(await page.locator('#location').isVisible(), false);
     await page.screenshot({ path: path.join(artifacts, '02-file-manager.png') });
-    await page.keyboard.press('Control+d');
+    await page.keyboard.press('Control+Shift+e'); await page.locator('#files').waitFor({ state: 'hidden' });
+    await page.keyboard.press('Control+f'); await page.locator('#files').waitFor({ state: 'visible' });
     await open(path.join(directory, 'notes.md'));
     assert.equal(await page.evaluate(() => window.YHWH.active().file.mode), 'live');
     await page.waitForSelector('.cm-line.live-heading');
@@ -747,7 +747,7 @@ process.stdin.on('data', chunk => {
     await page.locator('#file-title').fill('renamed.md'); await page.locator('#document-path').click();
     await page.waitForFunction(() => window.YHWH.active().file.name === 'renamed.md');
     assert.match(await fs.readFile(path.join(directory, 'renamed.md'), 'utf8'), /Saved from the editor/);
-    await page.keyboard.press('Control+d'); await page.keyboard.press('Control+d'); assert.equal(await page.locator('#file-title').inputValue(), 'renamed.md');
+    await run('expand-files'); await run('expand-files'); assert.equal(await page.locator('#file-title').inputValue(), 'renamed.md');
     await page.screenshot({ path: path.join(artifacts, '03-markdown-preview.png') });
     console.log('✓ Markdown source/preview; edit/save; heading renames the real file; expansion preserves it');
 

@@ -1,12 +1,13 @@
 const { canonical } = require('./key-names.cjs');
-const { bindingFor, commandFor, isTabCommand } = require('./workspace-keys.cjs');
+const { bindingFor, commandFor, directions, isTabCommand } = require('./workspace-keys.cjs');
 
 const defaultCombos = [
   ...Array.from({ length: 9 }, (_, index) => [`ctrl/${index + 1}`, `alt/${index + 1}`]).flat(),
-  'ctrl/shift/b', 'ctrl/shift/e', 'ctrl/shift/f',
+  'ctrl/f', 'ctrl/shift/b', 'ctrl/shift/e', 'ctrl/shift/f',
+  ...['ctrl', 'alt'].flatMap(modifier => directions.map(direction => `${modifier}/shift/${direction}`)),
 ];
 const paneActions = new Set([
-  'toggle-files', 'toggle-terminal', 'toggle-maximized-terminal', 'toggle-focus-area',
+  'cycle-files', 'toggle-files', 'toggle-terminal', 'toggle-maximized-terminal', 'toggle-focus-area',
   'focus-files', 'focus-editor', 'focus-terminal',
 ]);
 const rawCombos = new Set(['ctrl/l', 'ctrl/y', 'ctrl/z']);
@@ -43,8 +44,8 @@ function desktopKeys(config) {
       ? [/^f\d+$/.test(key) ? key.toUpperCase() : key, key.toUpperCase()] : null);
     if (!names) return [];
     const binding = bindingFor(config, combo, '');
-    const action = commandFor(binding, '');
-    if (!isTabCommand(action) && !paneActions.has(action)) return [];
+    const action = binding?.kind === 'panel' ? binding.command : commandFor(binding, '');
+    if (binding?.kind !== 'panel' && !isTabCommand(action) && !paneActions.has(action)) return [];
     const gtk = parts.map(modifier => `<${acceleratorNames[modifier][0]}>`).join('') + names[0];
     const qt = [...parts.map(modifier => acceleratorNames[modifier][1]), names[1]].join('+');
     return [{ combo, action, gtk, qt }];

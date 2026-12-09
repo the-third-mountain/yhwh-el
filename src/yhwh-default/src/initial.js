@@ -231,20 +231,20 @@ export function installInitial(app, options) {
     }
   }
 
-  function openCommand({ source = '', output = '' } = {}) {
-    clearTrace();
-    modal('sh', `<form class="initial-command-line">
+  function commandForm(source = '') {
+    return `<form class="initial-command-line">
       <span aria-hidden="true">$</span>
       <input data-quick-input aria-label="Command" placeholder="sh" value="${escape(source)}"
         autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="go" required>
       <button class="primary">Run</button>
     </form>
-    <div class="shell-command-completions" aria-label="Command suggestions"></div>
-    ${output ? `<pre class="initial-output" aria-label="Command output" role="status">${escape(output)}</pre>` : ''}`, { command: true });
-    const form = dialog.querySelector('form');
+    <div class="shell-command-completions" aria-label="Command suggestions"></div>`;
+  }
+
+  function bindCommand(container, ready, runCommand, report = showError) {
+    const form = container.querySelector('form');
     const input = form.querySelector('input'), submit = form.querySelector('button');
-    const back = () => openCommand({ source: input.value });
-    const suggestions = dialog.querySelector('.shell-command-completions');
+    const suggestions = container.querySelector('.shell-command-completions');
     const complete = name => { input.value = name + ' '; suggestions.replaceChildren(); input.focus(); };
     input.oninput = () => {
       const prefix = input.value.toLocaleLowerCase();
@@ -260,20 +260,52 @@ export function installInitial(app, options) {
       event.preventDefault();
       complete(suggestions.firstChild.textContent);
     };
-    if (!output || !mobile) input.focus();
-    form.onsubmit = guarded(async event => {
+    form.onsubmit = async event => {
       event.preventDefault();
       const command = input.value.trim();
       if (!command || submit.disabled) return;
       submit.disabled = true;
       try {
         await library.reload();
-        if (!form.isConnected || !dialog.open) return;
+        if (!form.isConnected || !ready()) return;
         if (command === '#!') await editAction();
-        else await execute(command, back);
-      } finally { submit.disabled = false; }
+        else await runCommand(command, input);
+      } catch (error) { report(error); }
+      finally { submit.disabled = false; }
+    };
+    library.reload().then(() => { if (form.isConnected) input.oninput(); }).catch(report);
+    return input;
+  }
+
+  function openCommand({ source = '', output = '' } = {}) {
+    clearTrace();
+    modal('sh', commandForm(source) + (output
+      ? `<pre class="initial-output" aria-label="Command output" role="status">${escape(output)}</pre>` : ''), { command: true });
+    const input = bindCommand(dialog, () => dialog.open,
+      (command, field) => execute(command, () => openCommand({ source: field.value })));
+    if (!output || !mobile) input.focus();
+  }
+
+  function mountShell(tab) {
+    const container = tab.terminalElement;
+    if (container.firstChild) return;
+    container.classList.add('initial-shell-pane');
+    container.innerHTML = `<header class="pane-header"><span>sh</span><div>
+      <button type="button" data-command="terminal-expand" aria-label="Maximize sh">⛶</button>
+      <button type="button" data-command="terminal-collapse" aria-label="Reduce sh pane">−</button>
+    </div></header>${commandForm()}<pre class="initial-output" aria-label="Command output" role="status" hidden></pre>`;
+    const output = container.querySelector('.initial-output');
+    bindCommand(container, () => app.active() === tab && tab.showTerminal, async (command, input) => {
+      const result = await library.run(command);
+      if (!app.tabs.includes(tab)) return;
+      await app.refresh(tab);
+      output.textContent = asText(result);
+      output.hidden = !output.textContent;
+      if (input.value.trim() === command) { input.value = ''; input.oninput(); }
+    }, error => {
+      output.textContent = error.message;
+      output.hidden = false;
     });
-    library.reload().then(() => { if (form.isConnected) input.oninput(); }).catch(showError);
   }
 
   async function runShell(source) {
@@ -683,5 +715,5 @@ export function installInitial(app, options) {
   app.addCommand({ id: 'initial-new', name: '#! · New action', inPalette: mobile, run: () => editAction() });
   app.addCommand({ id: 'initial-rc', name: 'Edit aliases file', run: openRC });
   app.addCommand({ id: 'initial-dot-settings', name: 'Gesture dot settings', inPalette: false, run: dotSettings });
-  return { ...library, open: openBin, openCommand, practice, runShell, draw: () => drawGlass(), switchToUnix };
+  return { ...library, open: openBin, openCommand, mountShell, practice, runShell, draw: () => drawGlass(), switchToUnix };
 }

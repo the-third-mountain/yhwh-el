@@ -9,7 +9,7 @@ exports.pdf = async function ({ page, artifacts }) {
   assert.ok(await scroller.evaluate(el => el.scrollHeight > el.clientHeight));
   assert.match(await scroller.locator('.pdf-text-layer').first().textContent(), /YHWH PDF preview/);
   await scroller.focus();
-  await page.keyboard.press('Control+f');
+  await page.getByRole('button', { name: 'Find in PDF' }).click();
   const search = page.getByLabel('Search PDF text');
   await search.fill('page 8'); await search.press('Enter');
   await page.waitForFunction(() => document.querySelector('.pdf-find output')?.textContent === '1 / 1');

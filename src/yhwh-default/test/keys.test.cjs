@@ -139,6 +139,13 @@ test('binding editor writes ordinary files, restores inheritance and protects ch
   assert.equal((await find('ctrl/b')).command, 'cycle-terminal');
   await write(copiedDefault, keys.commandSource('toggle-terminal', 'files'));
   assert.equal((await find('ctrl/b')).command, 'toggle-terminal');
+  const oldFiles = path.join(user, 'etc/keys/ctrl/d.js');
+  await write(oldFiles, keys.commandSource('expand-files'));
+  await write(path.join(user, 'etc/keys/ctrl/shift/e.js'), keys.commandSource('toggle-files'));
+  assert.equal(await find('ctrl/d'), null);
+  assert.equal((await find('ctrl/shift/e')).command, 'cycle-files');
+  await write(oldFiles, keys.commandSource('expand-files', 'files'));
+  assert.equal((await find('ctrl/d')).when, 'files');
   await fs.writeFile(before.filename, "export default api => api.notice('custom');\n");
   await assert.rejects(keys.save(config, before.combo, 'bind', 'new-tab', await find(before.combo)), /custom file/);
 });
@@ -164,10 +171,17 @@ test('numbered tabs, Vim directions and terminal input share one default keymap'
     for (const modifier of ['ctrl', 'alt']) for (let number = 1; number <= 9; number++) {
       assert.equal(bindingFor(config, `${modifier}/${number}`, context).command, `tab-${number}`);
     }
-    for (const modifiers of ['ctrl', 'alt', 'ctrl/shift', 'alt/shift', 'ctrl/alt/shift']) {
+    for (const modifiers of ['ctrl', 'alt', 'ctrl/alt/shift']) {
       for (const direction of ['left', 'down', 'up', 'right']) {
         assert.equal(bindingFor(config, `${modifiers}/${direction}`, context), undefined);
       }
+    }
+    assert.equal(bindingFor(config, 'ctrl/d', context), undefined);
+    for (const modifier of ['ctrl', 'alt']) {
+      assert.equal(bindingFor(config, `${modifier}/shift/up`, context).command, 'terminal-expand');
+      assert.equal(bindingFor(config, `${modifier}/shift/down`, context).command, 'terminal-collapse');
+      assert.equal(bindingFor(config, `${modifier}/shift/right`, context).command, 'files-expand');
+      assert.equal(bindingFor(config, `${modifier}/shift/left`, context).command, 'files-collapse');
     }
   }
   assert.equal(bindingFor(config, 'ctrl/j', 'files').command, 'move-down');

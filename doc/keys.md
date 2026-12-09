@@ -134,10 +134,11 @@ The optional last word limits a shortcut to `files`, `editor`, `terminal`, or
 the commands it provides. On Android and iOS, edit `/.bshrc` at the workspace root.
 
 Cinnamon and QDE read the effective desktop shortcuts when the session starts.
-With no `yhwh_desktop_keys` setting they use Ctrl/Alt+1–9 and Ctrl+Shift+B/E/F.
+With no `yhwh_desktop_keys` setting they use Ctrl/Alt+1–9, Ctrl+F,
+Ctrl+Shift+B/E/F, and the Ctrl+Shift and Alt+Shift arrows.
 Set it to an empty string to release all of those shortcuts to hosted apps.
 The desktop accepts modified chords for workspace tab and pane actions.
-Ctrl+L, Ctrl+Y, and Ctrl+Z stay with the hosted app. Use
+Ctrl+D, Ctrl+L, Ctrl+Y, and Ctrl+Z reach the hosted app with the default bindings. Use
 `yhwh-el --workspace-cli desktop-keys` to see the active registrations.
 
 `export yhwh_workspace_shell=false` keeps bare typing out of the idle workspace
@@ -232,7 +233,11 @@ whose shell files you trust. The existing `yhwh_cd` function runs afterward.
 Ctrl+B cycles the terminal through hidden, the tab's last split height, and
 vertically maximized. In Markdown editors, Ctrl+B applies bold formatting.
 Ctrl+Shift+B shows the terminal at full height in the main area. Press it again
-to hide the terminal. Ctrl+Shift+E shows or hides Files independently.
+to hide the terminal. Ctrl+Shift+E and Ctrl+F both cycle Files through hidden,
+the tab's small left pane, and maximized. Ctrl+D stays with the focused
+application. F3 opens text search in the editor. The PDF toolbar has **Find in PDF**.
+On Android and iOS, the vertical arrows size the built-in sh when used with
+a hardware keyboard.
 Ctrl+Shift+F hides both panes to expand the focus area. Press it again to restore
 their prior visibility and sizes, including a maximized terminal. These
 shortcuts work in app tabs, external application tabs in Binnamon and QDE,
@@ -262,6 +267,8 @@ Reopening starts a new shell, since the closed shell process has exited.
 | Move left, down, up, right in the current pane | Ctrl+H/J/K/L |
 | Move focus left, down, up, right | Alt+H/J/K/L |
 | Move the divider left, down, up, right | Alt+Shift+H/J/K/L |
+| Show or maximize Files / restore or hide Files | Ctrl+Shift or Alt+Shift with Right / Left |
+| Show or maximize terminal vertically / restore or hide terminal | Ctrl+Shift or Alt+Shift with Up / Down |
 | Focus Editor, Files, Terminal | Ctrl+Alt+1/2/3 |
 | Cycle Files, Shell, and main pane | F6 / Shift+F6 or Ctrl+F6 / Ctrl+Shift+F6 |
 | Open sh | Ctrl+Alt+I |
@@ -271,7 +278,7 @@ Reopening starts a new shell, since the closed shell process has exited.
 | Visit the parent from Files | Alt+Backspace |
 
 The divider moves with focus and the draft still in place. Ctrl and Alt
-arrows go to the focused control. Shell and agent input also receives
+arrows without Shift go to the focused control. Shell and agent input also receives
 Ctrl+H/J/K/L. Alt+`[` returns one level from a letter, catalog, or inbox.
 Ctrl bindings are literal. A `meta` file can define a separate Command binding
 on macOS.

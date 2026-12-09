@@ -243,7 +243,7 @@ const inlineVideo = target => target?.closest?.('.reading-view video, .workspace
 const focusedPane = (tab, target) => panePath(tab, target).find(pane => pane.root.contains(target));
 function bindingFor(config, combo, context) {
   return workspaceBinding(config, combo, context, {
-    markdown: active().file?.language === 'markdown', terminal: boot.capabilities?.terminal !== false,
+    markdown: active().file?.language === 'markdown', terminal: boot.capabilities?.terminal !== false || boot.interface === 'mobile',
     commandsOnly: boot.interface === 'mobile', terminalInput: context === 'terminal',
   });
 }
@@ -369,7 +369,8 @@ async function newTab(directory = active()?.cwd || boot.home) {
   let state;
   try { state = await call('focus:new', id, directory); }
   catch (error) { startingTerminals.delete(id); pendingTerminal.delete(id); throw error; }
-  const tab = Object.assign(paneLayoutState(state.config.values.file_manager !== 'false', state.config.values.terminal === 'true'), {
+  const showTerminal = boot.capabilities?.terminal !== false && state.config.values.terminal === 'true';
+  const tab = Object.assign(paneLayoutState(state.config.values.file_manager !== 'false', showTerminal), {
     id, ...state, file: null, markdownEditMode: 'live', focusView: 'document', focusPath: [], focusRevision: 0,
     selected: new Set(), folders: new Map(), filesView: 'list', filesSource: 'ls',
   });
@@ -462,6 +463,11 @@ function paneSession(tab) {
   return tab.terminalMode === 'eternal' ? tab.eternalSession : tab.terminals[0];
 }
 function renderTerminalPane(tab) {
+  if (boot.interface === 'mobile') {
+    $('#terminal-panel').setAttribute('aria-label', 'sh');
+    if (paneLayout(tab).showTerminal) window.YHWH?.initial?.mountShell(tab);
+    return;
+  }
   const mode = tab.terminalMode;
   const selector = $('#terminal-interface');
   selector.value = mode;
@@ -554,6 +560,10 @@ function focusTerminal(tab = active()) {
   const revision = tab.focusRevision;
   requestAnimationFrame(() => {
     if (active() !== tab || tab.focusRevision !== revision || !visible($('#terminal-panel')) || document.querySelector('dialog[open]')) return;
+    if (boot.interface === 'mobile') {
+      tab.terminalElement.querySelector('input')?.focus({ preventScroll: true });
+      return;
+    }
     fitTerminal();
     const session = paneSession(tab);
     if (session && !session.exited) {
@@ -980,7 +990,7 @@ function workspaceShortcutBindings(config) {
   const mobile = boot.interface === 'mobile';
   for (const context of ['document', 'files', 'editor', 'terminal', 'video']) {
     for (const binding of effectiveKeys(config, context, {
-      markdown: true, terminal: boot.capabilities?.terminal !== false, commandsOnly: mobile,
+      markdown: true, terminal: boot.capabilities?.terminal !== false || mobile, commandsOnly: mobile,
     })) {
       if (context === 'video' && binding.when !== 'video') continue;
       if (binding.kind !== 'disabled' && (binding.action || !mobile)) bindings.push({ ...binding, context });
@@ -1056,6 +1066,7 @@ async function focusWorkspacePane(pane) {
     update();
     focusFileManager();
   } else if (pane === 'terminal') {
+    if (boot.interface === 'mobile' && layout.showTerminal) { update(); focusTerminal(tab); return; }
     return boot.capabilities?.terminal === false ? run('workspace-shell') : revealTerminal(tab);
   } else { update(); focusCurrent(tab); }
   requestAnimationFrame(fitTerminal);
@@ -1102,11 +1113,12 @@ function panelSize(panel) {
 }
 
 async function moveSplit({ panel, step, incremental, cycle = false }) {
-  if (panel === 'terminal' && boot.capabilities?.terminal === false) return;
+  const mobile = boot.interface === 'mobile';
+  if (panel === 'terminal' && boot.capabilities?.terminal === false && !mobile) return;
   const tab = active(), layout = paneLayout(tab), files = panel === 'files', visibility = files ? 'showFiles' : 'showTerminal';
   const element = $(files ? '#navigation-area' : '#terminal-panel');
-  const shown = cycle ? visible(element) : layout[visibility];
-  const current = layout.expanded === panel ? 2 : shown ? 1 : 0;
+  const expanded = layout.expanded === panel || (files && mobile && !layout.compactFiles);
+  const current = !visible(element) ? 0 : expanded ? 2 : 1;
   const dock = files ? 'left' : 'bottom';
   const needsDock = element.dataset.area && element.dataset.area !== dock;
   if (incremental) {
@@ -1125,11 +1137,13 @@ async function moveSplit({ panel, step, incremental, cycle = false }) {
   if (next === current) return;
   const wasFocused = element.contains(document.activeElement);
   if (needsDock && (files || next > 0)) movePanel(panel, dock);
+  if (mobile && next > 0) layout.compactFiles = true;
   if (next === 2) layout.expanded = panel;
-  else if (layout.expanded === panel || (!files && step > 0)) layout.expanded = '';
+  else if (next === 1 && (!files || layout.documentExpanded)) layout.expanded = '';
+  else layout[files ? 'filesExpanded' : 'terminalExpanded'] = false;
   layout[visibility] = next > 0;
   update();
-  if (!files && next > 0 && tab.terminalMode === 'terminal' && !tab.terminals.length) {
+  if (!files && !mobile && next > 0 && tab.terminalMode === 'terminal' && !tab.terminals.length) {
     const revision = tab.focusRevision;
     try { await newTerminal(tab); }
     catch (error) {
@@ -1144,7 +1158,7 @@ async function moveSplit({ panel, step, incremental, cycle = false }) {
     if (tab.focusRevision !== revision) return;
   }
   if (document.querySelector('dialog[open]')) return;
-  if (next === 2 || (cycle && next === 1)) {
+  if (next === 2 || (next === 1 && current === 0)) {
     if (files) focusFileManager(); else focusTerminal(tab);
   } else if (wasFocused && next === 0) restoreFocus(tab);
 }
@@ -1152,6 +1166,7 @@ function toggleFiles() {
   const tab = active(), layout = paneLayout(tab);
   const restore = $('#files').contains(document.activeElement);
   layout.showFiles = !layout.showFiles;
+  if (!layout.showTerminal) layout.compactFiles = false;
   layout.documentExpanded = false;
   update();
   if (layout.showFiles) focusFileManager();
@@ -1189,7 +1204,10 @@ async function toggleFocusArea() {
   layout.focusAreaRestore = null;
   Object.assign(layout, { showFiles: previous.showFiles, filesExpanded: previous.filesExpanded, terminalExpanded: previous.terminalExpanded });
   if (previous.showTerminal && boot.capabilities?.terminal !== false) await revealTerminal(tab, layout);
-  else { update(); restoreFocus(tab); }
+  else {
+    if (boot.interface === 'mobile') layout.showTerminal = previous.showTerminal;
+    update(); restoreFocus(tab);
+  }
 }
 
 function update() {
@@ -1217,7 +1235,9 @@ function update() {
   if (terminalWasHidden && !terminalPanel.hidden) requestAnimationFrame(() => {
     if (active() === tab && !terminalPanel.hidden) fitTerminal();
   });
-  $('#workspace').dataset.expanded = layout.expanded;
+  const workspace = $('#workspace');
+  workspace.dataset.expanded = layout.expanded;
+  workspace.toggleAttribute('data-compact-files', Boolean(layout.compactFiles));
   if (boot.nativeTerminal && terminalPanel.hidden && !terminalWasHidden) syncNativeTerminal();
   for (const item of tabs) {
     if (item !== tab || externalTab !== null || view !== 'document' || ['files', 'terminal'].includes(layout.expanded)) item.viewer?.hide();
@@ -3257,9 +3277,10 @@ const definitions = [
     const content = tab.editor.state.doc.toString();
     await call('file:save', filename, content, null, true); tab.dirty = false; await openFile(filename, tab);
   }],
-  ['toggle-files', ui("toggle-file-manager"), 'Ctrl+Shift+E', toggleFiles],
+  ['toggle-files', ui("toggle-file-manager"), '', toggleFiles],
+  ['cycle-files', 'Cycle Files pane', 'Ctrl+Shift+E / Ctrl+F', () => moveSplit({ panel: 'files', step: 1, cycle: true })],
   ['workspace-shell', 'Open workspace shell', '', () => run(boot.interface === 'mobile' ? 'initial' : 'slash-commands')],
-  ['expand-files', ui("expand-file-manager"), ui("ctrl-d"), () => {
+  ['expand-files', ui("expand-file-manager"), '', () => {
     const layout = paneLayout(active());
     layout.filesExpanded = !layout.filesExpanded; layout.documentExpanded = false; layout.showFiles = true;
     update(); focusFileManager(); requestAnimationFrame(fitTerminal);
@@ -3435,11 +3456,11 @@ function updateInboxBadge() {
   $('#inbox-count').textContent = count ? ` · ${count}` : '';
 }
 const mailCommands = Object.entries({
-  files: 'new-file open-file open-directory toggle-files expand-files focus-files back forward parent location add-name mobile-shared-storage mobile-app-files mobile-open-folder mobile-import',
+  files: 'new-file open-file open-directory toggle-files cycle-files expand-files files-expand files-collapse focus-files back forward parent location add-name mobile-shared-storage mobile-app-files mobile-open-folder mobile-import',
   editor: 'focus-editor focus-document view-mode reading-view markdown-source choose-view-mode mobile-undo mobile-redo mobile-bold mobile-link',
   save: 'save save-as',
   tabs: 'new-tab close-tab reopen-tab next-tab previous-tab move-tab-left move-tab-right tab-1 tab-2 tab-3 tab-4 tab-5 tab-6 tab-7 tab-8 tab-9 mobile-tabs',
-  terminal: 'focus-terminal toggle-terminal expand-terminal cycle-terminal terminal-copy terminal-paste initial',
+  terminal: 'focus-terminal toggle-terminal expand-terminal cycle-terminal terminal-expand terminal-collapse terminal-copy terminal-paste initial',
   eternal: 'eternal eternal-start',
   songs: 'yhwh-songs play-mode-song',
   verses: 'verses',
@@ -4365,13 +4386,15 @@ document.addEventListener('keydown', event => {
   const pane = focusedPane(tab, event.target), embedded = inlineVideo(event.target);
   const context = embedded ? 'video' : pane?.context || '';
   const binding = bindingFor(tab.config, combo, context);
+  const layoutStep = binding?.command === 'cycle-files' || (binding?.kind === 'panel' && !binding.spec.incremental);
   if (mobileShell && binding?.command === 'focus-up') {
     event.preventDefault();
     event.stopImmediatePropagation();
     if (!event.repeat) { overlay.close(); restoreFocus(tab); }
     return;
   }
-  if (mobileShell && !isTabCommand(binding?.command) && !['focus-next', 'focus-previous', 'toggle-screen-recording'].includes(binding?.command)) return;
+  if (mobileShell && layoutStep) overlay.close();
+  else if (mobileShell && !isTabCommand(binding?.command) && !['focus-next', 'focus-previous', 'toggle-screen-recording'].includes(binding?.command)) return;
   if (binding?.kind === 'disabled') return;
   const field = event.target.closest('input, textarea, select');
   const nativeEternal = event.target.closest('#eternal-sessions');
@@ -4400,7 +4423,7 @@ document.addEventListener('keydown', event => {
   }
   if (!binding) return;
   const workspaceControl = isWorkspaceNavigation(binding.command) || binding.kind === 'panel' ||
-    ['cycle-terminal', 'toggle-files', 'toggle-maximized-terminal', 'toggle-focus-area', 'toggle-screen-recording', 'initial-command'].includes(binding.command);
+    ['cycle-files', 'cycle-terminal', 'toggle-files', 'toggle-maximized-terminal', 'toggle-focus-area', 'toggle-screen-recording', 'initial-command'].includes(binding.command);
   const native = ownsNativeKey(event);
   if (!custom) {
     if (nativeEternal && !workspaceControl &&

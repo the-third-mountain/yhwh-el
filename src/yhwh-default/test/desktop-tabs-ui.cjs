@@ -214,7 +214,20 @@ async function main() {
       assert.deepEqual(await order(), [...workspace.slice(0, -2), 'vlc', 'mpv']);
       await waitForJSON(layoutFile, layout => layout.requestSerial === 1);
     }
-    console.log(`✓ ${qde ? 'QDE shared' : 'Binnamon workspace and native'} tabs, drag and numbered shortcuts`);
+    const files = page.locator('#navigation-area');
+    const workspaceLayout = page.locator('#workspace');
+    await publish({ active: 'vlc', tabKeys: [6, 7].map(serial => ({ serial, combo: 'ctrl/shift/left' })) });
+    await waitForJSON(layoutFile, layout => layout.tabKeySerial === 7);
+    await files.waitFor({ state: 'hidden' });
+    for (const [index, combo] of ['alt/shift/right', 'ctrl/f', 'ctrl/shift/e'].entries()) {
+      const serial = 8 + index;
+      await publish({ active: 'vlc', tabKeys: [{ serial, combo }] });
+      await waitForJSON(layoutFile, layout => layout.tabKeySerial === serial);
+      await files.waitFor({ state: index === 2 ? 'hidden' : 'visible' });
+      assert.equal(await workspaceLayout.getAttribute('data-expanded'), index === 1 ? 'files' : '');
+      assert.equal(await tab('vlc').getAttribute('aria-selected'), 'true');
+    }
+    console.log(`✓ ${qde ? 'QDE shared' : 'Binnamon workspace and native'} tabs, drag, and layout shortcuts`);
   } finally {
     if (app) await app.close();
     await fs.rm(temp, { recursive: true, force: true });

@@ -8,11 +8,11 @@ export const hotkeyAction = id => Object.hasOwn(actionAliases, id) ? actionAlias
 export function mountHotkeys(root, { active, call, refresh, commands, escape, notice, openFile, newTab, mobile, videoKeys, workspaceKeys }) {
   const actions = [...commands.values()]
     .filter(command => hotkeyAction(command.id) === command.id)
-    .filter(command => !mobile || !/^(terminal-|clear-terminal$|close-terminal$)/.test(command.id))
+    .filter(command => !mobile || !['terminal-bottom', 'terminal-copy', 'terminal-paste', 'clear-terminal', 'close-terminal'].includes(command.id))
     .sort((a, b) => a.name.localeCompare(b.name));
   const names = new Map(actions.map(({ id, name }) => [id, name]));
   const scopes = { '': 'Any pane', files: 'Files', editor: 'Editor', terminal: 'Terminal pane', video: 'Video player' };
-  const contexts = Object.keys(scopes).filter(scope => !mobile || scope !== 'terminal');
+  const contexts = Object.keys(scopes);
   const title = binding => names.get(hotkeyAction(binding.command)) || binding.command
     || ({ disabled: 'Disabled', exec: 'Executable', js: 'Custom module' })[binding.kind] || binding.kind;
   root.innerHTML = `
@@ -68,7 +68,7 @@ export function mountHotkeys(root, { active, call, refresh, commands, escape, no
   function bindingsByContext() {
     const config = active().config;
     const result = new Map(contexts.map(context => [context, new Map(effectiveKeys(config, context, {
-      markdown: true, terminal: !mobile, commandsOnly: mobile,
+      markdown: true, commandsOnly: mobile,
     }).map(binding => [binding.combo, binding.action && binding.action !== binding.command
       ? { ...binding, command: binding.action, when: binding.when || context } : binding]))]));
     const files = result.get('files');

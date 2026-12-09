@@ -36,8 +36,12 @@ Files, `q` and `:quit` also work.
   Ctrl+E switches Source and Live Preview and Alt+R opens or leaves Reading.
   Markdown formatting and line movement use the desktop's CodeMirror
   commands when the shared JavaScript dependencies are installed.
-- **Layout.** Ctrl+Shift+E toggles Files and Ctrl+Shift+B shows or hides the
-  maximized terminal. Each pane keeps its own state. Ctrl+Shift+F hides both
+- Ctrl+Shift+E and Ctrl+F cycle Files through hidden, a small left pane, and
+  maximized. With Ctrl+Shift or Alt+Shift, Right and Left widen or narrow Files.
+  Up and Down raise or lower the terminal between hidden, split, and full
+  height. A host terminal or console must report the modifiers for those
+  chords. Ctrl+F, F3, F4, and Alt+Enter also work on basic consoles.
+  Ctrl+Shift+B shows or hides the maximized terminal. Ctrl+Shift+F hides both
   panes and restores their previous layout on the next press. F3 toggles Files,
   F4 toggles the terminal at its split height, and Alt+Enter maximizes or restores
   the focused pane. A hidden shell keeps running. Alt+Shift+T opens another shell,
