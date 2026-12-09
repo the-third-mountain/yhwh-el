@@ -2,19 +2,30 @@
 unset __yhwh_terminal_rc_loaded
 if [[ ${YHWH_NO_SHELL_RC:-} != 1 ]]; then
     if [[ ${yhwh_home_rc:-yes} != no && -f ~/.bashrc && -r ~/.bashrc ]]; then . ~/.bashrc; fi
-    if [[ ${__yhwh_bshrc_loaded:-} != 1 && -f ~/.bshrc && -r ~/.bshrc ]]; then . ~/.bshrc; fi
+    if [[ ${__yhwh_bshrc_loaded:-} != 1 && -f ~/.bshrc && -r ~/.bshrc ]]; then
+        __yhwh_bshrc_loaded=1
+        . ~/.bshrc
+    fi
     . "${BASH_SOURCE[0]%/*}/home-rc"
     if ! declare -F refresh_prefixes >/dev/null; then
         # Root's startup uses PREFIX when assembling its default prefix list.
         if declare -F __yhwh_terminal_environment >/dev/null; then __yhwh_terminal_environment; fi
         __yhwh_startup=$(realpath -- "${BASH_SOURCE[0]}")
-        for __yhwh_root_rc in "${YHWH_ROOT_BASHRC:-}" "${ROOT:+$ROOT/etc/bashrc}" \
+        for __yhwh_root_rc in "${YHWH_ROOT_BASHRC:-}" "$HOME/root/etc/bashrc" "${ROOT:+$ROOT/etc/bashrc}" \
             "${__yhwh_startup%/etc/shell/bashrc}/../../../etc/bashrc" "$HOME/src/root/etc/bashrc"; do
             [[ -n $__yhwh_root_rc && -f $__yhwh_root_rc && -r $__yhwh_root_rc ]] || continue
+            __yhwh_root_rc=$(realpath -- "$__yhwh_root_rc") || continue
+            # Load just the Root bootstrap when the checkout has a split startup.
+            __yhwh_root_init=${__yhwh_root_rc%/etc/bashrc}/lib/bash/root-init.sh
+            if [[ $__yhwh_root_rc == */etc/bashrc && -f $__yhwh_root_init && -r $__yhwh_root_init ]]; then
+                __yhwh_root_rc=$__yhwh_root_init
+            elif [[ $__yhwh_root_rc -ef ~/.bashrc ]]; then
+                continue
+            fi
             . "$__yhwh_root_rc"
             break
         done
-        unset __yhwh_root_rc __yhwh_startup
+        unset __yhwh_root_init __yhwh_root_rc __yhwh_startup
     fi
 fi
 [[ -f "${YHWH_BUNDLED_COMPLETION:-}" ]] && . "$YHWH_BUNDLED_COMPLETION"

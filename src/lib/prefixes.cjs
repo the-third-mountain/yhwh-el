@@ -4,18 +4,21 @@ const os = require('node:os');
 const path = require('node:path');
 const { root: checkout } = require('./paths.cjs');
 
-function rootBashrc(env) {
+function rootPrefix(env) {
+  const home = env.HOME || os.homedir();
   const sources = [
     env.YHWH_ROOT_BASHRC,
+    path.join(home, 'root/etc/bashrc'),
     env.ROOT && path.join(env.ROOT, 'etc/bashrc'),
     path.resolve(checkout, '../../../etc/bashrc'),
-    path.join(env.HOME || os.homedir(), 'src/root/etc/bashrc'),
+    path.join(home, 'src/root/etc/bashrc'),
   ];
   for (const source of sources.filter(Boolean)) {
     try {
       const filename = realpathSync(source);
-      realpathSync(path.resolve(filename, '../../lib/bash/prefix.sh'));
-      return filename;
+      const directory = path.resolve(filename, path.basename(filename) === 'root-init.sh' ? '../../..' : '../..');
+      realpathSync(path.join(directory, 'lib/bash/prefix.sh'));
+      return directory;
     } catch {}
   }
 }
@@ -38,9 +41,8 @@ async function listPrefixes(env = process.env) {
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
     if (env.PREFIXES !== undefined) return [...new Set(env.PREFIXES.split(':').filter(Boolean).map(valid))];
-    const startup = rootBashrc(env);
     return [...new Set([
-      startup && path.resolve(startup, '../..'),
+      rootPrefix(env),
       env.PREFIX || path.join(env.HOME || os.homedir(), '.global'),
     ].filter(Boolean).map(value => valid(path.resolve(value))))];
   }

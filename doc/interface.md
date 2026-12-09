@@ -89,10 +89,11 @@ line. On desktop and mobile, **Find names** searches the enabled places
 by basename in `bin`, `lib`, or `etc`. The Root Enterprise checkout
 and `${PREFIX:-$HOME/.global}` are the Unix
 defaults. An empty file enables no prefixes. Bash sessions read the file
-through Root Enterprise’s `etc/bashrc`. The embedded shell looks in the
-containing Root Enterprise checkout or `~/src/root`; set
-`YHWH_ROOT_BASHRC` to point to another copy. In an ordinary Bash session,
-source that file and use `load_prefixes` after editing the profile.
+through Root Enterprise’s Bash startup. The embedded shell looks in
+`~/root`, the containing Root Enterprise checkout, and the older `~/src/root`
+location. Set `YHWH_ROOT_BASHRC` to point to another copy. The embedded
+shell uses `lib/bash/root-init.sh` when the checkout provides it. In an
+ordinary Bash session, use `load_prefixes` after editing the profile.
 
 ```bash
 add_prefix "$HOME/work"       # enable in this shell

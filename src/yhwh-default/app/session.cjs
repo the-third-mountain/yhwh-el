@@ -380,7 +380,10 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
         shopt -s expand_aliases
         if [[ \${YHWH_NO_SHELL_RC:-} != 1 ]]; then
           if [[ \${yhwh_home_rc:-yes} != no && -r ~/.bashrc ]]; then . ~/.bashrc; fi
-          if [[ \${__yhwh_bshrc_loaded:-} != 1 && -r ~/.bshrc ]]; then . ~/.bshrc; fi
+          if [[ \${__yhwh_bshrc_loaded:-} != 1 && -r ~/.bshrc ]]; then
+            __yhwh_bshrc_loaded=1
+            . ~/.bshrc
+          fi
           . "$4"
         fi
         eval "$("$3" "$2")"

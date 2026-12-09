@@ -9,6 +9,7 @@ const { quote, quoteFish } = require('./shell.cjs');
 const start = '# >>> YHWH Terminal settings >>>';
 const end = '# <<< YHWH Terminal settings <<<';
 const changeError = 'The startup file changed on disk. Reload Terminal settings and try again.';
+const rootStartupMessage = 'Root manages this startup file. Open it in the editor to make changes.';
 const posix = ['sh', 'dash', 'ash', 'ksh'];
 const invalidPath = /[:\x00-\x1f\x7f]/;
 const absent = error => { if (error.code !== 'ENOENT') throw error; return null; };
@@ -123,10 +124,15 @@ function version(source, target, info) {
   return `${target}:${info.dev}:${info.ino}:${info.ctimeMs}:${digest}`;
 }
 
+function rootStartup(home) {
+  return fs.realpath(path.join(home, 'root/etc/bashrc')).catch(() => null);
+}
+
 async function readStartup(startup) {
-  const { filename } = startup;
+  const { filename, home } = startup;
   const target = await fs.realpath(filename).catch(absent);
   if (!target) return { filename, exists: false, version: null, values: readBlock(null, startup).values };
+  if (target === await rootStartup(home)) return { filename, exists: true, problem: rootStartupMessage };
   const info = await fs.stat(target);
   const source = await readShellFile(target);
   return { filename, exists: true, version: version(source, target, info), values: readBlock(source, startup).values };
@@ -155,6 +161,7 @@ async function terminalSettings(options = {}) {
 async function saveTerminalSettings(request, options) {
   const startup = requireStartup(request, options);
   const { filename, home, fish } = startup;
+  const managed = await rootStartup(home);
   const values = {
     prefix: request.prefix === '' ? '' : normalize(request.prefix, home),
     prefixes: normalizeList(request.prefixes, home),
@@ -167,6 +174,7 @@ async function saveTerminalSettings(request, options) {
     return current;
   }
   await changeShellFile(filename, (current, target, info) => {
+    if (target === managed) throw new Error(rootStartupMessage);
     if (version(current, target, info) !== request.version) throw new Error(changeError);
     if (info?.nlink > 1) throw new Error('This startup file has hard links. Open it in the editor to make changes.');
     const { lines, first, last } = readBlock(current, startup);
@@ -221,7 +229,7 @@ async function readTerminalPrefix(options) {
   const startup = shellStartup(options);
   if (!startup) return null;
   const { values, filename } = await readStartup(startup);
-  return values.prefix ? { prefix: values.prefix, source: filename } : null;
+  return values?.prefix ? { prefix: values.prefix, source: filename } : null;
 }
 
 module.exports = { loginShell, terminalShell, terminalSettings, saveTerminalSettings, editStartup, loginShellCommand, changeLoginShell, readTerminalPrefix };

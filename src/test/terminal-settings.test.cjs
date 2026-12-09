@@ -7,8 +7,9 @@ const test = require('node:test');
 const { promisify } = require('node:util');
 const { installPrefix } = require('../lib/installation.cjs');
 const { executable } = require('../lib/executable.cjs');
+const { installPath } = require('../lib/user-prefix.cjs');
 const {
-  loginShell, terminalShell, terminalSettings, saveTerminalSettings, loginShellCommand,
+  loginShell, terminalShell, terminalSettings, saveTerminalSettings, editStartup, loginShellCommand,
 } = require('../lib/terminal-settings.cjs');
 
 const exec = promisify(execFile);
@@ -104,6 +105,55 @@ test('Terminal settings select ZDOTDIR, the Fish configuration directory, and a 
   }
   const options = { env: { ...env, ENV: path.join(home, 'custom-shrc') }, shell: 'sh' };
   assert.equal((await terminalSettings(options)).startup.filename, options.env.ENV);
+});
+
+test('automatic shell changes preserve a Home Manager link to Root startup', unix, async t => {
+  const home = await homeDirectory(t);
+  const options = { home, shell: 'bash' };
+  const filename = path.join(home, '.bashrc');
+  const target = path.join(home, 'checkout/etc/bashrc');
+  const intermediate = path.join(home, 'home-manager-bashrc');
+  const original = '# Root startup\n';
+  await fs.mkdir(path.dirname(target), { recursive: true });
+  await fs.writeFile(target, original);
+  await fs.symlink('checkout', path.join(home, 'root'));
+  await fs.symlink(path.join(home, 'root/etc/bashrc'), intermediate);
+  await fs.symlink(intermediate, filename);
+
+  const { startup } = await terminalSettings(options);
+  assert.match(startup.problem, /Root manages/);
+  await assert.rejects(saveTerminalSettings({
+    filename, prefix: '', prefixes: [], paths: ['/bin'],
+  }, options), /Root manages/);
+  assert.equal(await editStartup({ filename }, options), filename);
+
+  const install = await installPath({ env: { HOME: home, SHELL: '/bin/bash' } });
+  assert.ok(install.errors.some(error => error.includes(filename)));
+  assert.equal(await fs.readlink(filename), intermediate);
+  assert.equal(await fs.readFile(target, 'utf8'), original);
+});
+
+test('embedded Bash skips the linked home dispatcher during Root-only fallback', unix, async t => {
+  const home = await homeDirectory(t);
+  const startup = path.join(home, 'root/etc/bashrc');
+  const repoRc = path.join(home, 'src/exec/etc/bashrc');
+  const legacy = path.join(home, 'src/root');
+  for (const file of [startup, repoRc, path.join(legacy, 'etc/bashrc')]) {
+    await fs.mkdir(path.dirname(file), { recursive: true });
+  }
+  await fs.writeFile(startup, '. "$HOME/src/exec/etc/bashrc"\n');
+  await fs.writeFile(repoRc, 'TRACK+=repo\n');
+  await fs.writeFile(path.join(legacy, 'etc/bashrc'), 'TRACK+=legacy\n');
+  await fs.symlink(startup, path.join(home, '.bashrc'));
+  const checkout = path.resolve(__dirname, '../..');
+  const bash = await executable('bash');
+  const args = ['--rcfile', path.join(checkout, 'etc/shell/bashrc'), '-ic', 'printf "%s" "$TRACK"'];
+  const env = { HOME: home, ROOT: legacy, PATH: process.env.PATH, TERM: 'xterm', HISTFILE: '/dev/null',
+    YHWH_SHELL_LIB: path.join(checkout, 'lib/yhwh/session') };
+  for (const [hostRc, track] of [['no', 'legacy'], ['yes', 'repolegacy']]) {
+    const { stdout } = await exec(bash, args, { cwd: home, env: { ...env, yhwh_home_rc: hostRc } });
+    assert.equal(stdout, track);
+  }
 });
 
 test('Terminal settings preserve manually changed blocks and refuse lost updates', unix, async t => {

@@ -48,6 +48,23 @@ test('prefix profile preserves order, supports an empty selection, and requires 
   assert.deepEqual(await listPrefixes({ HOME: directory }), []);
 });
 
+test('default prefixes prefer the home Root checkout and accept a Root helper override', async t => {
+  const home = await workspace(t);
+  const modern = path.join(home, 'root'), legacy = path.join(home, 'src/root');
+  for (const directory of [modern, legacy]) {
+    await fs.mkdir(path.join(directory, 'etc'), { recursive: true });
+    await fs.mkdir(path.join(directory, 'lib/bash'), { recursive: true });
+    await fs.writeFile(path.join(directory, 'etc/bashrc'), '');
+    await fs.writeFile(path.join(directory, 'lib/bash/prefix.sh'), '');
+    await fs.writeFile(path.join(directory, 'lib/bash/root-init.sh'), '');
+  }
+  const prefix = path.join(home, '.global');
+  assert.deepEqual(await listPrefixes({ HOME: home, ROOT: legacy }), [await fs.realpath(modern), prefix]);
+  assert.deepEqual(await listPrefixes({
+    HOME: home, YHWH_ROOT_BASHRC: path.join(legacy, 'lib/bash/root-init.sh'),
+  }), [await fs.realpath(legacy), prefix]);
+});
+
 test('agent skill names create a discoverable starter without overwriting an existing skill', async t => {
   const directory = await workspace(t);
   const skill = { kind: 'thing', type: 'skill', name: 'check-output', description: 'Check paths: "src/".' };
