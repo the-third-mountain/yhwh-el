@@ -13,7 +13,7 @@ contextBridge.exposeInMainWorld('yhwh', {
   setInterfaceZoom(factor) {
     if (typeof factor === 'number' && factor >= 0.5 && factor <= 2) webFrame.setZoomFactor(factor);
   },
-  terminal(type, message) { if (['write', 'resize'].includes(type)) ipcRenderer.send(`terminal:${type}`, message); },
+  terminal(type, message) { if (['write', 'resize', 'glass'].includes(type)) ipcRenderer.send(`terminal:${type}`, message); },
   on(channel, callback) {
     if (!eventChannels.includes(channel)) throw new Error('Unknown event.');
     const listener = (_event, value) => callback(value);

@@ -419,6 +419,7 @@ function createTerminal(tab, id, container = tab.terminalElement, runtime) {
     Object.assign(session, { terminal, fit });
     terminal.onData(data => {
       if (runtime && !['\x1b[I', '\x1b[O', '\f'].includes(data)) session.atPromptStart = data === '\r';
+      terminalGlass?.onInput(session, data, tab.config.values);
       bridge.terminal('write', { id, data });
     });
     terminal.onResize(() => syncTerminalSize(session));
@@ -453,7 +454,8 @@ async function startTerminal(tab) {
   const id = randomUUID();
   startingTerminals.add(id);
   try {
-    await call('terminal:open', tab.id, id);
+    const glassPrompt = supportsTerminalGlass() && (tab.terminalGlass || !paneLayout(tab).showTerminal);
+    await call('terminal:open', tab.id, id, Boolean(glassPrompt));
     if (!tabs.includes(tab)) return;
     const session = createTerminal(tab, id);
     for (const message of pendingTerminal.get(id) || []) terminalMessage(message);
@@ -475,6 +477,11 @@ function renderTerminalGlass(tab) {
   const panel = $('#terminal-panel'), layout = paneLayout(tab);
   const enabled = Boolean(tab.terminalGlass && externalTab === null && !['files', 'terminal'].includes(layout.expanded));
   const dockVisible = visible(panel);
+  const tty = tab.terminals[0], glassPrompt = enabled || !dockVisible;
+  if (tty && tty.glassPrompt !== glassPrompt) {
+    tty.glassPrompt = glassPrompt;
+    bridge.terminal('glass', { id: tty.id, enabled: glassPrompt });
+  }
   terminalGlass.render(paneSession(tab), { enabled, dockVisible, fontSize: terminalFontSize(tab.config),
     centerWidth: enabled && dockVisible && panel.dataset.area === 'center' ? panel.offsetWidth : 0 });
   glassElement.setAttribute('aria-label', `Big Shell · ${tab.terminalMode === 'eternal' ? '/dev/llm' : '/dev/tty'}`);

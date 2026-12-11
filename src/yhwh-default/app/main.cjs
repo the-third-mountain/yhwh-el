@@ -123,7 +123,7 @@ async function launch() {
     }
     throw new Error('Window action is unavailable.');
   });
-  for (const type of ['write', 'resize']) {
+  for (const type of ['write', 'resize', 'glass']) {
     ipcMain.on(`terminal:${type}`, (event, message) => { if (event.senderFrame.url === entry) session.terminal(type, message); });
   }
   Menu.setApplicationMenu(process.platform === 'darwin'

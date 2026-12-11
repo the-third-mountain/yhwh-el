@@ -13,4 +13,8 @@ fi
 __yhwh_command_names() { :; }
 . "$YHWH_SHELL_LIB"
 cd() { __yhwh_cd "$@" && __yhwh_cd_hook; }
-PS1='$(__yhwh_prompt)$ '
+__yhwh_sh_prompt() {
+    __yhwh_prompt
+    if [ ! -f "${YHWH_GLASS_PROMPT_FILE:-}" ]; then printf '$ '; fi
+}
+PS1='$(__yhwh_sh_prompt)'

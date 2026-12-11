@@ -312,32 +312,6 @@ export default function installWorkspaceCommands(app) {
     @media (prefers-reduced-motion: no-preference) {
       #workspace-commands[open] { animation: workspace-command-drop 140ms ease-out; }
       @keyframes workspace-command-drop { from { opacity: 0; transform: translateY(-7px); } }
-      .workspace-command-surface[data-mist] .workspace-command-input::before,
-      .workspace-command-surface[data-mist] .workspace-command-input::after {
-        content: ''; pointer-events: none; position: absolute; left: 0; top: -22px;
-        width: min(52rem, 100%); height: 138px; z-index: 1; transform-origin: 18% 62%;
-      }
-      .workspace-command-surface[data-mist] .workspace-command-input::before {
-        background: radial-gradient(ellipse at 19% 59%, color-mix(in srgb, var(--bg) 87%, var(--purple)) 0%, transparent 45%),
-          radial-gradient(ellipse at 45% 56%, color-mix(in srgb, var(--bg) 89%, var(--text)) 5%, transparent 46%);
-        animation: workspace-command-drift 970ms steps(22, end) both;
-      }
-      .workspace-command-surface[data-mist] .workspace-command-input::after {
-        background: radial-gradient(ellipse at 17% 56%, color-mix(in srgb, var(--bg) 78%, var(--purple)) 0%, transparent 40%),
-          radial-gradient(ellipse at 34% 40%, var(--bg) 8%, transparent 46%),
-          radial-gradient(ellipse at 56% 58%, color-mix(in srgb, var(--bg) 87%, var(--text)) 6%, transparent 49%);
-        animation: workspace-command-mist 880ms steps(20, end) both;
-      }
-      @keyframes workspace-command-mist {
-        from { opacity: .98; transform: translate(-10%, 8%) scale(.58, .69) rotate(-8deg); }
-        37% { opacity: .66; transform: translate(6%, -7%) scale(.98, .87) rotate(-3deg); }
-        to { opacity: 0; transform: translate(27%, -32%) scale(1.32, .63) rotate(9deg); }
-      }
-      @keyframes workspace-command-drift {
-        from { opacity: 0; transform: translate(-4%, 12%) scale(.42, .61) rotate(7deg); }
-        37% { opacity: .78; transform: translate(8%, 0) scale(.88, .86) rotate(4deg); }
-        to { opacity: 0; transform: translate(32%, 21%) scale(1.38, .56) rotate(-7deg); }
-      }
     }
   `);
   const directoryButton = element('button', 'cd');

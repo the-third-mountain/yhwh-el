@@ -54,8 +54,13 @@ function finishLiveCommand(session) {
   session.liveCommand = undefined;
 }
 
-function start({ id, cwd, env = {}, program, terminal: native, allowExodus }) {
-  let terminal, temporary, navigationFile;
+function setGlassPrompt(filename, enabled) {
+  if (enabled) fs.writeFileSync(filename, '', { mode: 0o600 });
+  else fs.rmSync(filename, { force: true });
+}
+
+function start({ id, cwd, env = {}, program, terminal: native, allowExodus, glass }) {
+  let terminal, temporary, navigationFile, glassPromptFile;
   const login = program ? null : loginShell();
   const file = program?.file || terminalShell({ ...process.env, ...env }, login);
   const name = program ? '' : path.basename(file);
@@ -84,12 +89,22 @@ function start({ id, cwd, env = {}, program, terminal: native, allowExodus }) {
   environment.YHWH_BUNDLED_COMPLETION ||= completion(/zsh/.test(name) ? 'zsh' : 'bash');
   environment.YHWH_SHELL_LIB = path.join(root, 'lib/yhwh/session');
   environment.YHWH_HOME_RC = etc('shell', 'home-rc');
+  delete environment.YHWH_GLASS_PROMPT_FILE;
   let args = program?.args || [];
   try {
-    if (/bash|zsh/.test(name)) {
+    const readlineNavigation = /bash|zsh/.test(name);
+    if (readlineNavigation || typeof glass === 'boolean') {
       temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'yhwh-shell-'));
+    }
+    if (readlineNavigation) {
       navigationFile = path.join(temporary, 'cd');
       environment.YHWH_NAVIGATION_FILE = navigationFile;
+    }
+    // Prompt changes must not send input into the foreground program.
+    if (typeof glass === 'boolean') {
+      glassPromptFile = path.join(temporary, 'glass');
+      environment.YHWH_GLASS_PROMPT_FILE = glassPromptFile;
+      if (glass) setGlassPrompt(glassPromptFile, true);
     }
     if (/bash/.test(name)) args = ['--rcfile', etc('shell', 'bashrc'), '-i'];
     else if (/zsh/.test(name)) {
@@ -98,7 +113,19 @@ function start({ id, cwd, env = {}, program, terminal: native, allowExodus }) {
       environment.ZDOTDIR = temporary;
       args = ['-i'];
     } else if (name === 'fish') args = ['-i', '--init-command', 'source ' + quoteFish(etc('shell', 'fishrc'))];
-    else if (/powershell|pwsh/.test(name)) args = ['-NoLogo', '-NoExit', '-Command', 'function global:prompt { $esc = [char]27; if ($PWD.Provider.Name -eq "FileSystem") { [Console]::Write("${esc}]7;" + ([Uri]$PWD.ProviderPath).AbsoluteUri + "`a") }; [Console]::Write("${esc}]133;A`a"); "PS $($PWD)> " }'];
+    else if (/powershell|pwsh/.test(name)) args = ['-NoLogo', '-NoExit', '-Command', [
+      'function global:prompt {',
+      '  $esc = [char]27',
+      '  if ($PWD.Provider.Name -eq "FileSystem") {',
+      '    [Console]::Write("${esc}]7;" + ([Uri]$PWD.ProviderPath).AbsoluteUri + "`a")',
+      '  }',
+      '  [Console]::Write("${esc}]133;A`a")',
+      '  if ($env:YHWH_GLASS_PROMPT_FILE -and (Test-Path -LiteralPath $env:YHWH_GLASS_PROMPT_FILE)) {',
+      '    return "${esc}[0m"',
+      '  }',
+      '  "PS $($PWD)> "',
+      '}',
+    ].join('\n')];
     else if (/^(sh|dash|ash|ksh)$/.test(name)) {
       environment.YHWH_HOST_ENV = environment.ENV;
       environment.ENV = etc('shell', 'shrc');
@@ -110,7 +137,7 @@ function start({ id, cwd, env = {}, program, terminal: native, allowExodus }) {
     if (temporary) fs.rmSync(temporary, { recursive: true, force: true });
     throw error;
   }
-  const session = { id, terminal, program, cwd, name, navigationFile, temporary, pending: null, ready: false, tail: '' };
+  const session = { id, terminal, program, cwd, name, navigationFile, glassPromptFile, temporary, pending: null, ready: false, tail: '' };
   const sudo = allowExodus && !program && !native && supportedShell(name) && trustedSudo();
   if (sudo) session.exodus = createExodusTerminal({
     sudo, ready: () => session.ready && foregroundShell(terminal.pid), flush: () => flush(session),
@@ -265,6 +292,9 @@ process.on('message', async message => {
     if (message.type === 'resize') session.terminal.resize(Math.max(2, Math.min(500, message.cols)), Math.max(2, Math.min(200, message.rows)));
     if (message.type === 'close') return closeTerminal(session);
     if (session.program) return;
+    if (message.type === 'glass' && session.glassPromptFile && typeof message.enabled === 'boolean') {
+      setGlassPrompt(session.glassPromptFile, message.enabled);
+    }
     if (message.type === 'cd') changeDirectory(session, message.cwd);
     if (message.type === 'anchor') {
       if (/bash|zsh/.test(session.name)) session.refresh = true;

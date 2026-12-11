@@ -75,7 +75,7 @@ for __yhwh_map in emacs-standard vi-insert vi-command; do
     fi
 done
 unset __yhwh_map
-# Keep the last component of long paths in the prompt.
+# Keep the last component of long paths and restore the configured prompt after glass.
 __yhwh_clip_prompt() {
     if [[ $PS1 != "${__yhwh_previous_prompt-}" ]]; then
         __yhwh_full_prompt=$PS1
@@ -83,7 +83,9 @@ __yhwh_clip_prompt() {
     PS1=${__yhwh_full_prompt-}
     local base=${HOME-}
     base=${base%/}
-    if [[ $PWD != / && -n ${HOME-} && ( $PWD == "$base" || $PWD == "$base/"* ) ]] && shopt -q promptvars; then
+    if [[ -f ${YHWH_GLASS_PROMPT_FILE:-} ]]; then
+        PS1=''
+    elif [[ $PWD != / && -n ${HOME-} && ( $PWD == "$base" || $PWD == "$base/"* ) ]] && shopt -q promptvars; then
         __yhwh_prompt_directory='~'${PWD#"$base"}
         if (( ${#__yhwh_prompt_directory} > 30 )) && [[ ${PWD#"$base"/} == */* ]]; then
             __yhwh_prompt_directory='~/…/'${PWD##*/}

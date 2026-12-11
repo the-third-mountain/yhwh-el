@@ -44,3 +44,16 @@ fi
 autoload -Uz add-zsh-hook
 add-zsh-hook chpwd __yhwh_cd_hook
 add-zsh-hook precmd __yhwh_prompt
+if [[ -n ${YHWH_GLASS_PROMPT_FILE:-} ]]; then
+    __yhwh_zsh_glass_prompt() {
+        if [[ ${PS1-} != "${__yhwh_previous_ps1-}" ]]; then __yhwh_dock_ps1=${PS1-}; fi
+        if [[ ${RPS1-} != "${__yhwh_previous_rps1-}" ]]; then __yhwh_dock_rps1=${RPS1-}; fi
+        if [[ -f $YHWH_GLASS_PROMPT_FILE ]]; then
+            PS1='' RPS1=''
+        else
+            PS1=${__yhwh_dock_ps1-} RPS1=${__yhwh_dock_rps1-}
+        fi
+        __yhwh_previous_ps1=$PS1 __yhwh_previous_rps1=$RPS1
+    }
+    add-zsh-hook precmd __yhwh_zsh_glass_prompt
+fi

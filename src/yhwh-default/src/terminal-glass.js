@@ -44,6 +44,10 @@ export function createTerminalGlass(root, focus) {
 
   function render(session, { enabled, dockVisible, centerWidth, fontSize }) {
     root.hidden = !enabled;
+    if (!enabled) {
+      root.removeAttribute('data-typing');
+      root.removeAttribute('data-mist');
+    }
     root.style.setProperty('--center-terminal-width', `${centerWidth}px`);
     const inGlass = enabled && !dockVisible ? session : undefined;
     if (mounted && mounted !== inGlass) {
@@ -83,5 +87,17 @@ export function createTerminalGlass(root, focus) {
     if (next) queuePaint();
   }
 
-  return { render, owns: session => mounted === session && Boolean(session) };
+  function onInput(session, data, settings) {
+    if (root.hidden || (session !== mounted && session !== mirrored) || root.hasAttribute('data-typing')) return;
+    const text = data.startsWith('\x1b[200~') ? data.slice(6, -6) : data;
+    const first = text.charCodeAt(0);
+    if (!text || first < 32 || (first >= 127 && first <= 159)) return;
+    root.setAttribute('data-typing', '');
+    if (!document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches
+        && settings.spatial_effects !== 'false' && !['0', 'false'].includes(settings.motion)) {
+      root.setAttribute('data-mist', '');
+    }
+  }
+
+  return { render, onInput, owns: session => mounted === session && Boolean(session) };
 }

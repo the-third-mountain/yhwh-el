@@ -11,6 +11,7 @@ async function verify(interfaceName) {
   try {
     await fs.mkdir(folder, { recursive: true });
     await fs.writeFile(path.join(folder, 'fixture.txt'), 'file visible in Files\n');
+    await fs.writeFile(path.join(home, '.bashrc'), "PS1='GLASS_TEST> '\n");
     const rootBashrc = path.join(home, 'root-bashrc');
     await fs.writeFile(rootBashrc, '');
     const agent = path.join(home, 'codex');
@@ -30,6 +31,7 @@ readline.createInterface({ input: process.stdin, output: process.stdout, termina
     app = await electron.launch({ executablePath: require('../../lib/electron.cjs')(), args: [path.resolve(__dirname, '..'), '--disable-gpu', '--cwd', work], env });
     const page = await app.firstWindow();
     page.setDefaultTimeout(10000);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.waitForFunction(() => window.YHWH?.workspaceShellInput && window.YHWH.definitionFiles);
     const tools = page.getByRole('navigation', { name: 'Shell tools' });
     assert.deepEqual(await tools.getByRole('button').allTextContents(), ['bin', 'sh', '#!']);
@@ -39,6 +41,8 @@ readline.createInterface({ input: process.stdin, output: process.stdout, termina
     const input = pane => pane.locator('.xterm-helper-textarea');
     const rows = pane => pane.locator('.xterm-rows:visible');
     const line = (pane, value) => rows(pane).getByText(value, { exact: true });
+    const background = surface => surface.evaluate(element => getComputedStyle(element).backgroundColor);
+    const transparent = 'rgba(0, 0, 0, 0)';
     const shell = async (pane, source) => {
       await input(pane).focus();
       await page.keyboard.type(source);
@@ -48,12 +52,20 @@ readline.createInterface({ input: process.stdin, output: process.stdout, termina
     await sh.click();
     await glass.waitFor();
     assert.equal(await lower.isVisible(), false);
-    assert.equal(await glass.evaluate(surface => getComputedStyle(surface).backgroundColor), 'rgba(0, 0, 0, 0)');
-    await input(glass).waitFor({ state: 'attached' });
+    assert.equal(await background(glass), transparent);
+    assert.equal(await background(glass.locator('.xterm')), transparent);
+    assert.equal(await background(glass.locator('.xterm-scrollable-element')), transparent);
+    await input(glass).and(page.locator(':focus')).waitFor({ state: 'attached' });
     const terminalId = await ttyId();
     assert.ok(terminalId);
-    await shell(glass, 'live_value=shared; cd "folder with spaces"; printf "TTY_%s\\n" "$live_value"');
+    await page.keyboard.press('ArrowLeft');
+    assert.equal(await glass.getAttribute('data-mist'), null);
+    await page.keyboard.type('l');
+    assert.equal(await glass.getAttribute('data-mist'), '');
+    assert.equal(await glass.evaluate(element => getComputedStyle(element, '::after').animationName), 'workspace-command-mist');
+    await shell(glass, 'ive_value=shared; cd "folder with spaces"; printf "TTY_%s\\nPS1_<%s>\\n" "$live_value" "$PS1"');
     await line(glass, 'TTY_shared').waitFor();
+    await line(glass, 'PS1_<>').waitFor();
     await page.waitForFunction(folder => window.YHWH.active().cwd === folder, folder);
     await page.waitForFunction(filename => Boolean(document.querySelector(`[data-path="${CSS.escape(filename)}"]`)), path.join(folder, 'fixture.txt'));
     await page.keyboard.press('Control+g');
@@ -66,6 +78,7 @@ readline.createInterface({ input: process.stdin, output: process.stdout, termina
     await page.evaluate(() => window.YHWH.run('terminal-bottom'));
     await lower.waitFor();
     const tty = lower.locator('#terminals');
+    assert.notEqual(await background(tty.locator('.xterm-scrollable-element')), transparent);
     await line(tty, 'TTY_shared').waitFor();
     await line(glass, 'TTY_shared').waitFor();
     assert.equal(await ttyId(), terminalId);
@@ -154,10 +167,17 @@ readline.createInterface({ input: process.stdin, output: process.stdout, termina
     await sh.click();
     await glass.waitFor({ state: 'hidden' });
     assert.equal(await ttyId(), terminalId);
+    await shell(tty, 'printf "DOCK_%s\\n" "$live_value"');
+    await line(tty, 'DOCK_shared').waitFor();
+    await rows(tty).getByText('GLASS_TEST>', { exact: true }).waitFor();
 
     await page.evaluate(() => window.YHWH.run('new-tab'));
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.keyboard.press('p');
     await input(glass).and(page.locator(':focus')).waitFor({ state: 'attached' });
+    assert.equal(await glass.getAttribute('data-typing'), '');
+    assert.equal(await glass.getAttribute('data-mist'), null);
+    assert.equal(await glass.evaluate(element => getComputedStyle(element, '::after').animationName), 'none');
     await shell(glass, 'rintf "FIRST_%s\\n" key');
     await line(glass, 'FIRST_key').waitFor();
   } finally {

@@ -403,7 +403,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     } finally { workspaceJobs.delete(id); }
   }
 
-  async function startTerminal(focus, id, { eternal = false, external = false, prompt } = {}) {
+  async function startTerminal(focus, id, { eternal = false, external = false, prompt, glass } = {}) {
     if (typeof id !== 'string' || !id || terminals.has(id)) throw new Error('Invalid terminal.');
     const { cwd, directory, config, env } = await terminalContext(focus, external);
     const { backend_agent: agent, backend_permissions: permissions, backend_reasoning: reasoning } = config.values;
@@ -420,6 +420,9 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     const job = { type: 'start', id, cwd, env: program?.env ? { ...env, ...program.env } : env,
       allowExodus: !external && !program && exodusAvailable(),
       program: program && { file: program.file, args: program.args, sandboxed: program.session.mode === 'samuel' } };
+    if (!nativeDirectory && !external && !program && (desktop || three)) {
+      job.glass = glass ?? (config.values.terminal !== 'true');
+    }
     try {
       if (nativeDirectory || external) await systemTerminals.start(job, () => terminals.get(id) === focus.id, Boolean(nativeDirectory && !external));
       else host.send(job);
@@ -661,9 +664,9 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       return prefixes;
     });
     handle('focus:close', closeFocus);
-    handle('terminal:open', async (id, terminalId) => {
+    handle('terminal:open', async (id, terminalId, glass) => {
       const focus = focuses.get(id); if (!focus) throw new Error('Closed tab.');
-      await startTerminal(focus, terminalId);
+      await startTerminal(focus, terminalId, { glass: typeof glass === 'boolean' ? glass : undefined });
     });
     handle('eternal:open', async (id, terminalId, prompt) => {
       const focus = focuses.get(id); if (!focus) throw new Error('Closed tab.');
@@ -913,7 +916,12 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
   }
 
   function terminal(type, message) {
-    if (['write', 'resize'].includes(type) && terminals.has(message?.id)) sendTerminal({ ...message, type });
+    if (!terminals.has(message?.id)) return;
+    if (['write', 'resize'].includes(type)) sendTerminal({ ...message, type });
+    if (type === 'glass' && typeof message.enabled === 'boolean'
+        && focuses.get(terminals.get(message.id))?.terminalId === message.id) {
+      sendTerminal({ type, id: message.id, enabled: message.enabled });
+    }
   }
 
   function quit(closeFocus = false) {
