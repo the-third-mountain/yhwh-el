@@ -7,8 +7,9 @@ import { loadTerminalImages } from './terminal-images.js';
 import { createTerminalGlass } from './terminal-glass.js';
 import { cursorCharLeft, cursorCharRight, cursorLineDown, cursorLineUp } from '@codemirror/commands';
 import '@xterm/xterm/css/xterm.css';
-import { createEditor, loadEditorLanguage, setLanguage, setEditorMode, formatText, renderDictionary, renderMarkdown, applyDocumentStyle, highlightMarkdownBlocks, sectionTarget } from './editor.js';
-import { languages, languageID, languageLabel, fileExtension } from '../../lib/editor-language.mjs';
+import { createEditor, loadEditorLanguage, setLanguage, setEditorMode, formatText, renderDictionary, renderMarkdown, renderReadingMarkdown, applyDocumentStyle, highlightMarkdownBlocks, sectionTarget } from './editor.js';
+import { languageLabel, fileExtension } from '../../lib/editor-language.mjs';
+import { mountLanguagePicker } from './language-picker.js';
 import { linkAt } from './live-markdown.js';
 import { resolveLocalLink } from '../../lib/wiki-link.mjs';
 import { createVerseUI } from './verses.js';
@@ -98,17 +99,12 @@ function changeInterfaceZoom(direction) {
   }, 1500);
 }
 registerWheelZoom(window, changeInterfaceZoom);
-const languagePicker = $('#language-picker');
-languagePicker.add(new Option('Plain Text', 'plain'));
-for (const item of [...languages].sort((a, b) => a.name.localeCompare(b.name))) {
-  languagePicker.add(new Option(item.name, languageID(item)));
-}
-languagePicker.onchange = async () => {
-  const tab = active(), selection = languagePicker.value;
+const languagePicker = mountLanguagePicker($('#language-controls'), async selection => {
+  const tab = active();
   if (!tab?.editor) return;
   try { await changeDocumentLanguage(tab, selection); }
   catch (error) { notice(error.message); if (tab === active()) updateEditorStatus(tab); }
-};
+});
 for (const button of document.querySelectorAll('button[data-file-icon]')) button.innerHTML = fileIcons[button.dataset.fileIcon];
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const call = (channel, ...args) => bridge.call(channel, ...args);
@@ -1327,14 +1323,11 @@ function updateEditorStatus(tab) {
   const cursor = $('#cursor-position');
   $('#document').toggleAttribute('data-text-editor', Boolean(tab.editor));
   document.body.toggleAttribute('data-editing-text', editing);
-  $('#language-controls').hidden = !editing;
+  languagePicker.update(editing ? tab.file : null);
   $('#file-encoding').textContent = editing ? ui("utf-8-", tab.file.newline === '\r\n' ? 'CRLF' : 'LF') : '';
   cursor.hidden = !editing;
   if (!editing) { cursor.textContent = ''; return; }
   const { file, editor } = tab;
-  languagePicker.options[0].textContent = `Auto · ${languageLabel(file.detectedLanguage)}`;
-  languagePicker.value = file.languageSelection;
-  languagePicker.title = `Syntax highlighting · ${file.mime}`;
   $('#language-why').hidden = file.languageSelection === 'auto';
   const position = editor.state.selection.main.head, line = editor.state.doc.lineAt(position);
   cursor.textContent = ui("ln-col", line.number, position - line.from + 1);
@@ -1747,8 +1740,16 @@ async function openFile(filename, tab = active(), options = {}) {
     tab.document.replaceChildren(preview);
   } else if (file.kind === 'text') {
     applyDocumentStyle(tab.document, file.language === 'markdown' ? file.content : '');
-    const editor = await createEditor(tab.document.querySelector('.editor-host'), file, content => {
+    const editor = await createEditor(tab.document.querySelector('.editor-host'), file, (content, transaction) => {
       if (file.language === 'markdown') applyDocumentStyle(tab.document, content);
+      if (file.mode === 'reading' && transaction.transactions.some(change => change.docChanged && !change.isUserEvent('input.task.reading'))) {
+        const reading = tab.document.querySelector('.reading-view');
+        const scroll = reading.scrollTop;
+        const focused = reading.contains(document.activeElement);
+        renderReading(tab, reading);
+        reading.scrollTop = scroll;
+        if (focused) reading.focus({ preventScroll: true });
+      }
       tab.dirty = content !== tab.file.content.replace(/\r\n/g, '\n');
       if (tab.id === activeId) { $('#dirty-indicator').textContent = tab.autosaveError ? 'Autosave paused · unsaved' : tab.dirty ? ui("unsaved") : ''; tabTitles(); }
       emit('change', { path: file.path, content });
@@ -2430,9 +2431,7 @@ function settings(category = 'appearance', recent) {
   };
 }
 function languageMenu() {
-  if (languagePicker.closest('[hidden]')) return;
-  languagePicker.focus();
-  if (navigator.userActivation?.isActive) languagePicker.showPicker?.();
+  languagePicker.open();
 }
 
 async function changeDocumentLanguage(tab, selection, detected) {
@@ -2522,16 +2521,19 @@ function toggleMarkdownSource() {
   const mode = tab.file.mode === 'source' ? 'live' : 'source';
   changeMarkdownMode(tab, mode);
 }
+function renderReading(tab, reading) {
+  const dictionary = tab.file.dictionary && renderDictionary(tab.editor.state.doc.toString());
+  if (dictionary) reading.innerHTML = dictionary;
+  else renderReadingMarkdown(reading, tab.editor, tab.file.linkPath || tab.file.path);
+  highlightMarkdownBlocks(reading);
+}
 function changeMarkdownMode(tab, mode, reconfigure = true) {
   const editor = tab.document.querySelector('.editor-host');
   const reading = tab.document.querySelector('.reading-view');
   const leavingReading = !reading.hidden;
   if (mode === 'reading') {
     const ratio = tab.editor.scrollDOM.scrollTop / Math.max(1, tab.editor.scrollDOM.scrollHeight - tab.editor.scrollDOM.clientHeight);
-    const text = tab.editor.state.doc.toString();
-    reading.innerHTML = (tab.file.dictionary && renderDictionary(text))
-      || renderMarkdown(text, tab.file.linkPath || tab.file.path, 'document');
-    highlightMarkdownBlocks(reading);
+    renderReading(tab, reading);
     reading.tabIndex = 0; reading.setAttribute('aria-label', 'Reading view');
     reading.hidden = false;
     reading.scrollTop = ratio * (reading.scrollHeight - reading.clientHeight);
@@ -4413,7 +4415,7 @@ function ownsNativeKey(event) {
 function keysBlocked(event, overlay = document.querySelector('dialog[open]')) {
   const tab = active();
   return !tab || event.defaultPrevented || event.isComposing || !!overlay
-    || event.target.id === 'workspace-password'
+    || event.target.id === 'workspace-password' || event.target.closest('#language-popover')
     || (event.key === 'Tab' && !(event.ctrlKey || event.metaKey))
     || (typeof $('#directory-menu').showPopover === 'function' && !!document.querySelector('.directory-menu:popover-open'));
 }

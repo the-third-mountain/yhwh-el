@@ -9,7 +9,7 @@ import { languages, description } from '../../lib/editor-language.mjs';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { indentWithTab, insertTab } from '@codemirror/commands';
 import { searchKeymap, highlightSelectionMatches } from '@codemirror/search';
-import { liveMarkdown, wikiLinks } from './live-markdown.js';
+import { liveMarkdown, wikiLinks, taskMarker, taskCheckbox, toggleTask } from './live-markdown.js';
 import { dictionaryNote, headingID, wikiPattern, wikiReference } from '../../lib/wiki-link.mjs';
 import { highlightTree, tags } from '@lezer/highlight';
 import { marked } from 'marked';
@@ -44,7 +44,11 @@ export function renderDictionary(text) {
 }
 
 export function renderMarkdown(text, filename, context) {
-  if (context === 'document') text = text.slice(markdownProperties(text).length);
+  const start = context === 'document' ? markdownProperties(text).length : 0;
+  return markdownTemplate(text.slice(start), filename, context).innerHTML;
+}
+
+function markdownTemplate(text, filename, context) {
   const template = document.createElement('template');
   const forbidden = ['style', 'input', 'form'], attributes = ['style'];
   if (context === 'chat') {
@@ -52,7 +56,7 @@ export function renderMarkdown(text, filename, context) {
     attributes.push('id', 'name', 'class', 'autofocus', 'tabindex', 'contenteditable', 'download', 'ping', 'target');
   }
   template.innerHTML = DOMPurify.sanitize(marked.parse(text), { FORBID_TAGS: forbidden, FORBID_ATTR: attributes, ALLOW_DATA_ATTR: context !== 'chat' });
-  if (context === 'chat') return template.innerHTML;
+  if (context === 'chat') return template;
   const ids = new Set();
   for (const heading of template.content.querySelectorAll('h1,h2,h3,h4,h5,h6')) {
     const base = headingID(heading.textContent);
@@ -69,7 +73,65 @@ export function renderMarkdown(text, filename, context) {
       if (!/^[a-z][\w+.-]*:/i.test(source)) image.src = new URL(source, base).href;
     }
   }
-  return template.innerHTML;
+  return template;
+}
+
+export function renderReadingMarkdown(container, view, filename) {
+  const source = view.state.doc.toString();
+  const properties = markdownProperties(source).length;
+  const text = source.slice(properties);
+  const tasks = [];
+  markdownLanguage.parser.parse(text).iterate({
+    enter({ name, node }) {
+      if (name !== 'ListItem') return;
+      const task = taskMarker(node, (from, to) => text.slice(from, to));
+      if (task) tasks.push(task);
+    },
+  });
+  if (!tasks.length) {
+    container.replaceChildren(markdownTemplate(text, filename, 'document').content);
+    return;
+  }
+  // Carry the exact source position through Markdown rendering, including duplicate tasks and empty items.
+  const tag = '\ue000' + crypto.getRandomValues(new Uint32Array(4)).join('-') + ':';
+  let offset = 0;
+  const parts = tasks.map(({ from }, index) => {
+    const part = text.slice(offset, from) + tag + index + '\ue001';
+    offset = from + 3;
+    return part;
+  });
+  parts.push(text.slice(offset));
+  const { content } = markdownTemplate(parts.join(''), filename, 'document');
+  const markers = new RegExp(tag + '(\\d+)\\ue001', 'g');
+  const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) if (walker.currentNode.data.includes(tag)) nodes.push(walker.currentNode);
+  for (const node of nodes) {
+    const replacement = document.createDocumentFragment();
+    let start = 0;
+    for (const match of node.data.matchAll(markers)) {
+      replacement.append(node.data.slice(start, match.index));
+      const { from, checked } = tasks[Number(match[1])];
+      const item = node.parentElement?.closest('li');
+      if (item && !node.parentElement.closest('a, pre, code')) {
+        const labelStart = from + 3;
+        const lineEnd = text.indexOf('\n', labelStart);
+        const label = text.slice(labelStart, lineEnd < 0 ? text.length : lineEnd).trim();
+        const checkbox = taskCheckbox(checked, label);
+        checkbox.classList.add('reading-task');
+        checkbox.addEventListener('change', () => {
+          if (!toggleTask(view, properties + from, 'input.task.reading')) checkbox.checked = !checkbox.checked;
+        });
+        replacement.append(checkbox);
+      } else {
+        replacement.append(text.slice(from, from + 3));
+      }
+      start = match.index + match[0].length;
+    }
+    replacement.append(node.data.slice(start));
+    node.replaceWith(replacement);
+  }
+  container.replaceChildren(content);
 }
 
 export function sectionTarget(container, fragments) {
@@ -208,7 +270,7 @@ export async function createEditor(parent, file, changed, cursor, follow) {
         && target.state.facet(indentUnit) === '\t' ? insertTab(target) : indentWithTab.run(target) }, ...searchKeymap, ...foldKeymap]),
       language.of(languageExtensions(file.language, support)), presentation.of(presentationExtensions(file.language, file.mode, follow)),
       EditorView.updateListener.of(update => {
-        if (update.docChanged) changed(view.state.doc.toString());
+        if (update.docChanged) changed(view.state.doc.toString(), update);
         if (update.selectionSet || update.docChanged) { const pos = view.state.selection.main.head; const line = view.state.doc.lineAt(pos); cursor(line.number, pos - line.from + 1); }
       }),
     ] }),

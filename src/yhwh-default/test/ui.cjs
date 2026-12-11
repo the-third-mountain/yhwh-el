@@ -71,8 +71,9 @@ createInterface({ input: socket }).on('line', line => {
   const editorFixture = [
     '---', 'cssclasses: [font-mono, large-text]', '---', '',
     ...headings.flatMap((heading, index) => ['#'.repeat(index + 1) + ' ' + heading, '']),
-    '- [ ] Check off a task', '', 'move this', 'through here', '',
-    '```sh', 'echo "$HOME"', '```', '',
+    '- [ ] Check off a task', '  - [ ] Check off a task', '- [ ]', '- Keep a bullet', '',
+    '> 1. [X] Quoted task', '', 'move this', 'through here', '',
+    '```sh', 'echo "$HOME"', '- [ ] Not a task in a code fence', '```', '',
   ].join('\n');
   await fs.writeFile(path.join(directory, 'editor-fixture.md'), editorFixture);
   await fs.writeFile(path.join(directory, 'Makefile'), 'CC := cc\n.PHONY: all\nall: main.c\n\t@echo "$(CC)"\n');
@@ -333,8 +334,15 @@ process.stdin.on('data', chunk => {
     await run('new-tab');
     await open(path.join(directory, 'editor-fixture.md'));
     const picker = page.locator('#language-picker'), why = page.locator('#language-why');
-    assert.equal(await picker.inputValue(), 'auto');
-    assert.equal(await picker.locator(':checked').textContent(), 'Auto · Markdown');
+    const languageSearch = page.getByRole('combobox', { name: 'Search file types' });
+    const languageOption = id => page.locator(`#language-options [data-language="${id}"]`);
+    async function selectFileType(id) {
+      await picker.click();
+      await languageOption(id).click();
+      await page.waitForFunction(selection => window.YHWH.active().file.languageSelection === selection, id);
+      assert.equal(await picker.getAttribute('aria-expanded'), 'false');
+    }
+    assert.equal(await picker.textContent(), 'Auto · Markdown');
     assert.equal(await why.isVisible(), false);
     const activeDocument = page.locator('.document-content:visible');
     assert.match(await activeDocument.getAttribute('class'), /font-mono large-text/);
@@ -347,9 +355,15 @@ process.stdin.on('data', chunk => {
       }
     }
     await verifyHeadingColors(level => `.live-h${level}`);
-    await activeDocument.locator('[data-task-marker]').click();
+    const editTasks = activeDocument.locator('[data-task-marker]');
+    assert.equal(await editTasks.count(), 4);
+    assert.equal(await editTasks.first().locator('..').textContent(), 'Check off a task');
+    assert.equal(await activeDocument.locator('.cm-line').filter({ hasText: 'Keep a bullet' }).textContent(), '• Keep a bullet');
+    await editTasks.first().click();
     assert.match(await page.evaluate(() => window.YHWH.getEditor().state.doc.toString()), /- \[x\] Check off a task/);
     await run('markdown-source');
+    assert.equal(await editTasks.count(), 0);
+    assert.equal(await activeDocument.locator('.cm-line').filter({ hasText: 'Check off a task' }).first().textContent(), '- [x] Check off a task');
     await verifyHeadingColors(level => `.cm-header-${level}`);
     await page.evaluate(() => {
       const editor = window.YHWH.getEditor(), from = editor.state.doc.toString().indexOf('move this');
@@ -365,14 +379,14 @@ process.stdin.on('data', chunk => {
     assert.match(await page.evaluate(() => window.YHWH.getEditor().state.doc.toString()), /through here\n\*\*move this\*\*/);
     const selection = () => page.evaluate(() => window.YHWH.getEditor().state.selection.toJSON());
     const selectionBeforeHighlighting = await selection();
-    await picker.selectOption('plain');
+    await selectFileType('plain');
     await page.waitForFunction(() => window.YHWH.active().file.language === 'plain');
     assert.deepEqual(await selection(), selectionBeforeHighlighting);
     await page.keyboard.press('Control+z');
     assert.match(await page.evaluate(() => window.YHWH.getEditor().state.doc.toString()), /\*\*move this\*\*\nthrough here/);
     await page.keyboard.press('Control+Shift+Z');
     assert.match(await page.evaluate(() => window.YHWH.getEditor().state.doc.toString()), /through here\n\*\*move this\*\*/);
-    await picker.selectOption('auto');
+    await selectFileType('auto');
     await page.waitForFunction(() => window.YHWH.active().file.language === 'markdown' && window.YHWH.active().file.mode === 'source');
     await page.keyboard.press('F3');
     await activeDocument.locator('.cm-search input').first().fill('move');
@@ -380,12 +394,23 @@ process.stdin.on('data', chunk => {
     await run('reading-view');
     await verifyHeadingColors(level => `.reading-view h${level}`);
     assert.doesNotMatch(await activeDocument.locator('.reading-view').textContent(), /cssclasses/);
-    assert.equal(await activeDocument.locator('.reading-task').getAttribute('aria-checked'), 'true');
+    const readingTasks = activeDocument.locator('.reading-task');
+    assert.deepEqual(await readingTasks.evaluateAll(tasks => tasks.map(task => task.checked)), [true, false, false, true]);
+    assert.equal(await readingTasks.first().evaluate(task => getComputedStyle(task.closest('li')).listStyleType), 'none');
+    await readingTasks.nth(1).click();
+    await readingTasks.nth(2).press('Space');
+    await readingTasks.nth(3).click();
+    assert.deepEqual(await readingTasks.evaluateAll(tasks => tasks.map(task => task.checked)), [true, true, true, false]);
+    const taskSource = await page.evaluate(() => window.YHWH.getEditor().state.doc.toString());
+    assert.match(taskSource, /- \[x\] Check off a task\n  - \[x\] Check off a task\n- \[x\]\n- Keep a bullet/);
+    assert.match(taskSource, /> 1\. \[ \] Quoted task/);
+    assert.match(taskSource, /- \[ \] Not a task in a code fence/);
     await activeDocument.locator('.reading-view pre [class^="syntax-"]').first().waitFor();
     await activeDocument.locator('.reading-view').evaluate(element => { element.scrollTop = 0; });
     await page.screenshot({ path: path.join(artifacts, '18-everforest-reading.png') });
     await run('view-mode');
     await run('save');
+    assert.equal(await fs.readFile(path.join(directory, 'editor-fixture.md'), 'utf8'), taskSource);
     await run('close-tab');
     assert.equal(await page.locator('#margin-box').isVisible(), false);
     await run('margins');
@@ -784,7 +809,7 @@ process.stdin.on('data', chunk => {
     console.log('✓ bidirectional real shell/file-manager cwd; independent app tabs; CLI routes to its originating tab');
 
     await open(path.join(directory, 'data.json')); await run('view-mode'); await run('save');
-    assert.equal(await picker.locator(':checked').textContent(), 'Auto · JSON');
+    assert.equal(await picker.textContent(), 'Auto · JSON');
     const syntaxColors = await activeDocument.locator('.cm-line span').evaluateAll(spans => [...new Set(spans.map(span => getComputedStyle(span).color))]);
     assert.ok(syntaxColors.includes('rgb(167, 192, 128)') && syntaxColors.includes('rgb(219, 188, 127)'), syntaxColors);
     assert.match(await fs.readFile(path.join(directory, 'data.json'), 'utf8'), /\n  "hello"/);
@@ -793,25 +818,37 @@ process.stdin.on('data', chunk => {
     await open(path.join(directory, 'page.html')); await run('view-mode'); await run('save');
     assert.match(await fs.readFile(path.join(directory, 'page.html'), 'utf8'), /\n/);
     await open(path.join(directory, 'Makefile'));
-    assert.equal(await picker.locator(':checked').textContent(), 'Auto · Makefile');
+    assert.equal(await picker.textContent(), 'Auto · Makefile');
     assert.equal(await activeDocument.locator('.syntax-function').filter({ hasText: /^all$/ }).count(), 1);
     assert.equal(await activeDocument.locator('.syntax-property').filter({ hasText: /^CC$/ }).count(), 1);
     const recipe = activeDocument.locator('.cm-line').filter({ hasText: '@echo' });
     assert.deepEqual(await recipe.locator('.syntax-string').allTextContents(), ['"', '"']);
     await open(path.join(directory, 'boop'));
-    assert.equal(await picker.locator(':checked').textContent(), 'Auto · Plain Text');
-    await picker.selectOption('python');
+    assert.equal(await picker.textContent(), 'Auto · Plain Text');
+    await run('language');
+    assert.equal(await languageSearch.evaluate(input => document.activeElement === input), true);
+    await languageSearch.fill('no matching language');
+    assert.equal(await page.locator('#language-empty').isVisible(), true);
+    await page.keyboard.press('Escape');
+    assert.equal(await picker.getAttribute('aria-expanded'), 'false');
+    await picker.click();
+    await languageSearch.fill('pyth');
+    assert.equal(await languageOption('python').isVisible(), true);
+    assert.equal(await languageOption('markdown').isVisible(), false);
+    await page.keyboard.press('Enter');
     await page.waitForFunction(() => window.YHWH.active().file.language === 'python');
     await why.click();
     await page.locator('#dialog textarea').fill('Discard this explanation');
     await page.keyboard.press('Escape');
     const log = path.join(config, 'var/lib/editor/language-feedback.tsv');
     await assert.rejects(fs.stat(log), { code: 'ENOENT' });
-    await picker.selectOption('shell');
+    await picker.click();
+    await languageSearch.fill('bash');
+    await languageOption('shell').click();
     await page.waitForFunction(() => window.YHWH.active().file.language === 'shell');
-    await picker.selectOption('auto');
+    await selectFileType('auto');
     await why.waitFor({ state: 'hidden' });
-    await picker.selectOption('markdown');
+    await selectFileType('markdown');
     await why.click();
     const reason = 'These notes use Markdown.\nThis line has a tab\tand a backslash: \\.';
     await page.locator('#dialog textarea').fill(reason);
@@ -824,12 +861,12 @@ process.stdin.on('data', chunk => {
     assert.equal(records.length, 1);
     assert.deepEqual(records[0].split('\t').slice(1), [path.join(directory, 'boop'), 'text/plain', 'plain', 'markdown', 'These notes use Markdown.\\nThis line has a tab\\tand a backslash: \\\\.']);
     assert.equal(await fs.readFile(path.join(directory, 'boop'), 'utf8'), 'a plain file\n');
-    await picker.selectOption('auto');
+    await selectFileType('auto');
     await why.waitFor({ state: 'hidden' });
-    assert.equal(await picker.locator(':checked').textContent(), 'Auto · Markdown');
+    assert.equal(await picker.textContent(), 'Auto · Markdown');
     await open(path.join(directory, 'page.html'));
     await open(path.join(directory, 'boop'));
-    assert.equal(await picker.locator(':checked').textContent(), 'Auto · Markdown');
+    assert.equal(await picker.textContent(), 'Auto · Markdown');
     assert.equal(await why.isVisible(), false);
     console.log('✓ Everforest Markdown modes and editing keys, automatic highlighting, manual override, and flat feedback/rules');
 

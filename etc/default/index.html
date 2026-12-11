@@ -148,7 +148,16 @@
     <button type="button" id="global-directory" data-command="global-directory" title="Open ~/.global in Files">~/.global</button>
     <button type="button" id="higher-help" data-command="mount-directory">/mnt</button>
     <div class="status-end">
-      <span id="cursor-position" hidden></span><span id="file-encoding"></span><div id="language-controls" hidden><select id="language-picker" aria-label="Syntax highlighting language"><option value="auto">Auto</option></select><button id="language-why" data-command="language-why" hidden>Why?</button></div>
+      <span id="cursor-position" hidden></span><span id="file-encoding"></span>
+      <div id="language-controls" hidden>
+        <button type="button" id="language-picker" popovertarget="language-popover" aria-haspopup="dialog" aria-controls="language-popover" aria-expanded="false">Auto</button>
+        <div id="language-popover" popover role="dialog" aria-label="File type and syntax highlighting">
+          <input id="language-search" type="text" role="combobox" aria-label="Search file types" aria-autocomplete="list" aria-controls="language-options" aria-expanded="false" placeholder="Search file types" autocomplete="off" spellcheck="false" autofocus>
+          <ul id="language-options" role="listbox" aria-label="File types"></ul>
+          <p id="language-empty" role="status" hidden>No matching file types</p>
+        </div>
+        <button id="language-why" data-command="language-why" hidden>Why?</button>
+      </div>
       <div class="energy-control">
         <button type="button" id="energy-button" popovertarget="energy-popover" aria-label="Adjust YHWH level" aria-expanded="false" title="YHWH level">𐤉</button>
         <button id="mode-name" data-command="modes">Genesis</button>

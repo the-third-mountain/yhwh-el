@@ -21,14 +21,48 @@ class Marker extends WidgetType {
     const span = document.createElement('span');
     span.className = 'live-marker';
     if (this.type === 'QuoteMark') span.classList.add('live-blockquote-marker');
-    if (this.type === 'TaskMarker') {
-      span.dataset.taskMarker = '';
-      span.setAttribute('role', 'checkbox');
-      span.setAttribute('aria-label', 'Toggle task');
-      span.setAttribute('aria-checked', String(this.text === '☑'));
-    }
     span.textContent = this.text;
     return span;
+  }
+  ignoreEvent() { return false; }
+}
+
+const taskSyntax = /^\[[ xX]\]$/;
+
+export function taskMarker(item, slice) {
+  const bullet = item.firstChild;
+  const body = bullet?.nextSibling;
+  if (bullet?.name !== 'ListMark' || !body || !/^[ \t]+$/.test(slice(bullet.to, body.from))) return null;
+  const marker = body.getChild('TaskMarker');
+  if (marker?.from === body.from || (body.name === 'Paragraph' && /^\[[ xX]\][ \t]*(?:\n|$)/.test(slice(body.from, body.to)))) {
+    return { bullet: bullet.from, from: body.from, checked: slice(body.from + 1, body.from + 2) !== ' ' };
+  }
+  return null;
+}
+
+export function taskCheckbox(checked, label) {
+  const checkbox = document.createElement('input');
+  checkbox.type = 'checkbox';
+  checkbox.className = 'markdown-task';
+  checkbox.setAttribute('aria-label', label ? `Toggle task: ${label}` : 'Toggle task');
+  checkbox.checked = checked;
+  return checkbox;
+}
+
+export function toggleTask(view, from, userEvent) {
+  const marker = view.state.sliceDoc(from, from + 3);
+  if (!taskSyntax.test(marker)) return false;
+  view.dispatch({ changes: { from: from + 1, to: from + 2, insert: marker[1] === ' ' ? 'x' : ' ' }, userEvent });
+  return true;
+}
+
+class TaskCheckbox extends WidgetType {
+  constructor(offset, checked) { super(); this.offset = offset; this.checked = checked; }
+  eq(other) { return this.offset === other.offset && this.checked === other.checked; }
+  toDOM() {
+    const checkbox = taskCheckbox(this.checked);
+    checkbox.dataset.taskMarker = this.offset;
+    return checkbox;
   }
   ignoreEvent() { return false; }
 }
@@ -79,6 +113,7 @@ function linkParts(state, node) {
 
 function decorations(view, preview) {
   const { state } = view, ranges = [];
+  const slice = (from, to) => state.sliceDoc(from, to);
   const hide = (from, to) => { if (from < to) ranges.push(hidden.range(from, to)); };
   const visited = new Set();
   const tree = syntaxTree(state);
@@ -106,12 +141,19 @@ function decorations(view, preview) {
           const spaces = state.sliceDoc(token.to, markerLine.to).match(/^[ \t]*/)[0].length;
           hide(token.from, token.to + spaces);
         }
-      } else if (name === 'QuoteMark' || name === 'ListMark' || name === 'TaskMarker') {
+      } else if (name === 'QuoteMark' || name === 'ListMark') {
         const line = state.doc.lineAt(from);
         if (name === 'QuoteMark') decorateLine(ranges, 'live-quote', line.from);
         if (!containsSelection(state, line.from, line.to)) {
-          const value = state.sliceDoc(from, to);
-          const glyph = name === 'QuoteMark' ? '▎' : name === 'TaskMarker' ? /x/i.test(value) ? '☑' : '☐' : /\d/.test(value) ? value : '•';
+          const task = name === 'ListMark' && taskMarker(node.parent, slice);
+          if (task) {
+            const widget = new TaskCheckbox(task.from - from, task.checked);
+            const space = slice(task.from + 3, task.from + 4);
+            ranges.push(Decoration.replace({ widget }).range(from, task.from + (/[ \t]/.test(space) ? 4 : 3)));
+            return;
+          }
+          const value = slice(from, to);
+          const glyph = name === 'QuoteMark' ? '▎' : /\d/.test(value) ? value : '•';
           ranges.push(Decoration.replace({ widget: new Marker(glyph, name) }).range(from, to));
         }
       } else if (name === 'FencedCode') {
@@ -146,20 +188,17 @@ export function liveMarkdown(follow, preview) {
     }, { decorations: plugin => plugin.decorations }),
     EditorView.domEventHandlers({
       mousedown(event) {
-        return event.button === 0 && !!(event.target.closest('[data-task-marker]')
-          || (event.metaKey || event.ctrlKey) && event.target.closest('[data-live-link]'));
+        if (event.button !== 0) return false;
+        if (event.target.closest('[data-task-marker]')) {
+          event.preventDefault();
+          return true;
+        }
+        return !!((event.metaKey || event.ctrlKey) && event.target.closest('[data-live-link]'));
       },
       click(event, view) {
         const marker = event.target.closest('[data-task-marker]');
         if (marker) {
-          const position = view.posAtDOM(marker);
-          const tree = syntaxTree(view.state);
-          const node = [tree.resolveInner(position, 1), tree.resolveInner(position, -1)].find(node => node.name === 'TaskMarker');
-          if (node) {
-            const value = view.state.sliceDoc(node.from, node.to);
-            view.dispatch({ changes: { from: node.from, to: node.to, insert: /x/i.test(value) ? '[ ]' : '[x]' }, userEvent: 'input' });
-            return true;
-          }
+          return toggleTask(view, view.posAtDOM(marker) + Number(marker.dataset.taskMarker), 'input.task');
         }
         const link = event.target.closest('[data-live-link]');
         if (!link || (!event.ctrlKey && !event.metaKey)) return false;

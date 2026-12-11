@@ -1,5 +1,6 @@
 const { languages, filenameLanguage, normalizeLanguage, normalizeMime, fileName, fileExtension, applyLanguageRules } = require('./editor-language.mjs');
 const { isDictionaryNote } = require('./wiki-link.mjs');
+const { byContents, byShebang, languageSample } = require('./content-language.cjs');
 const mimeLanguages = {
   'application/x-shellscript': 'shell', 'text/x-shellscript': 'shell',
   'application/x-perl': 'perl', 'application/x-ruby': 'ruby',
@@ -70,26 +71,6 @@ function byFilename(name, extension) {
   if (/^(?:Dockerfile|Containerfile)(?:\..*)?$/i.test(name)) return 'dockerfile';
 }
 
-function byContents(prefix) {
-  const start = new TextDecoder().decode(prefix.subarray(0, 8192));
-  const firstLine = start.split('\n', 1)[0];
-  const interpreter = /^#![ \t]*(?:\S+\/)?([^\s/]+)/.exec(firstLine)?.[1];
-  const executable = interpreter === 'env'
-    ? /^#!\s*\S+\benv\s+(?:(?:-S|--split-string|--|\w+=\S+)\s+)*(?:\S+\/)?([\w.-]+)/.exec(firstLine)?.[1]
-    : interpreter;
-  if (executable) {
-    if (/^python(?:[\d.]+)?$/.test(executable)) return 'python';
-    if (['node', 'nodejs', 'bun', 'deno'].includes(executable)) return 'javascript';
-    if (['bash', 'sh', 'dash', 'ksh', 'zsh', 'fish', 'ash'].includes(executable)) return 'shell';
-    return normalizeLanguage(executable);
-  }
-  if (/^\s*(?:<!doctype\s+html\b|<html[\s>])/i.test(start)) return 'html';
-  if (/^\s*<\?xml[\s?]/i.test(start)) return 'xml';
-  if (/^\s*[\[{]/.test(start)) {
-    try { JSON.parse(start); return 'json'; } catch {}
-  }
-}
-
 function fileType(filename, prefix, config = {}, mime = '', languageRules = '') {
   const name = fileName(filename), extension = fileExtension(name);
   mime = normalizeMime(mime);
@@ -99,11 +80,14 @@ function fileType(filename, prefix, config = {}, mime = '', languageRules = '') 
   // MIME registries use .ts and .tsx for both source code and XML formats.
   const sharedExtension = ['text/vnd.trolltech.linguist', 'application/x-tiled-tsx'].includes(mime);
   const specificJavaScript = mimeLanguage === 'javascript' && ['jsx', 'tsx', 'typescript'].includes(nameLanguage);
+  const viewer = viewerType(mime, extension);
   const dictionary = isDictionaryNote(name, prefix);
+  const source = viewer ? '' : languageSample(prefix);
   const detected = (dictionary ? 'markdown' : undefined)
-    || (sharedExtension ? byContents(prefix) : undefined)
+    || byShebang(source)
+    || (sharedExtension ? byContents(source) : undefined)
     || (specificJavaScript ? nameLanguage : mimeLanguage)
-    || nameLanguage || byContents(prefix) || 'plain';
+    || nameLanguage || (!sharedExtension && byContents(source)) || 'plain';
   let language = detected;
   let rules = [];
   try { rules = JSON.parse(config.file_types || '[]'); } catch {}
@@ -113,7 +97,6 @@ function fileType(filename, prefix, config = {}, mime = '', languageRules = '') 
     } catch {}
   }
   language = applyLanguageRules(languageRules, filename, mime || 'application/octet-stream', language);
-  const viewer = viewerType(mime, extension);
   const external = viewer ? viewer !== 'pdf' && !mediaViewer(viewer) : !!mime && !['application/octet-stream', 'inode/x-empty', 'application/x-empty', 'application/x-zerosize'].includes(mime) && !mime.startsWith('text/') && detected === 'plain';
   return { mime: mime || 'application/octet-stream', language, viewer, external, ...(dictionary && { dictionary }) };
 }
