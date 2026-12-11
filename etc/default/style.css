@@ -1,6 +1,6 @@
 @font-face { font-family: Phoenician; src: url('../../share/yhwh/assets/Phoenician.ttf') format('truetype'); font-display: swap; }
 @font-face { font-family: "Mono for YHWH"; src: url('../../share/yhwh/fonts/mono-for-yhwh.woff2') format('woff2'); font-display: swap; }
-@font-face { font-family: "YHWH Han"; src: url('../../share/yhwh/fonts/yhwh-han.woff2') format('woff2'); font-display: swap; unicode-range: U+4E00, U+4E09, U+4E2B, U+4E8C, U+4EBA, U+5011, U+5152, U+54B1, U+5C71, U+611B, U+6211, U+65E5, U+66F0, U+6708, U+6709, U+723E, U+8033, U+808F, U+9670; }
+@font-face { font-family: "YHWH Han"; src: url('../../share/yhwh/fonts/yhwh-han.woff2') format('woff2'); font-display: swap; unicode-range: U+4E00, U+4E09, U+4E2B, U+4E8C, U+4EBA, U+5011, U+5152, U+5341, U+54B1, U+5C71, U+611B, U+6211, U+65E5, U+66F0, U+6708, U+6709, U+723E, U+8033, U+808F, U+9670, U+FF20, U+FF5E; }
 :root {
   color-scheme: dark;
   --bg: #1b1b20; --panel: #202026; --sidebar: #17171c; --rail: #131317;
@@ -145,8 +145,8 @@ body:not(.is-mobile) .titlebar-end > .personality { flex: none; }
   display: flex; flex-direction: column; width: 100%; min-height: 0; background: var(--sidebar);
   --file-option-width: calc(27px * var(--file-control-scale));
   --file-option-gap: 2px;
-  /* Reduce the margins before shrinking the five directory shortcuts. */
-  --file-row-margin: clamp(0px, (100% - 5 * var(--file-option-width) - 4 * var(--file-option-gap)) / 2, 8px);
+  /* Reduce the margins before shrinking the directory shortcuts. */
+  --file-row-margin: clamp(0px, (100% - 6 * var(--file-option-width) - 5 * var(--file-option-gap)) / 2, 8px);
   --sidebar: var(--write-toolbar); --line: var(--write-line);
   --text: var(--write-ink); --muted: var(--write-muted); --faint: var(--write-muted);
   --purple: var(--write-link); --purple-bg: var(--write-match);
@@ -188,7 +188,7 @@ body:not(.is-mobile) .titlebar-end > .personality { flex: none; }
 .file-parent-row { display: flex; align-items: center; margin: 0 var(--file-row-margin); gap: var(--file-option-gap); }
 .file-parent-row > button:not([data-file-icon]) {
   width: var(--file-option-width); height: var(--ribbon-command-size); padding: 0;
-  color: var(--muted); font: calc(.8125rem * var(--file-control-scale)) ui-monospace, monospace;
+  color: var(--muted); font: calc(.8125rem * var(--file-control-scale)) "YHWH Han", ui-monospace, monospace;
 }
 .file-parent-row button:disabled { opacity: .45; }
 .file-filter { display: flex; flex-wrap: wrap; align-items: center; padding: 6px 8px; gap: 6px; border-top: 1px solid var(--line); color: var(--muted); font: .75rem ui-monospace, monospace; }

@@ -288,7 +288,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       const physical = await worlds.physical(view, directory);
       const stat = await fs.stat(physical);
       if (!current()) return null;
-      if (!stat.isDirectory()) throw new Error(ui("choose-a-directory-"));
+      if (!stat.isDirectory()) throw new Error(`ENOTDIR: ${ui("choose-a-directory-")}`);
       const config = await configFor(directory);
       if (!current()) return null;
       const entries = await worlds.list({ ...view, cwd: directory }, config.values.show_hidden === 'true');

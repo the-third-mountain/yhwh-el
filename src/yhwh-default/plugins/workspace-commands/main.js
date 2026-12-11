@@ -1337,7 +1337,7 @@ export default function installWorkspaceCommands(app) {
       return;
     }
     if (!event.isComposing && event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey
-        && event.key.toLowerCase() === 'l' && !event.target.closest?.('#terminals, #eternal-sessions, #terminal-glass')
+        && event.key.toLowerCase() === 'l' && !event.target.closest?.('#files, #terminals, #eternal-sessions, #terminal-glass')
         && (event.target === input || !event.target.closest?.('input, textarea, select, [contenteditable="true"]'))
         && !document.querySelector('dialog[open]:not(#workspace-commands), :popover-open, .highlight-mode-selected')) {
       const current = host()?.active(), files = document.querySelector('#files');

@@ -67,11 +67,12 @@
           <button type="button" data-command="expand-files" title="Expand or restore file manager" aria-label="Expand file manager" aria-pressed="false">-l</button>
         </header>
         <div class="file-parent-row" role="group" aria-label="Change directory">
+          <button type="button" data-command="previous-directory" title="Back" aria-label="Back" disabled>一</button>
+          <button type="button" data-command="next-directory" title="Forward" aria-label="Forward" disabled>十</button>
           <button type="button" class="files-parent" data-command="parent" title="Parent directory" aria-label="Parent directory">..</button>
-          <button type="button" data-command="home" title="Home directory" aria-label="Home directory">~</button>
+          <button type="button" data-command="home" title="Home directory" aria-label="Home directory">～</button>
+          <button type="button" data-command="anchor-directory" title="Go to working bookmark" aria-label="Go to working bookmark">＠</button>
           <button type="button" data-command="root-directory" title="Root directory" aria-label="Root directory">/</button>
-          <button type="button" data-command="previous-directory" title="Previous directory" aria-label="Previous directory" disabled>-</button>
-          <button type="button" data-command="anchor-directory" title="Go to working bookmark" aria-label="Go to working bookmark">@</button>
           <button type="button" data-command="files-select-mode" data-file-icon="select" title="Select files" aria-label="Select files" aria-pressed="false" hidden></button>
         </div>
         <div id="file-list" role="listbox" tabindex="0" aria-label="Directory contents" aria-multiselectable="true"></div>

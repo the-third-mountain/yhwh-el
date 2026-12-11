@@ -1,7 +1,10 @@
 const { match } = require('./key-names.cjs');
 const { commandSource } = require('./bshrc-format.cjs');
 const panels = require('../../etc/default/panel-keys.json');
-const filesNavigationKeys = { 'alt/left': 'back', 'alt/right': 'forward', 'alt/up': 'parent' };
+const filesNavigationKeys = {
+  backspace: 'previous-directory', 'alt/left': 'previous-directory', 'alt/right': 'next-directory',
+  'alt/up': 'parent', 'alt/down': 'open-selected-directory',
+};
 
 // Portable key modules are ordinary ES modules as well. Exact matching keeps
 // custom renderer JavaScript in the renderer and works without evaluating it.

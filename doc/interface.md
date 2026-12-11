@@ -4,7 +4,7 @@
 - The quiet grey “Need Some Help?” button opens the God and Man views of the desktop’s mounted sources. The mobile equivalent opens Files and backups.
 - Settings use categories, switches, sliders, and bounded numbers; rc remains the advanced escape hatch. Preserve directory scope and handwritten rc.
 - On desktop, click to select a file or folder. Double-click or press Enter to open it. Ctrl/Cmd+click toggles an item, and Shift+click selects a range. Use the chevron to toggle folder expansion. Use the Files toolbar to switch between list and icon view. Keep filters, scroll positions, and views per tab.
-- Alt+O expands Files and focuses its location field. A focused shell receives Ctrl+L directly. Explicit terminal actions focus the terminal when they reveal it.
+- Ctrl+L in Files and Alt+O expand Files and focus its location field. A focused shell receives Ctrl+L directly. Explicit terminal actions focus the terminal when they reveal it.
 - A shell launch inherits the caller’s directory. Launchers use **Settings → Files & editor → Default directory**. Desktop defaults to the user’s home. Mobile defaults to its storage root.
 - Ctrl+H/J/K/L move within app panes and Alt+H/J/K/L move between panes. Add Shift to Alt+H/J/K/L to move an open divider in that direction. Hold the shortcut to repeat it. **Settings → Hotkeys** edits shortcuts. **Pane sizing** sets the step in pixels on desktop and character cells in Shaddai.
 - Use clear tool labels and restrained Unix-style marks, not decorative platform symbols. Keep the first screen quiet.
@@ -21,8 +21,9 @@
 
 ## Directory shortcuts and folder actions
 
-The Files directory row has `..`, `~`, `/`, `-`, and `@` for the parent,
-home, root, previous directory, and bookmark. **Set @** at the bottom saves
+The Files directory row is `一 十 .. ～ ＠ /`. The first two buttons step
+back and forward through the tab’s directory history. The remaining buttons
+open the parent, home, working bookmark, and root directories. **Set @** at the bottom saves
 the current directory as the bookmark. Path labels and tooltips use `~` for home. A guest’s `~` uses
 `/root` inside the guest. The God view uses
 YHWH’s `/home/yhwh`. A folder view whose home is outside its root uses the

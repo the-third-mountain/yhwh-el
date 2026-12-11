@@ -33,9 +33,10 @@ The reload returns to the active file on disk or its directory.
 | Switch to tab by number | Ctrl+1–9 or Alt+1–9 |
 | New / close app tab | Ctrl+T / Ctrl+W |
 | Next / previous app tab | Ctrl+Tab / Ctrl+Shift+Tab; Ctrl+PageDown / PageUp |
-| Parent directory | Alt+Backspace, Left, or Backspace in Files |
-| Back / forward | Alt+`[` / Alt+`]` |
-| Type a directory path | Alt+O |
+| Back / Forward in Files | Alt+Left or Backspace / Alt+Right |
+| Parent directory in Files | Alt+Up, Alt+Backspace, or Left in list view |
+| Enter selected folder / go home | Alt+Down / Alt+Home |
+| Type a directory path | Ctrl+L in Files or Alt+O |
 | New file / open file | Ctrl+N / Ctrl+O |
 | Choose a directory | Ctrl+Shift+O |
 | Save / Save as | Ctrl+S / Ctrl+Shift+S |
@@ -49,7 +50,7 @@ Open **alias** in the title bar to search bindings by command, key combination, 
 
 Open **lost+found → logos** to list shell aliases, functions, and executables in `$PREFIX/bin` (default `~/.global/bin`). Choose a command to fill the prompt, then press **Run**. The footer’s **~/.global** shortcut opens the shared directory in Files.
 
-Click a file to open it. Click a folder to select and unfold it. Press Enter or click it again to enter it, even after a pause. The first row, `..`, opens the parent directory. The Files toolbar switches between icons and the list. Paths use `~` for home. The center `@` button returns to the tab’s working bookmark, initially its opening directory. **Copy Full Path** and **Copy Relative Path** are in the context menu. Files also supports arrow keys, type-to-select, filtering, Ctrl/Shift selection, Ctrl+A, copy/cut/paste, new directories, F2 rename, desktop Trash, and Ctrl+Shift+H to show hidden files. Drag the divider to resize the pane.
+Click a file to open it. Click a folder to select and unfold it. Press Enter or click it again to enter it, even after a pause. Use `..` to open the parent directory, or `一` and `十` to retrace the current tab’s visits. The Files toolbar switches between icons and the list. Paths use `~` for home. The `＠` button returns to the tab’s working bookmark, initially its opening directory. **Copy Full Path** and **Copy Relative Path** are in the context menu. Files also supports arrow keys, type-to-select, filtering, Ctrl/Shift selection, Ctrl+A, copy/cut/paste, new directories, F2 rename, desktop Trash, and Ctrl+Shift+H to show hidden files. Drag the divider to resize the pane.
 
 Drag files, folders or a selection onto a folder, `..`, or blank space in the file list to move them. Blank space means the current directory; empty space inside an expanded folder means that folder. Existing destinations and moves into a folder's own descendants are refused. Open documents keep their buffers and follow the new paths, including when a containing folder moves. **Move to folder…** in File actions also opens a destination picker.
 

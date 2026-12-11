@@ -60,7 +60,7 @@ async function verify(interfaceName) {
     assert.equal(await page.evaluate(() => Boolean(window.YHWH.active().editor)), false);
     await list.press('ArrowUp');
     await page.locator('.image-stage img').waitFor();
-    await list.press('Control+l');
+    await page.locator('#documents > .document-content:visible').press('Control+l');
     await shell.waitFor();
     await shellInput.waitFor({ state: 'attached' });
     assert.equal(await page.evaluate(() => window.YHWH.active().file), null);
@@ -84,7 +84,7 @@ async function verify(interfaceName) {
     const confirm = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Clear video.webm?' }) });
     await confirm.getByRole('button', { name: 'Cancel', exact: true }).click();
     await page.locator('.viewer-video video').waitFor();
-    await list.press('Control+l');
+    await page.locator('#documents > .document-content:visible').press('Control+l');
     await confirm.getByRole('button', { name: 'Clear', exact: true }).click();
     await shell.waitFor();
     await shellInput.waitFor({ state: 'attached' });

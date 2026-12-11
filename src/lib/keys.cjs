@@ -32,7 +32,7 @@ const replacedDefaults = {
   'ctrl/d.js': commandSource('expand-files'),
   'ctrl/shift/e.js': commandSource('toggle-files'),
   'ctrl/h.js': commandSource('toggle-hidden', 'files'),
-  'ctrl/l.js': commandSource('location'),
+  'ctrl/l.js': [commandSource('location'), commandSource('move-right')],
   'alt/up.js': [commandSource('parent'), commandSource('parent', 'files')],
   'alt/left.js': commandSource('back'),
   'alt/right.js': commandSource('forward'),

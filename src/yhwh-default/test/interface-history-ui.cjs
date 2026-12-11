@@ -130,6 +130,107 @@ async function verify(interfaceName) {
     await shellCwd(secondTab, shell, 'REDONE');
     assert.equal(await fs.readFile(note, 'utf8'), 'original');
     console.log(`✓ ${interfaceName}: workspace history across tabs, editor and terminal shortcuts, and shell cwd`);
+
+    const changeDirectory = page.getByRole('group', { name: 'Change directory' });
+    const back = changeDirectory.getByRole('button', { name: 'Back', exact: true });
+    const forward = changeDirectory.getByRole('button', { name: 'Forward', exact: true });
+    const newTab = directory => page.evaluate(directory => window.YHWH.newTab(directory).then(tab => tab.id), directory);
+    const selectTab = id => page.locator(`#tabs [data-tab-id="${id}"]`).click();
+    const directoryTab = await newTab(start);
+    await focusFiles();
+    await at(directoryTab, start);
+    assert.equal(await back.isDisabled(), true);
+    assert.equal(await forward.isDisabled(), true);
+
+    const visits = [start, first, ...Array.from({ length: 34 }, (_, index) => index % 2 === 0 ? second : next)];
+    for (const directory of visits.slice(1)) await goto(directory);
+    assert.equal(await forward.isDisabled(), true);
+    for (const directory of visits.slice(0, -1).reverse()) {
+      await back.click();
+      await at(directoryTab, directory);
+    }
+    assert.equal(await back.isDisabled(), true);
+    for (const directory of visits.slice(1)) {
+      await forward.click();
+      await at(directoryTab, directory);
+    }
+    assert.equal(await forward.isDisabled(), true);
+
+    await back.click();
+    await at(directoryTab, second);
+    await goto(second);
+    await assert.rejects(goto(path.join(second, 'missing')), /ENOENT/);
+    await at(directoryTab, second);
+    assert.equal(await forward.isEnabled(), true);
+
+    const freshTab = await newTab(start);
+    await focusFiles();
+    assert.equal(await back.isDisabled(), true);
+    assert.equal(await forward.isDisabled(), true);
+    await goto(first);
+    await back.click();
+    await at(freshTab, start);
+    const files = page.getByRole('listbox', { name: 'Directory contents' });
+    await files.getByText('first', { exact: true }).click();
+    await page.keyboard.press('F2');
+    const renameFolder = page.getByRole('textbox', { name: 'Rename folder', exact: true });
+    await renameFolder.fill('renamed-first');
+    await renameFolder.press('Enter');
+    await files.getByText('renamed-first', { exact: true }).waitFor();
+    await forward.click();
+    await at(freshTab, path.join(start, 'renamed-first'));
+    assert.equal(await forward.isDisabled(), true);
+
+    await selectTab(directoryTab);
+    await at(directoryTab, second);
+    assert.equal(await forward.isEnabled(), true);
+    await terminalRun(`cd -- ${quote(branch)}`);
+    await at(directoryTab, branch);
+    assert.equal(await forward.isDisabled(), true);
+    await back.click();
+    await at(directoryTab, second);
+    await shellCwd(directoryTab, second, 'DIRECTORY_BACK');
+    await forward.click();
+    await at(directoryTab, branch);
+    await shellCwd(directoryTab, branch, 'DIRECTORY_FORWARD');
+
+    const removed = path.join(home, 'removed');
+    const replaced = path.join(home, 'replaced');
+    await Promise.all([fs.mkdir(removed), fs.mkdir(replaced)]);
+    await goto(removed);
+    await goto(replaced);
+    await goto(next);
+    await Promise.all([fs.rmdir(removed), fs.rmdir(replaced).then(() => fs.writeFile(replaced, 'A file now'))]);
+    await back.click();
+    await at(directoryTab, branch);
+    await forward.click();
+    await at(directoryTab, next);
+    assert.equal(await forward.isDisabled(), true);
+    console.log(`✓ ${interfaceName}: per-tab directory history, branching, renamed and removed folders, and shell cwd`);
+
+    const shortcutTab = await newTab(start);
+    await focusFiles();
+    await files.getByText('renamed-first', { exact: true }).click();
+    await page.keyboard.press('Alt+ArrowDown');
+    await at(shortcutTab, path.join(start, 'renamed-first'));
+    await page.keyboard.press('Alt+Home');
+    await at(shortcutTab, home);
+    await page.keyboard.press('Backspace');
+    await at(shortcutTab, path.join(start, 'renamed-first'));
+    await page.keyboard.press('Alt+ArrowLeft');
+    await at(shortcutTab, start);
+    await page.keyboard.press('Alt+ArrowRight');
+    await at(shortcutTab, path.join(start, 'renamed-first'));
+    await page.keyboard.press('Alt+ArrowUp');
+    await at(shortcutTab, start);
+    await page.keyboard.press('Control+l');
+    const location = page.getByRole('textbox', { name: 'Current directory' });
+    await location.fill(next + 'x');
+    await location.press('Backspace');
+    assert.equal(await location.inputValue(), next);
+    await location.press('Enter');
+    await at(shortcutTab, next);
+    console.log(`✓ ${interfaceName}: Files keyboard navigation and editable location`);
   } finally {
     if (app) await app.evaluate(({ app }) => app.exit()).catch(() => {});
     await fs.rm(home, { recursive: true, force: true, maxRetries: 5 });

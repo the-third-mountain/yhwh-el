@@ -325,7 +325,7 @@ sl() {
     assert.equal(await page.getByRole('navigation', { name: 'File transfers' }).count(), 0);
     const fileList = page.getByRole('listbox', { name: 'Directory contents' });
     assert.equal(await fileList.getByRole('option', { name: '..', exact: true }).count(), 0);
-    assert.deepEqual(await page.locator('#files .file-parent-row button:not([hidden])').allTextContents(), ['..', '~', '/', '-', '@']);
+    assert.deepEqual(await page.locator('#files .file-parent-row button:not([hidden])').allTextContents(), ['一', '十', '..', '～', '＠', '/']);
     assert.deepEqual(await page.locator('#files .directory-footer button').allTextContents(), ['Set @']);
     const view = page.getByRole('combobox', { name: 'Files view' });
     assert.equal(await view.evaluate(control => {
@@ -372,7 +372,7 @@ sl() {
     const transfers = page.getByRole('menu', { name: 'File transfers' });
     assert.deepEqual(await transfers.locator('button').allTextContents(), ['cp', 'mv', 'rm']);
     await page.keyboard.press('Escape');
-    await page.keyboard.press('Control+l');
+    await page.evaluate(() => window.YHWH.run('toggle-files'));
     await page.locator('#files').waitFor({ state: 'hidden' });
     assert.equal(await transfers.isVisible(), false);
     await cd.click();

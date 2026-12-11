@@ -375,6 +375,7 @@ async function newTab(directory = active()?.cwd || boot.home) {
   const tab = Object.assign(paneLayoutState(state.config.values.file_manager !== 'false', showTerminal), {
     id, ...state, file: null, markdownEditMode: 'live', focusView: 'document', focusPath: [], focusRevision: 0,
     selected: new Set(), folders: new Map(), filesView: 'list', filesSource: 'ls',
+    directoryHistory: { back: [], forward: [] },
   });
   tab.document = document.createElement('section'); tab.document.className = 'document-content'; tab.document.tabIndex = -1; tab.document.dataset.tab = id;
   $('#documents').append(tab.document);
@@ -933,6 +934,7 @@ function renderFiles() {
   renderFileSelection(tab);
   const hiddenFiles = tab.config.values.show_hidden === 'true';
   $('#files [data-command="toggle-hidden"]').setAttribute('aria-pressed', String(hiddenFiles));
+  renderDirectoryHistory(tab);
   renderBookmark(tab);
   renderLocation(tab);
   $('#shell-state').textContent = ui("-files");
@@ -1519,11 +1521,30 @@ function recordLocation(tab, before, previousRoot) {
   if (interfaceReplay) historyChanges.push(record);
   else { record(); updateInterfaceHistory(); }
 }
+function recordDirectory(tab, before, previousRoot, step) {
+  const history = tab.directoryHistory;
+  if (tab.worldRoot && previousRoot !== tab.worldRoot) {
+    const visibleInWorld = directory => withinPath(directory, tab.worldRoot);
+    history.back = history.back.filter(visibleInWorld);
+    history.forward = history.forward.filter(visibleInWorld);
+    if (!visibleInWorld(before)) return;
+  }
+  if (before === tab.cwd) return;
+  const source = step && history[step];
+  if (source && source.at(-1) === tab.cwd) {
+    source.pop();
+    history[step === 'back' ? 'forward' : 'back'].push(before);
+  } else {
+    history.back.push(before);
+    history.forward.length = 0;
+  }
+}
 async function changeWorld(tab, destination) {
   if (interfaceReplay) await interfaceReplay.catch(() => {});
   const { cwd, worldRoot } = tab;
   Object.assign(tab, await call(destination ? 'world:enter' : 'world:leave', tab.id, destination));
   resetFilesSource(tab);
+  recordDirectory(tab, cwd, worldRoot);
   recordLocation(tab, cwd, worldRoot);
 }
 function replayInterfaceHistory(action) {
@@ -1544,7 +1565,7 @@ function replayInterfaceHistory(action) {
   updateInterfaceHistory();
   return interfaceReplay;
 }
-async function navigate(directory, tab = active(), record = true, focusFiles = false) {
+async function navigate(directory, tab = active(), record = true, focusFiles = false, { step, trackDirectory = true } = {}) {
   if (record && interfaceReplay) await interfaceReplay.catch(() => {});
   if (!tabs.includes(tab)) return false;
   tab.clickedDirectory = null;
@@ -1557,6 +1578,7 @@ async function navigate(directory, tab = active(), record = true, focusFiles = f
   const session = tab.terminals.find(item => item.id === tab.terminalId); if (session) session.cwd = tab.cwd;
   tab.fileCursor = focusFiles ? tab.entries[0]?.path : undefined;
   tab.fileSelectionAnchor = undefined;
+  if (trackDirectory) recordDirectory(tab, cwd, worldRoot, step);
   if (record) recordLocation(tab, cwd, worldRoot);
   if (tab.id === activeId) {
     update();
@@ -1566,6 +1588,28 @@ async function navigate(directory, tab = active(), record = true, focusFiles = f
   return true;
 }
 const navigateFiles = (directory, tab = active()) => navigate(directory, tab, true, true);
+function stepDirectoryHistory(step, tab = active()) {
+  // Queue repeated presses so each one uses the result of the previous trip.
+  const travel = async () => {
+    if (interfaceReplay) await interfaceReplay.catch(() => {});
+    if (movingFiles) await moveFinished;
+    if (!tabs.includes(tab) || tab.closing) return false;
+    const paths = tab.directoryHistory[step];
+    while (paths.length) {
+      const destination = paths.at(-1);
+      try { return await navigate(destination, tab, true, true, { step }); }
+      catch (error) {
+        if (!/\b(?:ENOENT|ENOTDIR):/.test(error.message)) throw error;
+        if (paths !== tab.directoryHistory[step] || paths.at(-1) !== destination) return false;
+        paths.pop();
+        if (tab === active()) renderDirectoryHistory(tab);
+      }
+    }
+    return false;
+  };
+  tab.directoryReplay = Promise.resolve(tab.directoryReplay).catch(() => {}).then(travel);
+  return tab.directoryReplay;
+}
 async function showFilesAt(directory, { tab = active(), newTab: separate = false } = {}) {
   if (!tabs.includes(tab)) return;
   const root = tab.worldRoot || tab.systemRoot;
@@ -1586,21 +1630,23 @@ function homeDirectory(tab) {
   if (tab.worldName === 'yhwh') return join(root, 'home/yhwh');
   return tab.worldRoot && !withinPath(boot.home, root) ? root : boot.home;
 }
+function renderDirectoryHistory(tab) {
+  for (const [step, command, label] of [
+    ['back', 'previous-directory', 'Back'], ['forward', 'next-directory', 'Forward'],
+  ]) {
+    const button = $(`#files [data-command="${command}"]`);
+    const destination = tab.directoryHistory[step].at(-1);
+    button.disabled = !destination;
+    button.title = destination ? `${label} to ${pathSpelling(destination, tab)}` : label;
+  }
+}
 function renderBookmark(tab) {
   const button = $('#files [data-command="anchor-directory"]');
   button.title = pathSpelling(tab.anchor, tab);
   button.setAttribute('aria-description', button.title);
-  const previous = $('#files [data-command="previous-directory"]');
-  const destination = previousDirectory(tab);
-  previous.disabled = !destination;
-  previous.title = destination ? pathSpelling(destination, tab) : 'Previous directory';
   const set = $('.directory-footer [data-command="anchor-here"]');
   set.disabled = tab.anchor === tab.cwd;
   set.title = `Set @ to ${pathSpelling(tab.cwd, tab)}`;
-}
-function previousDirectory(tab) {
-  const target = tab.previousCwd;
-  return target && (!tab.worldRoot || withinPath(target, tab.worldRoot)) ? target : null;
 }
 async function confirmAnchor(tab, directory) {
   return tab.config.values.ask_at !== 'true' || directory === tab.anchor ||
@@ -2084,6 +2130,8 @@ async function remapMovedTabs(items, rename = false) {
   interfaceHistory.remapLocations(remap);
   updateInterfaceHistory();
   for (const tab of tabs) {
+    tab.directoryHistory.back = tab.directoryHistory.back.map(remap);
+    tab.directoryHistory.forward = tab.directoryHistory.forward.map(remap);
     const selected = new Set([...tab.selected].map(remap));
     const cursor = remap(tab.fileCursor), selectionAnchor = remap(tab.fileSelectionAnchor);
     tab.folders = new Map([...tab.folders].map(([filename, folder]) => [remap(filename), folder]));
@@ -2091,7 +2139,7 @@ async function remapMovedTabs(items, rename = false) {
     const cwdMoved = nextCwd !== tab.cwd;
     for (const session of tab.terminals) session.cwd = remap(session.cwd);
     if (cwdMoved) {
-      try { await navigate(nextCwd, tab, false); }
+      try { await navigate(nextCwd, tab, false, false, { trackDirectory: false }); }
       catch (error) { if (!rename) throw error; notice(error.message); }
     }
     if (rename || !cwdMoved) {
@@ -3394,9 +3442,13 @@ const definitions = [
   ...Object.entries(panelKeys).map(([id, spec]) => [id.replaceAll('_', '-'), spec.label, '', () => moveSplit(spec)]),
   ['parent', ui("parent-directory"), '', () => navigateFiles(parent(active().cwd))],
   ['home', ui("home-directory"), '', () => navigateFiles(homeDirectory(active()))],
-  ['previous-directory', 'Previous directory', '', () => {
-    const tab = active(), target = previousDirectory(tab);
-    if (target) return navigateFiles(target, tab);
+  ['previous-directory', 'Back in Files', '', () => stepDirectoryHistory('back')],
+  ['next-directory', 'Forward in Files', '', () => stepDirectoryHistory('forward')],
+  ['open-selected-directory', 'Enter selected folder', '', () => {
+    const tab = active();
+    if (tab.selected.size !== 1) return;
+    const directory = selectedDirectory(tab);
+    if (directory !== tab.cwd) return navigateFiles(directory, tab);
   }],
   ['shell-directory-help', 'Shell directories (~ . @ /)', '', shellDirectoryHelp],
   ['cwd-directory', '. · Current directory', '', () => navigateFiles(active().cwd)],
@@ -3527,7 +3579,7 @@ function updateInboxBadge() {
   $('#inbox-count').textContent = count ? ` · ${count}` : '';
 }
 const mailCommands = Object.entries({
-  files: 'new-file open-file open-directory toggle-files cycle-files expand-files files-expand files-collapse focus-files back forward parent location add-name mobile-shared-storage mobile-app-files mobile-open-folder mobile-import',
+  files: 'new-file open-file open-directory toggle-files cycle-files expand-files files-expand files-collapse focus-files back forward previous-directory next-directory parent home open-selected-directory location add-name mobile-shared-storage mobile-app-files mobile-open-folder mobile-import',
   editor: 'focus-editor focus-document view-mode reading-view markdown-source choose-view-mode mobile-undo mobile-redo mobile-bold mobile-link',
   save: 'save save-as',
   tabs: 'new-tab close-tab reopen-tab next-tab previous-tab move-tab-left move-tab-right tab-1 tab-2 tab-3 tab-4 tab-5 tab-6 tab-7 tab-8 tab-9 mobile-tabs',
@@ -3857,6 +3909,7 @@ bridge.on('navigation', state => {
     resetFilesSource(tab);
     if (tab === active()) $('#file-list').scrollTop = 0;
   }
+  recordDirectory(tab, cwd, worldRoot);
   recordLocation(tab, cwd, worldRoot);
   if (tab.id === activeId) update(); emit('navigate', { id: tab.id, cwd: tab.cwd });
 });
@@ -4277,7 +4330,7 @@ function handleFilesKey(event, target) {
     const step = ['ArrowDown', 'ArrowRight'].includes(event.key) ? 1 : -1;
     selection = current < 0 && step > 0 ? rows[0]
       : rows[Math.max(0, Math.min(rows.length - 1, current + step))];
-  } else if (event.key === 'Backspace' || (event.key === 'ArrowLeft' && !event.repeat)) action = () => navigateFiles(parent(tab.cwd));
+  } else if (event.key === 'ArrowLeft' && !event.repeat) action = () => navigateFiles(parent(tab.cwd));
   else if (event.key === 'Enter') {
     if (!event.repeat) action = () => openFileSelection(tab.selected.size
       ? rows.filter(item => tab.selected.has(item.dataset.path)) : row ? [row] : [], tab);

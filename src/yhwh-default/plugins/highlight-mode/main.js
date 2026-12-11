@@ -10,7 +10,7 @@ const optionalPanes = [
   { id: 'terminal-panel', label: 'Terminal', setting: 'terminal', show: 'focus-terminal', toggle: 'toggle-terminal' },
 ];
 const paneCommands = {
-  files: ['open-directory', 'open-file', 'parent', 'files-back', 'forward', 'toggle-hidden'],
+  files: ['open-directory', 'open-file', 'parent', 'previous-directory', 'next-directory', 'toggle-hidden'],
   document: ['new-file', 'save', 'save-as', 'choose-view-mode'],
   'terminal-panel': ['eternal', 'terminal-copy', 'terminal-paste', 'terminal-bottom'],
 };
